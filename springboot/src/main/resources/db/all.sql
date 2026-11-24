@@ -1,8 +1,8 @@
 -- ============================================================================
 -- tourist_attraction 数据库脚本汇总（all.sql）
--- 由原 db/ 目录下 19 个 SQL 脚本归纳合并而成
+-- 由原 db/ 目录下 21 个 SQL 脚本归纳合并而成
 -- 已去重：fix_comments_table.sql（并入 6.1）、update_foods_category_simple.sql（7.1 的子集）
--- 执行顺序：按章节顺序执行（一~五 建表及关联字段扩展 → 六 结构变更 → 七 数据修正 → 八 说明）
+-- 执行顺序：按章节顺序执行（一~五 建表及关联字段扩展 → 六 结构变更 → 七 数据修正 → 八 管理端解耦迁移 → 九 说明）
 -- 运行方式：mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < all.sql
 -- 注意：ALTER TABLE 请在对应基础表已存在时执行；重复执行会报"字段已存在"
 -- ============================================================================
@@ -1058,11 +1058,70 @@ UPDATE cultures SET images = '["/cultures/江南水乡婚俗.png"]' WHERE id = 8
 SELECT id, title, category, images FROM cultures ORDER BY id;
 
 -- ============================================================================
--- 八、说明（无可执行语句）
+-- 八、管理端与评价回复解耦（方案3：管理端与用户端独立账号体系）
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------
--- 8.1 密码 BCrypt 迁移说明
+-- 8.1 解除 review_replies.user_id 外键约束
+-- 来源：migration_drop_fk_constraint.sql
+-- 原因：管理端管理员账号独立于 users 表，管理员回复的 user_id 改为 NULL
+--       （由 is_admin=true 标识），不再引用 users 表，避免外键约束冲突
+-- ---------------------------------------------------------------------------
+SET NAMES utf8mb4;
+
+-- 1. 解除外键约束（先查看约束名再删除）
+ALTER TABLE review_replies DROP FOREIGN KEY fk_replies_user;
+
+-- 2. 允许 user_id 为 NULL（管理员回复时不插入 user_id）
+ALTER TABLE review_replies MODIFY COLUMN user_id BIGINT UNSIGNED DEFAULT NULL COMMENT '回复用户ID（管理员回复时为NULL）';
+
+-- 3. 验证结构变更
+DESCRIBE review_replies;
+
+-- ---------------------------------------------------------------------------
+-- 8.2 独立管理员表（admin_users）及数据迁移
+-- 来源：migration_admin_users.sql
+-- 执行时机：在完成所有后端代码修改后、生产部署前执行
+-- ---------------------------------------------------------------------------
+
+-- 1. 创建独立管理员表
+CREATE TABLE IF NOT EXISTS admin_users (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '管理员ID',
+    username VARCHAR(50) NOT NULL UNIQUE COMMENT '管理员用户名',
+    password_hash VARCHAR(100) NOT NULL COMMENT '密码（BCrypt加密）',
+    display_name VARCHAR(50) DEFAULT NULL COMMENT '显示名称',
+    avatar VARCHAR(500) DEFAULT NULL COMMENT '头像URL',
+    is_active TINYINT(1) DEFAULT 1 COMMENT '是否启用：0-禁用 1-启用',
+    last_login_at DATETIME DEFAULT NULL COMMENT '最后登录时间',
+    last_login_ip VARCHAR(45) DEFAULT NULL COMMENT '最后登录IP',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+    INDEX idx_username (username),
+    INDEX idx_is_active (is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='管理端管理员账号表';
+
+-- 2. 将现有 ADMIN 角色用户迁移为管理员（密码直接迁移，保持相同凭证）
+-- 条件：users 表中 role='ADMIN' 且密码为 BCrypt 格式（$2a$/$2b$/$2y$开头）
+INSERT INTO admin_users (username, password_hash, display_name, is_active, created_at)
+SELECT username, password_hash, username, 1, NOW()
+FROM users
+WHERE role = 'ADMIN'
+  AND password_hash LIKE '$2a$%'
+  AND password_hash NOT LIKE '% %'
+  AND LENGTH(password_hash) = 60
+ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash);
+
+-- 3. 验证迁移结果
+SELECT 'admin_users 迁移结果' AS msg;
+SELECT COUNT(*) AS total_admins FROM admin_users;
+SELECT id, username, display_name, is_active, created_at FROM admin_users;
+
+-- ============================================================================
+-- 九、说明（无可执行语句）
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 9.1 密码 BCrypt 迁移说明
 -- 来源：migration_password_bcrypt.sql
 -- ---------------------------------------------------------------------------
 -- 密码迁移脚本：将明文密码迁移为 BCrypt 加密

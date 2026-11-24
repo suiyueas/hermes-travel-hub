@@ -1,0 +1,145 @@
+# 旅游景点智能推荐平台
+
+基于 Spring Boot 3 + Vue 3 的旅游景点智能推荐平台，包含用户端、管理端与 AI 智能能力（AI 导游问答、智能行程规划、游记生成、协同过滤推荐、RAG 知识库问答）。
+
+## 功能模块
+
+- **景点 / 美食 / 文化体验**：浏览、筛选、详情、评论、点赞、收藏
+- **AI 能力**（DeepSeek）：AI 导游对话（SSE 流式）、智能行程生成与调整、AI 游记生成、意图搜索
+- **推荐**：协同过滤推荐 + 行为数据推荐
+- **用户体系**：注册登录（JWT）、会员等级与权益、积分、订阅计划
+- **互动**：游记（发布/点赞/评论）、评价系统（含管理端回复）、关注
+- **通知中心**：站内通知、通知任务/分组/日志、用户通知设置
+- **管理端**（独立账号体系 `admin_users`）：用户/会员/景点/美食/文化/游记/评价/通知管理与数据看板
+- **其他**：天气查询、预算与费用记录、行程打包清单、收藏夹、Elasticsearch 向量检索（可选）
+
+## 技术栈
+
+| 层 | 技术 |
+| --- | --- |
+| 后端 | Java 21、Spring Boot 3.5（Web / WebFlux SSE / Security / Data Redis / MyBatis-Plus）、JWT（jjwt）、Knife4j 接口文档 |
+| 前端 | Vue 3 + Vite + Pinia + Vue Router，npm workspaces monorepo（`apps/web` 用户端、`apps/admin` 管理端、`packages/shared-api` 共享 API 层） |
+| 数据 | MySQL 8（`springboot/src/main/resources/db/all.sql`）、Redis 7 |
+| 可选 | Elasticsearch 8（向量检索）、DeepSeek API、高德天气 API、Tavily 网络搜索 |
+| 部署 | Docker Compose（nginx 单容器同时承载用户端与管理端） |
+
+## 项目结构
+
+```
+tourist-attraction/
+├── springboot/                  # 后端（8080）
+│   ├── src/main/java/com/touristattraction/
+│   │   ├── controller/ service/ mapper/ entity/   # 业务模块
+│   │   └── system/              # 用户体系、JWT、安全、通知、管理端账号
+│   └── src/main/resources/
+│       ├── db/all.sql           # 数据库脚本汇总（唯一 SQL 入口）
+│       └── mapper/              # MyBatis XML
+├── vue/                         # 前端 monorepo（详见 vue/README.md）
+│   ├── apps/web/                # 用户端   dev: 5173
+│   ├── apps/admin/              # 管理端   dev: 5174/admin/
+│   └── packages/shared-api/     # 共享 API 封装
+├── nginx/nginx.conf             # 生产 nginx 配置
+├── docker-compose.yml           # 一键部署编排
+└── .env.example                 # 环境变量模板
+```
+
+## 快速开始
+
+### 方式一：Docker 一键部署（推荐）
+
+```bash
+cp .env.example .env
+# 编辑 .env：必填 MYSQL_ROOT_PASSWORD、DB_PASSWORD、REDIS_PASSWORD、JWT_SECRET（至少32位）
+docker compose up -d --build
+```
+
+| 服务 | 地址 |
+| --- | --- |
+| 用户端 | http://localhost/ |
+| 管理端 | http://localhost/admin/ |
+| 后端 API | http://localhost:8080/ |
+| MySQL | localhost:3306（库 `tourist_attraction`） |
+| Redis | localhost:6379 |
+| Elasticsearch（生产 profile） | http://localhost:9200 |
+
+MySQL 容器首次启动会自动执行 `springboot/src/main/resources/db/` 目录下的 SQL 脚本完成初始化。
+
+### 方式二：本地开发
+
+```bash
+# 1. 初始化数据库
+mysql -u root -p --default-character-set=utf8mb4 -e "CREATE DATABASE tourist_attraction DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < springboot/src/main/resources/db/all.sql
+
+# 2. 启动后端（需本地 MySQL/Redis，配置见 application.yml 与 springboot/.env.example）
+cd springboot && mvn spring-boot:run
+
+# 3. 启动前端（两个端一起起）
+cd vue && npm install && npm run dev
+#    用户端 http://localhost:5173  管理端 http://localhost:5174/admin/
+```
+
+## 数据库说明
+
+- **唯一入口**：`springboot/src/main/resources/db/all.sql`，由原 21 个 SQL 脚本归纳合并而成，按章节顺序执行：
+  1. 一~五 建表及关联字段扩展 → 2. 六 结构变更（ALTER） → 3. 七 数据修正 → 4. 八 管理端与评价回复解耦（`admin_users` 独立账号、解除 `review_replies` 外键） → 5. 九 说明（BCrypt 密码迁移指引，无可执行语句）
+- 运行方式：`mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < all.sql`
+- 注意：`ALTER TABLE` 需在对应基础表已存在时执行；重复执行会报"字段已存在"。
+
+## 环境变量
+
+复制 `.env.example` 为 `.env` 后填写（`.env` 已被 `.gitignore` 忽略）：
+
+| 变量 | 必填 | 说明 |
+| --- | --- | --- |
+| `MYSQL_ROOT_PASSWORD` / `DB_PASSWORD` | 是 | MySQL root 与业务账号密码 |
+| `REDIS_PASSWORD` | 是 | Redis 访问密码 |
+| `JWT_SECRET` | 是 | JWT 签名密钥（至少 32 位随机串） |
+| `DEEPSEEK_API_KEY` | 否 | 不填则 AI 功能不可用 |
+| `WEATHER_API_KEY` | 否 | 高德天气 API |
+| `SEARCH_ENABLED` / `SEARCH_API_KEY` | 否 | Tavily 网络搜索 |
+| `VECTOR_ENABLED` | 否 | `true` 时启用 ES 向量检索（`production` profile） |
+| `SPRING_PROFILES_ACTIVE` | 否 | 默认 `prod` |
+
+## 前端设计规范
+
+> 本章整合自原 `frontend-design.md`。适用于使用 AI 辅助构建本项目（或任何）网页组件、页面时的审美要求，避免千篇一律的 "AI 风格"，生成令人印象深刻的生产级代码。
+
+### 设计思维流程（写代码前先明确）
+
+1. **目的 (Purpose)**：这个界面解决什么问题？目标用户是谁？使用场景是什么？
+2. **调性 (Tone)**：必须从以下方向中选定一个 —— 极简 brutal minimal、极繁 maximalist chaos、复古未来 retro-futuristic、有机自然 organic/natural、奢华精致 luxury/refined、趣味 playful/toy-like、编辑/杂志风 editorial/magazine、粗野主义 brutalist/raw、装饰艺术 art deco/geometric、柔和粉彩 soft/pastel、工业实用 industrial/utilitarian
+3. **约束 (Constraints)**：技术栈（Vue / React / HTML+CSS+JS）、性能、无障碍、响应式
+4. **差异化 (Differentiation)**：什么让这个设计令人难忘？用户离开后唯一记住的那个元素是什么？
+
+**关键原则**：大胆极繁和精致极简都可行 —— 关键在于**意图明确**，而非强度。
+
+### 美学规范
+
+- **排版（第一优先级）**：禁止 Inter、Roboto、Arial、Space Grotesk、系统默认字体；必须配对一款有特色的**展示字体**（标题）与一款精致的**正文字体**（正文）；字号对比要大胆（标题间 3 倍以上跳跃，字重 100→800 跨越）。
+- **色彩与主题**：使用 CSS 变量（`--primary`、`--accent`、`--bg`、`--text`）保持一致；主导色 + 鲜明强调色，而非均匀分布的怯懦调色板；大胆使用饱和度；**禁止紫色渐变配白色背景**。
+- **动效**：HTML/CSS 优先纯 CSS 动画；Vue 用 `<Transition>` / `<TransitionGroup>`；React 用 Motion (framer-motion)；聚焦**一个高冲击力时刻**（精心编排的 staggered reveal 胜过散落各处的微交互），善用 `animation-delay` 创造节奏感。
+- **空间构图**：非对称布局、元素重叠与层次、对角线视觉流动、打破网格的元素；极致留白 **或** 有控制的密度 —— 拒绝中庸。
+- **背景与视觉细节**：创造氛围和深度，拒绝纯色背景 —— 渐变网格、噪点纹理、几何图案、分层透明度、戏剧性阴影、装饰性边框、颗粒叠加层、光效与柔和发光。
+
+### 绝对禁止
+
+- ❌ Inter、Roboto、Arial、Space Grotesk、system-ui 等通用字体
+- ❌ 紫色到靛蓝的渐变背景
+- ❌ 三列等宽卡片布局（"feature cards" 模式）
+- ❌ 统一的 8px/16px 圆角应用于所有元素
+- ❌ 白色背景 + 标准阴影的卡片
+- ❌ 可预测的 Hero → Features → CTA 三段式布局
+- ❌ 缺乏个性的"安全"设计
+
+### 技术栈适配
+
+- **Vue**：`<script setup>` + Composition API，`<Transition>` / `<TransitionGroup>` 做动效，`<style scoped>`；如需 UI 库优先用项目已有的（Element Plus）
+- **React**：函数组件 + Hooks，动效用 motion (framer-motion)，CSS Modules 或 styled-components
+- **纯 HTML/CSS/JS**：语义化 HTML5，CSS 自定义属性管理主题，纯 CSS 动画，可直接在浏览器打开运行
+
+### 设计品质自查
+
+- 每个设计不会重复相同的审美 —— 不同项目要有不同风格
+- 浅色和深色主题交替使用；排版是第一优先级的设计决策
+- 间距对比足够大胆；有一个精心编排的加载动画时刻
