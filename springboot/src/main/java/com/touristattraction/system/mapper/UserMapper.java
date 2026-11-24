@@ -1,0 +1,32 @@
+package com.touristattraction.system.mapper;
+
+import com.touristattraction.system.domain.User;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.List;
+
+/**
+ * 用户 Mapper — 对应 users 表
+ */
+@Mapper
+public interface UserMapper {
+
+    User findById(@Param("id") Long id);
+
+    User findByUsername(@Param("username") String username);
+
+    User findByEmail(@Param("email") String email);
+
+    User findByPhone(@Param("phone") String phone);
+
+    List<User> findAll();
+
+    List<User> findByKeyword(@Param("keyword") String keyword);
+
+    int insert(User user);
+
+    int update(User user);
+
+    int deleteById(@Param("id") Long id);
+}

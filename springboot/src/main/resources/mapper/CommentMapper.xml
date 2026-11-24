@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.CommentMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.Comment">
+        <id property="id" column="id"/>
+        <result property="travelogueId" column="travelogue_id"/>
+        <result property="cultureId" column="culture_id"/>
+        <result property="contentType" column="content_type"/>
+        <result property="userId" column="user_id"/>
+        <result property="parentId" column="parent_id"/>
+        <result property="replyToUserId" column="reply_to_user_id"/>
+        <result property="content" column="content"/>
+        <result property="likesCount" column="likes_count"/>
+        <result property="isDeleted" column="is_deleted"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, travelogue_id, culture_id, content_type, user_id, parent_id, reply_to_user_id, content,
+        likes_count, is_deleted, created_at, updated_at
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM comments WHERE id = #{id}
+    </select>
+
+    <select id="findTopLevelByTravelogueId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM comments
+        WHERE travelogue_id = #{travelogueId} AND parent_id IS NULL AND is_deleted = 0
+        ORDER BY likes_count DESC, created_at DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countTopLevelByTravelogueId" resultType="long">
+        SELECT COUNT(*) FROM comments
+        WHERE travelogue_id = #{travelogueId} AND parent_id IS NULL AND is_deleted = 0
+    </select>
+
+    <select id="findChildrenByParentId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM comments
+        WHERE parent_id = #{parentId} AND is_deleted = 0
+        ORDER BY created_at ASC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countChildrenByParentId" resultType="long">
+        SELECT COUNT(*) FROM comments
+        WHERE parent_id = #{parentId} AND is_deleted = 0
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO comments (travelogue_id, culture_id, content_type, user_id, parent_id, reply_to_user_id, content, likes_count, is_deleted)
+        VALUES (#{travelogueId}, #{cultureId}, #{contentType}, #{userId}, #{parentId}, #{replyToUserId}, #{content}, 0, 0)
+    </insert>
+
+    <update id="updateContent">
+        UPDATE comments SET content = #{content}, updated_at = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="softDelete">
+        UPDATE comments SET is_deleted = 1, updated_at = NOW() WHERE id = #{id}
+    </update>
+
+    <update id="incrementLikes">
+        UPDATE comments SET likes_count = likes_count + 1 WHERE id = #{id}
+    </update>
+
+    <update id="decrementLikes">
+        UPDATE comments SET likes_count = GREATEST(likes_count - 1, 0) WHERE id = #{id}
+    </update>
+
+    <select id="countByTravelogueId" resultType="long">
+        SELECT COUNT(*) FROM comments WHERE travelogue_id = #{travelogueId} AND is_deleted = 0
+    </select>
+
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM comments
+        WHERE user_id = #{userId} AND is_deleted = 0
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 文化内容评论查询 -->
+    <select id="findTopLevelByCultureId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM comments
+        WHERE culture_id = #{cultureId} AND content_type = 'culture' AND parent_id IS NULL AND is_deleted = 0
+        ORDER BY likes_count DESC, created_at DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countTopLevelByCultureId" resultType="long">
+        SELECT COUNT(*) FROM comments
+        WHERE culture_id = #{cultureId} AND content_type = 'culture' AND parent_id IS NULL AND is_deleted = 0
+    </select>
+
+    <select id="countByCultureId" resultType="long">
+        SELECT COUNT(*) FROM comments WHERE culture_id = #{cultureId} AND content_type = 'culture' AND is_deleted = 0
+    </select>
+
+</mapper>

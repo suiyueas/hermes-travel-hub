@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.ExpenseMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO expenses (trip_id, user_id, day_index, category, amount, description)
+        VALUES (#{tripId}, #{userId}, #{dayIndex}, #{category}, #{amount}, #{description})
+    </insert>
+
+    <select id="selectByTripId" resultType="com.touristattraction.entity.Expense">
+        SELECT * FROM expenses WHERE trip_id = #{tripId} ORDER BY day_index, created_at
+    </select>
+
+    <delete id="deleteById">
+        DELETE FROM expenses WHERE id = #{id}
+    </delete>
+
+    <select id="selectSummaryByTripId" resultType="java.util.Map">
+        SELECT category, SUM(amount) as total, COUNT(*) as count
+        FROM expenses
+        WHERE trip_id = #{tripId}
+        GROUP BY category
+    </select>
+
+</mapper>

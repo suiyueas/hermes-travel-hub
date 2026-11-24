@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.system.mapper.NotificationSendLogMapper">
+    <insert id="batchInsert">
+        INSERT INTO notification_send_logs (task_id, user_id, notification_id, channel, status, sent_at)
+        VALUES
+        <foreach collection="logs" item="log" separator=",">
+            (#{log.taskId}, #{log.userId}, #{log.notificationId}, #{log.channel}, #{log.status}, NOW())
+        </foreach>
+    </insert>
+    <select id="findByTaskId" resultType="com.touristattraction.system.domain.NotificationSendLog">
+        SELECT * FROM notification_send_logs WHERE task_id = #{taskId} ORDER BY id DESC LIMIT #{offset}, #{limit}
+    </select>
+    <select id="countByTaskId" resultType="int">
+        SELECT COUNT(*) FROM notification_send_logs WHERE task_id = #{taskId}
+    </select>
+</mapper>

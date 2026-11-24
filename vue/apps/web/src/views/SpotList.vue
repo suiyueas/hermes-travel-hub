@@ -1,0 +1,464 @@
+<template>
+  <div class="explore-page">
+    <!-- 页头 -->
+    <header class="page-head">
+      <div class="head-label">
+        <span class="label-line" />
+        <span class="label-text">Explore</span>
+      </div>
+      <h1 class="page-title">探索</h1>
+      <p class="page-desc">发现景点、美食、文化的精彩</p>
+    </header>
+
+    <!-- 全局搜索 -->
+    <div class="search-section">
+      <div class="search-bar">
+        <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input
+          v-model="searchQuery"
+          type="text"
+          placeholder="搜索景点、美食、文化..."
+          @keyup.enter="handleSearch"
+        />
+        <button v-if="searchQuery" class="clear-btn" @click="clearSearch">×</button>
+      </div>
+    </div>
+
+    <!-- 搜索结果 -->
+    <section v-if="searchQuery && hasSearchResults" class="search-results">
+      <div class="results-header">
+        <h3>搜索结果</h3>
+        <span class="results-count">共 {{ totalResults }} 条</span>
+      </div>
+      
+      <div v-if="searchResults.spots.length" class="result-group">
+        <h4 class="group-title">🏔️ 景点 ({{ searchResults.spots.length }})</h4>
+        <div class="result-list">
+          <div v-for="item in searchResults.spots" :key="'spot-'+item.id" class="result-item" @click="goSpotDetail(item.id)">
+            <img :src="getImage(item)" :alt="item.name" class="result-img" />
+            <div class="result-info">
+              <span class="result-name">{{ item.name }}</span>
+              <span class="result-meta">{{ item.city }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="searchResults.foods.length" class="result-group">
+        <h4 class="group-title">🍜 美食 ({{ searchResults.foods.length }})</h4>
+        <div class="result-list">
+          <div v-for="item in searchResults.foods" :key="'food-'+item.id" class="result-item" @click="goFoodDetail(item.id)">
+            <img :src="getImage(item)" :alt="item.name" class="result-img" />
+            <div class="result-info">
+              <span class="result-name">{{ item.name }}</span>
+              <span class="result-meta">{{ item.city }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="searchResults.cultures.length" class="result-group">
+        <h4 class="group-title">🎭 文化 ({{ searchResults.cultures.length }})</h4>
+        <div class="result-list">
+          <div v-for="item in searchResults.cultures" :key="'culture-'+item.id" class="result-item" @click="goCultureDetail(item.id)">
+            <img :src="getImage(item)" :alt="item.title" class="result-img" />
+            <div class="result-info">
+              <span class="result-name">{{ item.title }}</span>
+              <span class="result-meta">{{ item.category }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section v-else-if="searchQuery && !searchLoading && !hasSearchResults" class="no-results">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <p>未找到相关结果</p>
+    </section>
+
+    <!-- 三大模块入口 -->
+    <section v-if="!searchQuery" class="modules-section">
+      <div class="modules-grid">
+        <div v-for="mod in modules" :key="mod.key" class="module-card" :class="{ active: activeModule === mod.key }" :style="{ '--mod-color': mod.color }" @click="switchModule(mod.key)">
+          <span class="module-icon">{{ mod.icon }}</span>
+          <div class="module-text">
+            <span class="module-name">{{ mod.name }}</span>
+            <span class="module-subtitle">{{ mod.subtitle }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 二级分类标签 -->
+    <nav v-if="!searchQuery" class="category-tabs">
+      <div class="tabs-scroll">
+        <button v-for="tag in currentTags" :key="tag" class="tab-item" :class="{ active: activeTag === tag }" @click="selectTag(tag)">{{ tag }}</button>
+      </div>
+    </nav>
+
+    <!-- 排序栏 -->
+    <div v-if="!searchQuery" class="filter-bar">
+      <div class="sort-tabs">
+        <button v-for="sort in sortOptions" :key="sort.value" class="sort-btn" :class="{ active: activeSort === sort.value }" @click="activeSort = sort.value">{{ sort.label }}</button>
+      </div>
+    </div>
+
+    <!-- 内容列表 -->
+    <section v-if="!searchQuery" class="content-section">
+      <div class="content-grid">
+        <template v-if="loading">
+          <div v-for="i in 6" :key="i" class="card skeleton-card"><div class="card-img shimmer"></div><div class="card-body"><div class="skeleton-line shimmer"></div></div></div>
+        </template>
+
+        <template v-else-if="activeModule === 'spots'">
+          <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goSpotDetail(item.id)">
+            <div class="card-img"><img :src="getImage(item)" :alt="item.name" loading="lazy" /><span class="card-badge spot-badge">{{ getSpotBadge(item) }}</span><span v-if="item.ticketPrice !== undefined" class="card-price" :class="{ free: item.ticketPrice === 0 }">{{ item.ticketPrice === 0 ? '免费' : '¥' + item.ticketPrice }}</span></div>
+            <div class="card-body">
+              <h3 class="card-name">{{ item.name }}</h3>
+              <p class="card-location">{{ item.city }}</p>
+              <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.visitCount || 0 }}人去过</span></div>
+            </div>
+          </div>
+        </template>
+
+        <template v-else-if="activeModule === 'foods'">
+          <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goFoodDetail(item.id)">
+            <div class="card-img"><img :src="getImage(item)" :alt="item.name" loading="lazy" /><span class="card-badge food-badge">{{ item.city || '特色' }}</span></div>
+            <div class="card-body">
+              <h3 class="card-name">{{ item.name }}</h3>
+              <p class="card-location">{{ item.city }} · {{ item.flavor || '地方特色' }}</p>
+              <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.eatCount || 0 }}人吃过</span></div>
+            </div>
+          </div>
+        </template>
+
+        <template v-else-if="activeModule === 'cultures'">
+          <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goCultureDetail(item.id)">
+            <div class="card-img"><img :src="getImage(item)" :alt="item.title" loading="lazy" /><span class="card-badge culture-badge">{{ item.category || '非遗' }}</span></div>
+            <div class="card-body">
+              <h3 class="card-name">{{ item.title }}</h3>
+              <p class="card-location">{{ item.category }} · {{ item.region || '中国' }}</p>
+              <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.views || 0 }}人体验</span></div>
+            </div>
+          </div>
+        </template>
+
+        <div v-if="!loading && currentItems.length === 0" class="empty-state"><p>暂无相关数据</p></div>
+      </div>
+
+      <div class="load-more" v-if="currentItems.length > 0">
+        <div v-if="loading" class="loading-spinner"><div class="spinner"></div><span>加载中...</span></div>
+        <div v-else-if="noMore" class="no-more"><span>已经到底了</span></div>
+        <button v-else class="load-more-btn" @click="loadMore">加载更多</button>
+      </div>
+    </section>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
+import { searchSpots } from '@tourist/api/spot'
+import { searchFoods } from '@tourist/api/food'
+import { searchCultures } from '@tourist/api/culture'
+
+const router = useRouter()
+
+const searchQuery = ref('')
+const searchLoading = ref(false)
+const searchResults = ref({ spots: [], foods: [], cultures: [] })
+let searchTimer = null
+
+const modules = [
+  { key: 'spots', name: '景点', subtitle: '发现绝美风景', icon: '🏔️', color: '#2A9D8F' },
+  { key: 'foods', name: '美食', subtitle: '品味地道风味', icon: '🍜', color: '#F28F3B' },
+  { key: 'cultures', name: '文化', subtitle: '探索千年传承', icon: '🎭', color: '#7B68EE' }
+]
+
+const moduleTags = {
+  spots: ['全部', '自然风光', '历史古迹', '亲子游', '海岛度假', '城市探索', '户外冒险', '文化体验'],
+  foods: ['全部', '杭帮菜', '川菜', '粤菜', '云南菜', '甜品', '网红打卡', '非遗美食'],
+  cultures: ['全部', '非遗传承', '传统技艺', '民俗节庆', '艺术演出', '博物馆', '手工艺体验']
+}
+
+// 标签→搜索关键词映射（标签名可能包含额外后缀，需提取核心词进行模糊匹配）
+const tagKeywordMap = {
+  '非遗传承': '非遗',
+  '传统技艺': '传统',
+  '民俗节庆': '民俗',
+  '艺术演出': '艺术',
+  '手工艺体验': '手工艺',
+  '自然风光': '自然',
+  '历史古迹': '历史',
+  '亲子游': '亲子',
+  '海岛度假': '海岛',
+  '城市探索': '城市',
+  '户外冒险': '户外',
+  '文化体验': '文化',
+  '杭帮菜': '杭帮',
+  '川菜': '川',
+  '粤菜': '粤',
+  '云南菜': '云南',
+  '网红打卡': '网红',
+  '非遗美食': '非遗'
+}
+
+const sortOptions = [
+  { label: '综合', value: 'default' },
+  { label: '评分', value: 'rating' },
+  { label: '最新', value: 'newest' }
+]
+
+const activeModule = ref('spots')
+const activeTag = ref('全部')
+const activeSort = ref('default')
+const loading = ref(false)
+const noMore = ref(false)
+const currentItems = ref([])
+const pageNum = ref(1)
+const total = ref(0)
+
+const currentTags = computed(() => moduleTags[activeModule.value] || [])
+const hasSearchResults = computed(() => searchResults.value.spots.length > 0 || searchResults.value.foods.length > 0 || searchResults.value.cultures.length > 0)
+const totalResults = computed(() => searchResults.value.spots.length + searchResults.value.foods.length + searchResults.value.cultures.length)
+
+function switchModule(key) {
+  activeModule.value = key
+  activeTag.value = '全部'
+  pageNum.value = 1
+  currentItems.value = []
+  noMore.value = false
+  loadModuleData()
+}
+
+function selectTag(tag) {
+  activeTag.value = tag
+  pageNum.value = 1
+  currentItems.value = []
+  noMore.value = false
+  loadModuleData()
+}
+
+async function loadModuleData(append = false) {
+  loading.value = true
+  try {
+    const tag = activeTag.value === '全部' ? '' : activeTag.value
+    // 标签→搜索关键词映射，提取核心词进行模糊匹配
+    const categoryKeyword = tagKeywordMap[tag] || tag
+    let params = { pageNum: pageNum.value, pageSize: 12 }
+    
+    // 根据模块类型设置不同的筛选参数（标签筛选仅传 category，不传 keyword 避免 AND 条件过滤）
+    if (activeModule.value === 'spots') {
+      params.category = categoryKeyword
+    } else if (activeModule.value === 'foods') {
+      params.category = categoryKeyword
+    } else {
+      params.category = categoryKeyword
+    }
+    
+    let res
+    if (activeModule.value === 'spots') res = await searchSpots(params)
+    else if (activeModule.value === 'foods') res = await searchFoods(params)
+    else res = await searchCultures(params)
+    
+    const rows = res.data?.rows || res.data?.records || res.data || []
+    currentItems.value = append ? [...currentItems.value, ...rows] : rows
+    total.value = res.data?.total || 0
+    noMore.value = currentItems.value.length >= total.value
+  } catch (e) {
+    console.error('Load error:', e)
+    if (!append) currentItems.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+function loadMore() {
+  if (loading.value || noMore.value) return
+  pageNum.value++
+  loadModuleData(true)
+}
+
+function handleSearch() {
+  if (!searchQuery.value.trim()) return
+  performSearch()
+}
+
+function clearSearch() {
+  searchQuery.value = ''
+  searchResults.value = { spots: [], foods: [], cultures: [] }
+}
+
+async function performSearch() {
+  searchLoading.value = true
+  try {
+    const keyword = searchQuery.value.trim()
+    const params = { keyword, pageSize: 5 }
+    const [spotsRes, foodsRes, culturesRes] = await Promise.all([
+      searchSpots(params).catch(() => ({ data: [] })),
+      searchFoods(params).catch(() => ({ data: [] })),
+      searchCultures(params).catch(() => ({ data: [] }))
+    ])
+    searchResults.value = {
+      spots: spotsRes.data?.rows || spotsRes.data || [],
+      foods: foodsRes.data?.rows || foodsRes.data || [],
+      cultures: culturesRes.data?.rows || culturesRes.data || []
+    }
+  } catch (e) {
+    searchResults.value = { spots: [], foods: [], cultures: [] }
+  } finally {
+    searchLoading.value = false
+  }
+}
+
+watch(searchQuery, (val) => {
+  if (searchTimer) clearTimeout(searchTimer)
+  if (!val.trim()) { searchResults.value = { spots: [], foods: [], cultures: [] }; return }
+  searchTimer = setTimeout(() => performSearch(), 300)
+})
+
+function parseImages(images) {
+  if (!images) return []
+  if (Array.isArray(images)) return images
+  try { return JSON.parse(images) } catch { return [] }
+}
+
+function parseTags(tags) {
+  if (!tags) return []
+  if (Array.isArray(tags)) return tags
+  try { return JSON.parse(tags) } catch { return [] }
+}
+
+function getImage(item) {
+  if (item.coverImage) return item.coverImage
+  const imgs = parseImages(item.images)
+  return imgs[0] || '/images/placeholder.png'
+}
+
+function getSpotBadge(item) {
+  const tags = parseTags(item.tags)
+  if (tags.includes('自然风光')) return '自然风光'
+  if (tags.includes('历史古迹')) return '历史古迹'
+  return tags[0] || '景点'
+}
+
+function goSpotDetail(id) { router.push(`/spots/${id}`) }
+function goFoodDetail(id) { router.push(`/foods/${id}`) }
+function goCultureDetail(id) { router.push(`/cultures/${id}`) }
+
+function onScroll() {
+  if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 200) loadMore()
+}
+
+onMounted(() => { loadModuleData(); window.addEventListener('scroll', onScroll) })
+onUnmounted(() => { window.removeEventListener('scroll', onScroll) })
+</script>
+
+<style scoped>
+.explore-page {
+  --primary: #C8553D;
+  --accent: #F28F3B;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px 80px;
+  font-family: -apple-system, 'Noto Serif SC', Georgia, serif;
+}
+
+.page-head { padding-top: 32px; margin-bottom: 28px; }
+.head-label { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.label-line { width: 28px; height: 2px; background: var(--accent); }
+.label-text { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.18em; color: var(--accent); }
+.page-title { font-size: 32px; font-weight: 500; color: #1A1614; margin: 0 0 6px; }
+.page-desc { font-size: 15px; color: #9A9590; }
+
+.search-section { margin-bottom: 24px; }
+.search-bar { display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid rgba(0,0,0,0.08); border-radius: 16px; padding: 12px 18px; }
+.search-bar:focus-within { border-color: var(--primary); box-shadow: 0 4px 20px rgba(200,85,61,0.1); }
+.search-icon { color: #9A9590; }
+.search-bar input { flex: 1; border: none; outline: none; font-size: 15px; background: transparent; }
+.clear-btn { background: none; border: none; font-size: 20px; color: #9A9590; cursor: pointer; }
+
+.search-results { margin-bottom: 32px; }
+.results-header { display: flex; justify-content: space-between; margin-bottom: 16px; }
+.results-header h3 { font-size: 20px; }
+.results-count { font-size: 14px; color: #9A9590; }
+.result-group { margin-bottom: 24px; }
+.group-title { font-size: 16px; font-weight: 600; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(0,0,0,0.06); }
+.result-list { display: flex; flex-direction: column; gap: 10px; }
+.result-item { display: flex; gap: 14px; padding: 12px; background: #fff; border-radius: 14px; cursor: pointer; }
+.result-item:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+.result-img { width: 60px; height: 60px; border-radius: 12px; object-fit: cover; }
+.result-info { display: flex; flex-direction: column; gap: 4px; }
+.result-name { font-weight: 600; }
+.result-meta { font-size: 13px; color: #9A9590; }
+
+.no-results { text-align: center; padding: 60px; color: #9A9590; }
+.no-results svg { opacity: 0.3; margin-bottom: 16px; }
+
+.modules-section { margin-bottom: 24px; }
+.modules-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.module-card { display: flex; align-items: center; gap: 14px; padding: 18px 20px; min-height: 76px; background: #fff; border-radius: 16px; border: 2px solid rgba(0,0,0,0.06); cursor: pointer; transition: all 0.3s; }
+.module-card:hover { border-color: var(--mod-color); transform: translateY(-2px); }
+.module-card.active { border-color: var(--mod-color); background: rgba(200,85,61,0.04); }
+.module-card.active .module-name { color: var(--mod-color); }
+.module-icon { font-size: 30px; }
+.module-text { display: flex; flex-direction: column; gap: 2px; }
+.module-name { font-size: 15px; font-weight: 600; }
+.module-subtitle { font-size: 12px; color: #9A9590; }
+
+.category-tabs { margin-bottom: 20px; }
+.tabs-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.tabs-scroll::-webkit-scrollbar { display: none; }
+.tab-item { padding: 8px 18px; border-radius: 100px; border: 1.5px solid rgba(0,0,0,0.08); background: #fff; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.tab-item:hover { border-color: var(--primary); color: var(--primary); }
+.tab-item.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+.filter-bar { margin-bottom: 20px; }
+.sort-tabs { display: inline-flex; gap: 4px; background: #fff; border-radius: 100px; padding: 4px; border: 1px solid rgba(0,0,0,0.06); }
+.sort-btn { font-size: 13px; color: #9A9590; background: none; border: none; border-radius: 100px; padding: 6px 16px; cursor: pointer; }
+.sort-btn:hover { color: #1A1614; }
+.sort-btn.active { background: var(--primary); color: #fff; }
+
+.content-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.card { background: #fff; border-radius: 20px; overflow: hidden; cursor: pointer; transition: all 0.35s; border: 1px solid rgba(0,0,0,0.04); }
+.card:hover { transform: translateY(-6px); box-shadow: 0 16px 40px rgba(0,0,0,0.1); }
+.card-img { position: relative; height: 180px; overflow: hidden; }
+.card-img img { width: 100%; height: 100%; object-fit: cover; }
+.card-badge { position: absolute; top: 12px; left: 12px; font-size: 11px; font-weight: 600; color: #fff; padding: 4px 12px; border-radius: 100px; }
+.spot-badge { background: rgba(42,157,143,0.9); }
+.food-badge { background: rgba(230,57,70,0.9); }
+.culture-badge { background: rgba(123,104,238,0.9); }
+.card-price { position: absolute; top: 12px; right: 12px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(0,0,0,0.5); padding: 4px 10px; border-radius: 100px; }
+.card-price.free { background: rgba(42,157,143,0.9); }
+.card-body { padding: 16px 18px; }
+.card-name { font-size: 16px; font-weight: 500; margin: 0 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-location { font-size: 13px; color: #9A9590; margin: 0 0 10px; }
+.card-meta { display: flex; gap: 12px; }
+.card-rating { font-weight: 600; color: #F28F3B; }
+.card-count { font-size: 12px; color: #9A9590; }
+
+.skeleton-card { pointer-events: none; }
+.shimmer { background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%); background-size: 400px 100%; animation: shimmer 1.5s infinite; }
+.skeleton-line { height: 14px; border-radius: 6px; margin-top: 12px; }
+@keyframes shimmer { 0% { background-position: -200px 0; } 100% { background-position: 200px 0; } }
+
+.empty-state { grid-column: 1 / -1; text-align: center; padding: 80px; color: #9A9590; }
+.load-more { text-align: center; padding: 32px 0; }
+.loading-spinner { display: flex; justify-content: center; gap: 10px; color: #9A9590; }
+.spinner { width: 20px; height: 20px; border: 2px solid rgba(0,0,0,0.1); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.no-more { color: #B0A8A0; font-size: 13px; }
+.load-more-btn { padding: 10px 32px; border-radius: 100px; border: 1px solid rgba(0,0,0,0.1); background: #fff; cursor: pointer; }
+.load-more-btn:hover { border-color: var(--primary); color: var(--primary); }
+
+@media (max-width: 900px) { .content-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) {
+  .explore-page { padding: 0 16px 60px; }
+  .modules-grid { gap: 10px; }
+  .module-card { padding: 14px; min-height: 68px; gap: 10px; }
+  .module-icon { font-size: 24px; }
+  .content-grid { grid-template-columns: 1fr; }
+}
+</style>

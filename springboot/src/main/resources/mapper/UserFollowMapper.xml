@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.UserFollowMapper">
+
+    <select id="existsByFollowerIdAndFollowingId" resultType="boolean">
+        SELECT COUNT(*) > 0 FROM user_follows WHERE follower_id = #{followerId} AND following_id = #{followingId}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO user_follows (follower_id, following_id) VALUES (#{followerId}, #{followingId})
+    </insert>
+
+    <delete id="deleteByFollowerIdAndFollowingId">
+        DELETE FROM user_follows WHERE follower_id = #{followerId} AND following_id = #{followingId}
+    </delete>
+
+    <select id="countFollowers" resultType="long">
+        SELECT COUNT(*) FROM user_follows WHERE following_id = #{userId}
+    </select>
+
+    <select id="countFollowing" resultType="long">
+        SELECT COUNT(*) FROM user_follows WHERE follower_id = #{userId}
+    </select>
+
+</mapper>

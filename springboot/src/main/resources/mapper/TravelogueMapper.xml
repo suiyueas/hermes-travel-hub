@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.TravelogueMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.Travelogue">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="tripId" column="trip_id"/>
+        <result property="title" column="title"/>
+        <result property="content" column="content"/>
+        <result property="style" column="style"/>
+        <result property="images" column="images"/>
+        <result property="coverImage" column="cover_image"/>
+        <result property="destination" column="destination"/>
+        <result property="tripDays" column="trip_days"/>
+        <result property="avgCost" column="avg_cost"/>
+        <result property="travelSeason" column="travel_season"/>
+        <result property="travelStyle" column="travel_style"/>
+        <result property="tags" column="tags"/>
+        <result property="relatedSpotIds" column="related_spot_ids"/>
+        <result property="relatedFoodIds" column="related_food_ids"/>
+        <result property="relatedCultureIds" column="related_culture_ids"/>
+        <result property="isAiGenerated" column="is_ai_generated"/>
+        <result property="status" column="status"/>
+        <result property="rejectReason" column="reject_reason"/>
+        <result property="views" column="views"/>
+        <result property="likesCount" column="likes_count"/>
+        <result property="commentsCount" column="comments_count"/>
+        <result property="favoritesCount" column="favorites_count"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="authorName" column="author_name"/>
+    </resultMap>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT * FROM travelogues WHERE id = #{id}
+    </select>
+
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT * FROM travelogues WHERE user_id = #{userId} ORDER BY created_at DESC
+    </select>
+
+    <select id="findPublished" resultMap="BaseResultMap">
+        SELECT * FROM travelogues WHERE status = 'PUBLISHED' ORDER BY created_at DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findPublishedByStyle" resultMap="BaseResultMap">
+        SELECT * FROM travelogues WHERE status = 'PUBLISHED' AND style = #{style} ORDER BY created_at DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countPublished" resultType="long">
+        SELECT COUNT(*) FROM travelogues WHERE status = 'PUBLISHED'
+    </select>
+
+    <select id="countPublishedByStyle" resultType="long">
+        SELECT COUNT(*) FROM travelogues WHERE status = 'PUBLISHED' AND style = #{style}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO travelogues (user_id, trip_id, title, content, style, images,
+            cover_image, destination, trip_days, avg_cost, travel_season,
+            travel_style, tags, related_spot_ids, related_food_ids, related_culture_ids,
+            is_ai_generated, status, views)
+        VALUES (#{userId}, #{tripId}, #{title}, #{content}, #{style}, #{images},
+            #{coverImage}, #{destination}, #{tripDays}, #{avgCost}, #{travelSeason},
+            #{travelStyle}, #{tags}, #{relatedSpotIds}, #{relatedFoodIds}, #{relatedCultureIds},
+            #{isAiGenerated}, #{status}, 0)
+    </insert>
+
+    <update id="update">
+        UPDATE travelogues
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="style != null">style = #{style},</if>
+            <if test="images != null">images = #{images},</if>
+            <if test="coverImage != null">cover_image = #{coverImage},</if>
+            <if test="destination != null">destination = #{destination},</if>
+            <if test="tripDays != null">trip_days = #{tripDays},</if>
+            <if test="avgCost != null">avg_cost = #{avgCost},</if>
+            <if test="travelSeason != null">travel_season = #{travelSeason},</if>
+            <if test="travelStyle != null">travel_style = #{travelStyle},</if>
+            <if test="tags != null">tags = #{tags},</if>
+            <if test="relatedSpotIds != null">related_spot_ids = #{relatedSpotIds},</if>
+            <if test="relatedFoodIds != null">related_food_ids = #{relatedFoodIds},</if>
+            <if test="relatedCultureIds != null">related_culture_ids = #{relatedCultureIds},</if>
+            <if test="status != null">status = #{status},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="incrementViews">
+        UPDATE travelogues SET views = views + 1 WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE travelogues SET status = #{status}, updated_at = NOW() WHERE id = #{id}
+    </update>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT * FROM travelogues ORDER BY created_at DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM travelogues
+    </select>
+
+    <select id="findByKeyword" resultMap="BaseResultMap">
+        SELECT * FROM travelogues
+        WHERE (title LIKE CONCAT('%', #{keyword}, '%')
+           OR content LIKE CONCAT('%', #{keyword}, '%'))
+          AND status = 'PUBLISHED'
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteById">
+        DELETE FROM travelogues WHERE id = #{id}
+    </delete>
+
+    <!-- ========== 审核专用查询 ========== -->
+
+    <select id="countByStatus" resultType="long">
+        SELECT COUNT(*) FROM travelogues WHERE status = #{status}
+    </select>
+
+    <select id="findByConditions" resultMap="BaseResultMap">
+        SELECT t.*, u.username AS author_name FROM travelogues t
+        LEFT JOIN users u ON t.user_id = u.id
+        <where>
+            <if test="status != null and status != ''">
+                AND t.status = #{status}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (t.title LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.username LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="startDate != null">
+                AND t.created_at >= #{startDate}
+            </if>
+            <if test="endDate != null">
+                AND t.created_at &lt;= #{endDate}
+            </if>
+            <if test="tag != null and tag != ''">
+                AND t.tags LIKE CONCAT('%', #{tag}, '%')
+            </if>
+            <if test="spotId != null">
+                AND t.related_spot_ids LIKE CONCAT('%', #{spotId}, '%')
+            </if>
+        </where>
+        ORDER BY
+            CASE WHEN t.status = 'PENDING' THEN 0 WHEN t.status = 'DRAFT' THEN 1 ELSE 2 END,
+            t.created_at DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByConditions" resultType="long">
+        SELECT COUNT(*) FROM travelogues t
+        LEFT JOIN users u ON t.user_id = u.id
+        <where>
+            <if test="status != null and status != ''">
+                AND t.status = #{status}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (t.title LIKE CONCAT('%', #{keyword}, '%')
+                     OR u.username LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="startDate != null">
+                AND t.created_at >= #{startDate}
+            </if>
+            <if test="endDate != null">
+                AND t.created_at &lt;= #{endDate}
+            </if>
+            <if test="tag != null and tag != ''">
+                AND t.tags LIKE CONCAT('%', #{tag}, '%')
+            </if>
+            <if test="spotId != null">
+                AND t.related_spot_ids LIKE CONCAT('%', #{spotId}, '%')
+            </if>
+        </where>
+    </select>
+
+    <select id="findSimilarByTitle" resultMap="BaseResultMap">
+        SELECT * FROM travelogues
+        WHERE title LIKE CONCAT('%', #{title}, '%')
+          AND id != #{excludeId}
+          AND status = 'PUBLISHED'
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <update id="batchUpdateStatus">
+        UPDATE travelogues SET status = #{status}, updated_at = NOW()
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <delete id="batchDeleteByIds">
+        DELETE FROM travelogues WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+</mapper>

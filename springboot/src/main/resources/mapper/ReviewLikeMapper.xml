@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.ReviewLikeMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.ReviewLike">
+        <id property="id" column="id"/>
+        <result property="reviewId" column="review_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="findByReviewAndUser" resultMap="BaseResultMap">
+        SELECT * FROM review_likes
+        WHERE review_id = #{reviewId} AND user_id = #{userId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO review_likes (review_id, user_id)
+        VALUES (#{reviewId}, #{userId})
+    </insert>
+
+    <delete id="deleteByReviewAndUser">
+        DELETE FROM review_likes
+        WHERE review_id = #{reviewId} AND user_id = #{userId}
+    </delete>
+
+    <select id="countByReviewId" resultType="long">
+        SELECT COUNT(*) FROM review_likes WHERE review_id = #{reviewId}
+    </select>
+
+    <select id="findLikedReviewIds" resultType="java.lang.Long">
+        SELECT review_id FROM review_likes
+        WHERE user_id = #{userId}
+        AND review_id IN
+        <foreach collection="reviewIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+</mapper>

@@ -1,0 +1,21 @@
+{
+  "name": "tourist-attraction-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,admin -c cyan,magenta --kill-others-on-fail \"npm:dev:web\" \"npm:dev:admin\"",
+    "dev:web": "npm run dev -w @tourist/web",
+    "dev:admin": "npm run dev -w @tourist/admin",
+    "build": "npm run build -w @tourist/web && npm run build -w @tourist/admin",
+    "preview": "npm run preview -w @tourist/web",
+    "type-check": "npm run type-check -w @tourist/web && npm run type-check -w @tourist/admin"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}

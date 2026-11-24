@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.system.mapper.UserNotificationSettingMapper">
+
+    <!-- 结果映射 -->
+    <resultMap id="BaseResultMap" type="com.touristattraction.system.domain.UserNotificationSetting">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="enable_order" property="enableOrder"/>
+        <result column="enable_member" property="enableMember"/>
+        <result column="enable_system" property="enableSystem"/>
+        <result column="enable_interact" property="enableInteract"/>
+        <result column="enable_operate" property="enableOperate"/>
+        <result column="enable_ai" property="enableAi"/>
+        <result column="enable_desktop" property="enableDesktop"/>
+        <result column="enable_email" property="enableEmail"/>
+        <result column="quiet_hours_start" property="quietHoursStart"/>
+        <result column="quiet_hours_end" property="quietHoursEnd"/>
+        <result column="enable_quiet_hours" property="enableQuietHours"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <!-- 基础列 -->
+    <sql id="Base_Column_List">
+        id, user_id, enable_order, enable_member, enable_system, enable_interact,
+        enable_operate, enable_ai, enable_desktop, enable_email,
+        quiet_hours_start, quiet_hours_end, enable_quiet_hours,
+        created_at, updated_at
+    </sql>
+
+    <!-- 插入通知设置 -->
+    <insert id="insert" parameterType="com.touristattraction.system.domain.UserNotificationSetting" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_notification_settings (
+            user_id, enable_order, enable_member, enable_system, enable_interact,
+            enable_operate, enable_ai, enable_desktop, enable_email,
+            quiet_hours_start, quiet_hours_end, enable_quiet_hours
+        ) VALUES (
+            #{userId}, #{enableOrder}, #{enableMember}, #{enableSystem}, #{enableInteract},
+            #{enableOperate}, #{enableAi}, #{enableDesktop}, #{enableEmail},
+            #{quietHoursStart}, #{quietHoursEnd}, #{enableQuietHours}
+        )
+    </insert>
+
+    <!-- 根据用户ID查询通知设置 -->
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM user_notification_settings
+        WHERE user_id = #{userId}
+    </select>
+
+    <!-- 更新通知设置 -->
+    <update id="update" parameterType="com.touristattraction.system.domain.UserNotificationSetting">
+        UPDATE user_notification_settings
+        <set>
+            <if test="enableOrder != null">enable_order = #{enableOrder},</if>
+            <if test="enableMember != null">enable_member = #{enableMember},</if>
+            <if test="enableSystem != null">enable_system = #{enableSystem},</if>
+            <if test="enableInteract != null">enable_interact = #{enableInteract},</if>
+            <if test="enableOperate != null">enable_operate = #{enableOperate},</if>
+            <if test="enableAi != null">enable_ai = #{enableAi},</if>
+            <if test="enableDesktop != null">enable_desktop = #{enableDesktop},</if>
+            <if test="enableEmail != null">enable_email = #{enableEmail},</if>
+            <if test="quietHoursStart != null">quiet_hours_start = #{quietHoursStart},</if>
+            <if test="quietHoursEnd != null">quiet_hours_end = #{quietHoursEnd},</if>
+            <if test="enableQuietHours != null">enable_quiet_hours = #{enableQuietHours},</if>
+        </set>
+        WHERE user_id = #{userId}
+    </update>
+
+    <!-- 删除通知设置 -->
+    <delete id="deleteByUserId">
+        DELETE FROM user_notification_settings
+        WHERE user_id = #{userId}
+    </delete>
+
+</mapper>

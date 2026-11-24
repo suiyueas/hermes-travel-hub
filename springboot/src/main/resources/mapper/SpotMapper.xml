@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.SpotMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.Spot" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="category" column="category"/>
+        <result property="province" column="province"/>
+        <result property="city" column="city"/>
+        <result property="address" column="address"/>
+        <result property="longitude" column="longitude"/>
+        <result property="latitude" column="latitude"/>
+        <result property="tags" column="tags"/>
+        <result property="rating" column="rating"/>
+        <result property="reviewCount" column="review_count"/>
+        <result property="openingHours" column="opening_hours"/>
+        <result property="ticketPrice" column="ticket_price"/>
+        <result property="images" column="images"/>
+        <result property="summary" column="summary"/>
+        <result property="suggestedDuration" column="suggested_duration"/>
+        <result property="seasonalWeight" column="seasonal_weight"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, category, province, city, address, longitude, latitude, tags, rating,
+        review_count, opening_hours, ticket_price, images, summary, suggested_duration,
+        seasonal_weight, created_at, updated_at
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM spots WHERE id = #{id}
+    </select>
+
+    <select id="findByCondition" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM spots
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (name LIKE CONCAT('%', #{keyword}, '%') OR city LIKE CONCAT('%', #{keyword}, '%')
+                    OR tags LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">
+                AND (category LIKE CONCAT('%', #{category}, '%')
+                    OR tags LIKE CONCAT('%', #{category}, '%'))
+            </if>
+            <if test="province != null and province != ''">
+                AND province = #{province}
+            </if>
+            <if test="city != null and city != ''">
+                AND city = #{city}
+            </if>
+            <if test="minRating != null">
+                AND rating &gt;= #{minRating}
+            </if>
+            <if test="maxRating != null">
+                AND rating &lt;= #{maxRating}
+            </if>
+            <if test="minPrice != null">
+                AND ticket_price &gt;= #{minPrice}
+            </if>
+            <if test="maxPrice != null">
+                AND ticket_price &lt;= #{maxPrice}
+            </if>
+        </where>
+        <choose>
+            <when test="sortBy == 'price'">ORDER BY ticket_price ASC, id DESC</when>
+            <when test="sortBy == 'rating'">ORDER BY rating DESC, id DESC</when>
+            <otherwise>ORDER BY id DESC</otherwise>
+        </choose>
+        LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM spots
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (name LIKE CONCAT('%', #{keyword}, '%') OR city LIKE CONCAT('%', #{keyword}, '%')
+                    OR tags LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">
+                AND (category LIKE CONCAT('%', #{category}, '%')
+                    OR tags LIKE CONCAT('%', #{category}, '%'))
+            </if>
+            <if test="province != null and province != ''">
+                AND province = #{province}
+            </if>
+            <if test="city != null and city != ''">
+                AND city = #{city}
+            </if>
+            <if test="minRating != null">
+                AND rating &gt;= #{minRating}
+            </if>
+            <if test="maxRating != null">
+                AND rating &lt;= #{maxRating}
+            </if>
+            <if test="minPrice != null">
+                AND ticket_price &gt;= #{minPrice}
+            </if>
+            <if test="maxPrice != null">
+                AND ticket_price &lt;= #{maxPrice}
+            </if>
+        </where>
+    </select>
+
+    <select id="findHotSpots" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM spots
+        ORDER BY seasonal_weight DESC, rating DESC, id DESC LIMIT #{limit}
+    </select>
+
+    <select id="findByTag" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM spots
+        WHERE JSON_CONTAINS(tags, JSON_QUOTE(#{tag}))
+        ORDER BY rating DESC, id DESC LIMIT #{limit}
+    </select>
+
+    <select id="findByIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM spots WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="findByKeyword" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM spots
+        WHERE name LIKE CONCAT('%', #{keyword}, '%')
+           OR city LIKE CONCAT('%', #{keyword}, '%')
+           OR province LIKE CONCAT('%', #{keyword}, '%')
+           OR summary LIKE CONCAT('%', #{keyword}, '%')
+           OR tags LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY rating DESC, seasonal_weight DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findSpotSummaries" resultMap="BaseResultMap">
+        SELECT id, name, province, city, tags, rating, ticket_price, summary, suggested_duration
+        FROM spots
+        ORDER BY seasonal_weight DESC, rating DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO spots (name, province, city, address, longitude, latitude, tags, rating,
+            opening_hours, ticket_price, images, summary, suggested_duration, seasonal_weight)
+        VALUES (#{name}, #{province}, #{city}, #{address}, #{longitude}, #{latitude}, #{tags}, #{rating},
+            #{openingHours}, #{ticketPrice}, #{images}, #{summary}, #{suggestedDuration}, #{seasonalWeight})
+    </insert>
+
+    <update id="update">
+        UPDATE spots
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="province != null">province = #{province},</if>
+            <if test="city != null">city = #{city},</if>
+            <if test="address != null">address = #{address},</if>
+            <if test="rating != null">rating = #{rating},</if>
+            <if test="openingHours != null">opening_hours = #{openingHours},</if>
+            <if test="ticketPrice != null">ticket_price = #{ticketPrice},</if>
+            <if test="images != null">images = #{images},</if>
+            <if test="summary != null">summary = #{summary},</if>
+            <if test="suggestedDuration != null">suggested_duration = #{suggestedDuration},</if>
+            <if test="tags != null">tags = #{tags},</if>
+            <if test="seasonalWeight != null">seasonal_weight = #{seasonalWeight},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateRating">
+        UPDATE spots SET rating = #{rating}, review_count = #{reviewCount}, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM spots WHERE id = #{id}
+    </delete>
+
+</mapper>

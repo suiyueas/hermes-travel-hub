@@ -1,0 +1,13 @@
+# 依赖与构建产物：容器内会重新 npm ci / npm run build，
+# 必须排除宿主机的 node_modules（Windows 下的 win32 二进制会覆盖 Linux 安装）与旧 dist
+node_modules
+**/node_modules
+dist
+**/dist
+
+# 与构建无关的文件
+.git
+.gitignore
+*.log
+.DS_Store
+Thumbs.db

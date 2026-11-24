@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.CommentLikeMapper">
+
+    <select id="existsByCommentIdAndUserId" resultType="boolean">
+        SELECT COUNT(*) > 0 FROM comment_likes WHERE comment_id = #{commentId} AND user_id = #{userId}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO comment_likes (comment_id, user_id) VALUES (#{commentId}, #{userId})
+    </insert>
+
+    <delete id="deleteByCommentIdAndUserId">
+        DELETE FROM comment_likes WHERE comment_id = #{commentId} AND user_id = #{userId}
+    </delete>
+
+</mapper>

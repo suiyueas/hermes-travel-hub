@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.system.mapper.LevelBenefitMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.system.domain.LevelBenefit">
+        <id property="id" column="id"/>
+        <result property="levelId" column="level_id"/>
+        <result property="benefitId" column="benefit_id"/>
+        <result property="benefitLimit" column="benefit_limit"/>
+        <result property="benefitValue" column="benefit_value"/>
+    </resultMap>
+
+    <resultMap id="WithDetailsResultMap" type="com.touristattraction.system.domain.LevelBenefit">
+        <id property="id" column="id"/>
+        <result property="levelId" column="level_id"/>
+        <result property="benefitId" column="benefit_id"/>
+        <result property="benefitLimit" column="benefit_limit"/>
+        <result property="benefitValue" column="benefit_value"/>
+        <association property="memberLevel" javaType="com.touristattraction.system.domain.MemberLevel">
+            <id property="id" column="ml_id"/>
+            <result property="levelCode" column="ml_level_code"/>
+            <result property="levelName" column="ml_level_name"/>
+            <result property="icon" column="ml_icon"/>
+            <result property="color" column="ml_color"/>
+        </association>
+        <association property="memberBenefit" javaType="com.touristattraction.system.domain.MemberBenefit">
+            <id property="id" column="mb_id"/>
+            <result property="benefitCode" column="mb_benefit_code"/>
+            <result property="benefitName" column="mb_benefit_name"/>
+            <result property="benefitType" column="mb_benefit_type"/>
+            <result property="description" column="mb_description"/>
+            <result property="icon" column="mb_icon"/>
+        </association>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, level_id, benefit_id, benefit_limit, benefit_value
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM level_benefits WHERE id = #{id}
+    </select>
+
+    <select id="findByLevelId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM level_benefits WHERE level_id = #{levelId}
+    </select>
+
+    <select id="findByBenefitId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM level_benefits WHERE benefit_id = #{benefitId}
+    </select>
+
+    <select id="findByLevelIdWithDetails" resultMap="WithDetailsResultMap">
+        SELECT 
+            lb.id, lb.level_id, lb.benefit_id, lb.benefit_limit, lb.benefit_value,
+            ml.id as ml_id, ml.level_code as ml_level_code, ml.level_name as ml_level_name, 
+            ml.icon as ml_icon, ml.color as ml_color,
+            mb.id as mb_id, mb.benefit_code as mb_benefit_code, mb.benefit_name as mb_benefit_name,
+            mb.benefit_type as mb_benefit_type, mb.description as mb_description, mb.icon as mb_icon
+        FROM level_benefits lb
+        LEFT JOIN member_levels ml ON lb.level_id = ml.id
+        LEFT JOIN member_benefits mb ON lb.benefit_id = mb.id
+        WHERE lb.level_id = #{levelId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value)
+        VALUES (#{levelId}, #{benefitId}, #{benefitLimit}, #{benefitValue})
+    </insert>
+
+    <update id="update">
+        UPDATE level_benefits
+        <set>
+            <if test="benefitLimit != null">benefit_limit = #{benefitLimit},</if>
+            <if test="benefitValue != null">benefit_value = #{benefitValue},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM level_benefits WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByLevelId">
+        DELETE FROM level_benefits WHERE level_id = #{levelId}
+    </delete>
+
+</mapper>

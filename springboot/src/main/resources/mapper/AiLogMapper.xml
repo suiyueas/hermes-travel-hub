@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.AiLogMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.AiLog">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="function" column="function"/>
+        <result property="model" column="model"/>
+        <result property="promptTokens" column="prompt_tokens"/>
+        <result property="completionTokens" column="completion_tokens"/>
+        <result property="latencyMs" column="latency_ms"/>
+        <result property="success" column="success"/>
+        <result property="requestSummary" column="request_summary"/>
+        <result property="responseSummary" column="response_summary"/>
+        <result property="userFeedback" column="user_feedback"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT * FROM ai_logs ORDER BY created_at DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findByFailed" resultMap="BaseResultMap">
+        SELECT * FROM ai_logs WHERE success = 0 ORDER BY created_at DESC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_logs (user_id, function, model, prompt_tokens, completion_tokens, latency_ms,
+            success, request_summary, response_summary, user_feedback)
+        VALUES (#{userId}, #{function}, #{model}, #{promptTokens}, #{completionTokens}, #{latencyMs},
+            #{success}, #{requestSummary}, #{responseSummary}, #{userFeedback})
+    </insert>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM ai_logs
+    </select>
+
+</mapper>

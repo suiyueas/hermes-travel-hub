@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.TravelogueLikeMapper">
+
+    <select id="existsByTravelogueIdAndUserId" resultType="boolean">
+        SELECT COUNT(*) > 0 FROM travelogue_likes WHERE travelogue_id = #{travelogueId} AND user_id = #{userId}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO travelogue_likes (travelogue_id, user_id) VALUES (#{travelogueId}, #{userId})
+    </insert>
+
+    <delete id="deleteByTravelogueIdAndUserId">
+        DELETE FROM travelogue_likes WHERE travelogue_id = #{travelogueId} AND user_id = #{userId}
+    </delete>
+
+    <select id="countByTravelogueId" resultType="long">
+        SELECT COUNT(*) FROM travelogue_likes WHERE travelogue_id = #{travelogueId}
+    </select>
+
+</mapper>

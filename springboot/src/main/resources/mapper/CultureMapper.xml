@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.CultureMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.Culture">
+        <id property="id" column="id"/>
+        <result property="title" column="title"/>
+        <result property="category" column="category"/>
+        <result property="tags" column="tags"/>
+        <result property="region" column="region"/>
+        <result property="era" column="era"/>
+        <result property="status" column="status"/>
+        <result property="inheritors" column="inheritors"/>
+        <result property="views" column="views"/>
+        <result property="favoritesCount" column="favorites_count"/>
+        <result property="experienceCount" column="experience_count"/>
+        <result property="content" column="content"/>
+        <result property="rating" column="rating"/>
+        <result property="reviewCount" column="review_count"/>
+        <result property="images" column="images"/>
+        <result property="relatedSpots" column="related_spots"/>
+        <result property="timeline" column="timeline"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, title, category, tags, region, era, status, inheritors, views, 
+        favorites_count, experience_count, content, images, related_spots, 
+        timeline, created_at, updated_at
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM cultures WHERE id = #{id}
+    </select>
+
+    <select id="findByCondition" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM cultures
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (title LIKE CONCAT('%', #{keyword}, '%') OR content LIKE CONCAT('%', #{keyword}, '%')
+                    OR region LIKE CONCAT('%', #{keyword}, '%') OR inheritors LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">
+                AND (category LIKE CONCAT('%', #{category}, '%')
+                    OR tags LIKE CONCAT('%', #{category}, '%'))
+            </if>
+            <if test="region != null and region != ''">
+                AND region LIKE CONCAT('%', #{region}, '%')
+            </if>
+            <if test="era != null and era != ''">
+                AND era = #{era}
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="spotId != null">
+                AND JSON_CONTAINS(related_spots, CAST(#{spotId} AS CHAR))
+            </if>
+        </where>
+        <choose>
+            <when test="sort == 'hottest'">ORDER BY views DESC, id DESC</when>
+            <when test="sort == 'experience'">ORDER BY experience_count DESC, id DESC</when>
+            <when test="sort == 'favorites'">ORDER BY favorites_count DESC, id DESC</when>
+            <otherwise>ORDER BY created_at DESC, id DESC</otherwise>
+        </choose>
+        LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM cultures
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (title LIKE CONCAT('%', #{keyword}, '%') OR content LIKE CONCAT('%', #{keyword}, '%')
+                    OR region LIKE CONCAT('%', #{keyword}, '%') OR inheritors LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">
+                AND (category LIKE CONCAT('%', #{category}, '%')
+                    OR tags LIKE CONCAT('%', #{category}, '%'))
+            </if>
+            <if test="region != null and region != ''">
+                AND region LIKE CONCAT('%', #{region}, '%')
+            </if>
+            <if test="era != null and era != ''">
+                AND era = #{era}
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="spotId != null">
+                AND JSON_CONTAINS(related_spots, CAST(#{spotId} AS CHAR))
+            </if>
+        </where>
+    </select>
+
+    <select id="findByCategory" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM cultures
+        WHERE category = #{category}
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findBySpotId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM cultures
+        WHERE JSON_CONTAINS(related_spots, CAST(#{spotId} AS CHAR))
+        ORDER BY created_at DESC
+    </select>
+
+    <select id="findByKeyword" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM cultures
+        WHERE title LIKE CONCAT('%', #{keyword}, '%')
+           OR category LIKE CONCAT('%', #{keyword}, '%')
+           OR content LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO cultures (title, category, region, era, status, inheritors, 
+            content, images, related_spots, timeline)
+        VALUES (#{title}, #{category}, #{region}, #{era}, #{status}, #{inheritors}, 
+            #{content}, #{images}, #{relatedSpots}, #{timeline})
+    </insert>
+
+    <update id="update">
+        UPDATE cultures
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="region != null">region = #{region},</if>
+            <if test="era != null">era = #{era},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="inheritors != null">inheritors = #{inheritors},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="images != null">images = #{images},</if>
+            <if test="relatedSpots != null">related_spots = #{relatedSpots},</if>
+            <if test="timeline != null">timeline = #{timeline},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="incrementViews">
+        UPDATE cultures SET views = views + 1 WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM cultures WHERE id = #{id}
+    </delete>
+
+    <update id="updateRating">
+        UPDATE cultures SET rating = #{rating}, review_count = #{reviewCount}, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+</mapper>

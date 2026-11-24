@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.FavoriteMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.Favorite">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="spotId" column="spot_id"/>
+        <result property="itemType" column="item_type"/>
+        <result property="itemId" column="item_id"/>
+        <result property="listName" column="list_name"/>
+        <result property="note" column="note"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, spot_id, item_type, item_id, list_name, note, created_at
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM favorites WHERE id = #{id}
+    </select>
+
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM favorites WHERE user_id = #{userId} ORDER BY created_at DESC
+    </select>
+
+    <resultMap id="VOResultMap" type="com.touristattraction.entity.vo.FavoriteVO">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="spotId" column="spot_id"/>
+        <result property="itemType" column="item_type"/>
+        <result property="itemId" column="item_id"/>
+        <result property="listName" column="list_name"/>
+        <result property="note" column="note"/>
+        <result property="createdAt" column="created_at"/>
+        <!-- 通用字段 -->
+        <result property="itemName" column="item_name"/>
+        <result property="itemLocation" column="item_location"/>
+        <result property="itemImages" column="item_images"/>
+        <!-- 景点专用字段（向后兼容） -->
+        <result property="spotName" column="spot_name"/>
+        <result property="spotProvince" column="spot_province"/>
+        <result property="spotCity" column="spot_city"/>
+        <result property="spotImages" column="spot_images"/>
+        <result property="spotRating" column="spot_rating"/>
+    </resultMap>
+
+    <select id="findVOByUserId" resultMap="VOResultMap">
+        SELECT
+            f.id, f.user_id, 
+            COALESCE(f.spot_id, f.item_id) AS spot_id,
+            f.item_type, f.item_id, f.list_name, f.note, f.created_at,
+            -- 通用字段：根据 item_type 取不同表的数据
+            CASE 
+                WHEN f.item_type = 'spot' THEN s.name
+                WHEN f.item_type = 'food' THEN fd.name
+                WHEN f.item_type = 'culture' THEN c.title
+            END AS item_name,
+            CASE 
+                WHEN f.item_type = 'spot' THEN CONCAT_WS(' ', s.province, s.city)
+                WHEN f.item_type = 'food' THEN fd.city
+                WHEN f.item_type = 'culture' THEN c.category
+            END AS item_location,
+            CASE 
+                WHEN f.item_type = 'spot' THEN s.images
+                WHEN f.item_type = 'food' THEN fd.images
+                WHEN f.item_type = 'culture' THEN c.images
+            END AS item_images,
+            -- 景点专用字段（向后兼容）
+            s.name AS spot_name, s.province AS spot_province, s.city AS spot_city,
+            s.images AS spot_images, s.rating AS spot_rating
+        FROM favorites f
+        LEFT JOIN spots s ON s.id = CASE WHEN f.item_type = 'spot' THEN COALESCE(f.spot_id, f.item_id) ELSE NULL END
+        LEFT JOIN foods fd ON fd.id = CASE WHEN f.item_type = 'food' THEN f.item_id ELSE NULL END
+        LEFT JOIN cultures c ON c.id = CASE WHEN f.item_type = 'culture' THEN f.item_id ELSE NULL END
+        WHERE f.user_id = #{userId}
+        ORDER BY f.created_at DESC
+    </select>
+
+    <select id="findByUserIdAndListName" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM favorites WHERE user_id = #{userId} AND list_name = #{listName} ORDER BY created_at DESC
+    </select>
+
+    <select id="findByUserIdAndSpotId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM favorites WHERE user_id = #{userId} AND (spot_id = #{spotId} OR (item_type = 'spot' AND item_id = #{spotId}))
+    </select>
+
+    <select id="findByUserAndItem" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM favorites WHERE user_id = #{userId} AND item_type = #{itemType} AND item_id = #{itemId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO favorites (user_id, spot_id, item_type, item_id, list_name, note)
+        VALUES (#{userId}, #{spotId}, #{itemType}, #{itemId}, #{listName}, #{note})
+    </insert>
+
+    <delete id="deleteById">
+        DELETE FROM favorites WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByUserIdAndSpotId">
+        DELETE FROM favorites WHERE user_id = #{userId} AND (spot_id = #{spotId} OR (item_type = 'spot' AND item_id = #{spotId}))
+    </delete>
+
+    <delete id="deleteByUserAndItem">
+        DELETE FROM favorites WHERE user_id = #{userId} AND item_type = #{itemType} AND item_id = #{itemId}
+    </delete>
+
+</mapper>

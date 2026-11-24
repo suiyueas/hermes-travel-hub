@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.RagDocumentMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.RagDocument">
+        <id column="id" property="id"/>
+        <result column="doc_type" property="docType"/>
+        <result column="entity_id" property="entityId"/>
+        <result column="title" property="title"/>
+        <result column="content" property="content"/>
+        <result column="summary" property="summary"/>
+        <result column="tags" property="tags"/>
+        <result column="metadata" property="metadata"/>
+        <result column="rating" property="rating"/>
+        <result column="view_count" property="viewCount"/>
+        <result column="favorite_count" property="favoriteCount"/>
+        <result column="embedding" property="embedding"/>
+        <result column="is_active" property="isActive"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, doc_type, entity_id, title, content, summary, tags, metadata,
+        rating, view_count, favorite_count, embedding, is_active, created_at, updated_at
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO rag_documents (doc_type, entity_id, title, content, summary, tags, metadata,
+            rating, view_count, favorite_count, embedding, is_active)
+        VALUES (#{docType}, #{entityId}, #{title}, #{content}, #{summary}, #{tags}, #{metadata},
+            #{rating}, #{viewCount}, #{favoriteCount}, #{embedding}, #{isActive})
+    </insert>
+
+    <update id="update">
+        UPDATE rag_documents
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="summary != null">summary = #{summary},</if>
+            <if test="tags != null">tags = #{tags},</if>
+            <if test="metadata != null">metadata = #{metadata},</if>
+            <if test="rating != null">rating = #{rating},</if>
+            <if test="viewCount != null">view_count = #{viewCount},</if>
+            <if test="favoriteCount != null">favorite_count = #{favoriteCount},</if>
+            <if test="embedding != null">embedding = #{embedding},</if>
+            <if test="isActive != null">is_active = #{isActive},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM rag_documents WHERE id = #{id}
+    </delete>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM rag_documents WHERE id = #{id}
+    </select>
+
+    <!-- 全文检索（使用MySQL FULLTEXT索引） -->
+    <select id="searchByContent" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM rag_documents
+        WHERE is_active = 1
+        AND MATCH(title, content) AGAINST(#{keyword} IN BOOLEAN MODE)
+        ORDER BY rating DESC, view_count DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 按类型全文检索 -->
+    <select id="searchByType" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM rag_documents
+        WHERE is_active = 1
+        AND doc_type = #{docType}
+        AND MATCH(title, content) AGAINST(#{keyword} IN BOOLEAN MODE)
+        ORDER BY rating DESC, view_count DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 获取热门文档 -->
+    <select id="selectHot" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM rag_documents
+        WHERE is_active = 1
+        <if test="docType != null">
+            AND doc_type = #{docType}
+        </if>
+        ORDER BY view_count DESC, favorite_count DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 根据实体ID获取文档 -->
+    <select id="selectByEntity" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM rag_documents
+        WHERE doc_type = #{docType} AND entity_id = #{entityId}
+        LIMIT 1
+    </select>
+
+    <!-- 批量插入 -->
+    <insert id="batchInsert">
+        INSERT INTO rag_documents (doc_type, entity_id, title, content, summary, tags, metadata,
+            rating, view_count, favorite_count, embedding, is_active)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.docType}, #{item.entityId}, #{item.title}, #{item.content}, #{item.summary},
+            #{item.tags}, #{item.metadata}, #{item.rating}, #{item.viewCount}, #{item.favoriteCount},
+            #{item.embedding}, #{item.isActive})
+        </foreach>
+    </insert>
+
+    <!-- 同步景点数据 -->
+    <insert id="syncFromSpots">
+        INSERT IGNORE INTO rag_documents (doc_type, entity_id, title, content, summary, tags, rating, view_count, is_active)
+        SELECT 'spot', id, name,
+            CONCAT(name, ' ', COALESCE(province, ''), ' ', COALESCE(city, ''), ' ',
+                   COALESCE(address, ''), ' ', COALESCE(summary, ''), ' ',
+                   COALESCE(tags, '')),
+            summary, tags, rating, review_count, 1
+        FROM spots
+        WHERE id NOT IN (SELECT entity_id FROM rag_documents WHERE doc_type = 'spot')
+    </insert>
+
+    <!-- 同步美食数据 -->
+    <insert id="syncFromFoods">
+        INSERT IGNORE INTO rag_documents (doc_type, entity_id, title, content, summary, tags, rating, view_count, is_active)
+        SELECT 'food', id, name,
+            CONCAT(name, ' ', COALESCE(city, ''), ' ', COALESCE(category, ''), ' ',
+                   COALESCE(summary, ''), ' ', COALESCE(tags, '')),
+            summary, tags, rating, review_count, 1
+        FROM foods
+        WHERE id NOT IN (SELECT entity_id FROM rag_documents WHERE doc_type = 'food')
+    </insert>
+
+    <!-- 同步文化数据 -->
+    <insert id="syncFromCultures">
+        INSERT IGNORE INTO rag_documents (doc_type, entity_id, title, content, summary, tags, rating, view_count, is_active)
+        SELECT 'culture', id, title,
+            CONCAT(title, ' ', COALESCE(region, ''), ' ', COALESCE(category, ''), ' ',
+                   COALESCE(content, ''), ' ', COALESCE(tags, ''), ' ',
+                   COALESCE(summary, '')),
+            SUBSTRING(COALESCE(content, summary), 1, 500), tags, rating, views, 1
+        FROM cultures
+        WHERE id NOT IN (SELECT entity_id FROM rag_documents WHERE doc_type = 'culture')
+    </insert>
+
+    <!-- 同步游记数据 -->
+    <insert id="syncFromTravelogues">
+        INSERT IGNORE INTO rag_documents (doc_type, entity_id, title, content, summary, tags, rating, view_count, is_active)
+        SELECT 'travelogue', id, title,
+            CONCAT(title, ' ', COALESCE(destination, ''), ' ',
+                   COALESCE(<![CDATA[TRIM('<p>' FROM REGEXP_REPLACE(content, '<[^>]+>', ' '))]]>, ''), ' ',
+                   COALESCE(tags, '')),
+            SUBSTRING(<![CDATA[TRIM('<p>' FROM REGEXP_REPLACE(content, '<[^>]+>', ' '))]]>, 1, 500),
+            tags, NULL, views, 1
+        FROM travelogues
+        WHERE status = 'approved'
+        AND id NOT IN (SELECT entity_id FROM rag_documents WHERE doc_type = 'travelogue')
+    </insert>
+
+</mapper>

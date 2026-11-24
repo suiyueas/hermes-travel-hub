@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.FoodMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.Food">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="category" column="category"/>
+        <result property="tags" column="tags"/>
+        <result property="city" column="city"/>
+        <result property="summary" column="summary"/>
+        <result property="rating" column="rating"/>
+        <result property="reviewCount" column="review_count"/>
+        <result property="images" column="images"/>
+        <result property="relatedSpots" column="related_spots"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, category, tags, city, summary, images, related_spots, created_at, updated_at
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM foods WHERE id = #{id}
+    </select>
+
+    <select id="findByCondition" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM foods
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (name LIKE CONCAT('%', #{keyword}, '%') OR summary LIKE CONCAT('%', #{keyword}, '%')
+                    OR city LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">
+                AND (category LIKE CONCAT('%', #{category}, '%')
+                    OR tags LIKE CONCAT('%', #{category}, '%'))
+            </if>
+            <if test="city != null and city != ''">
+                AND city LIKE CONCAT('%', #{city}, '%')
+            </if>
+            <if test="spotId != null">
+                AND JSON_CONTAINS(related_spots, CAST(#{spotId} AS CHAR))
+            </if>
+        </where>
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM foods
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (name LIKE CONCAT('%', #{keyword}, '%') OR summary LIKE CONCAT('%', #{keyword}, '%')
+                    OR city LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="category != null and category != ''">
+                AND (category LIKE CONCAT('%', #{category}, '%')
+                    OR tags LIKE CONCAT('%', #{category}, '%'))
+            </if>
+            <if test="city != null and city != ''">
+                AND city LIKE CONCAT('%', #{city}, '%')
+            </if>
+            <if test="spotId != null">
+                AND JSON_CONTAINS(related_spots, CAST(#{spotId} AS CHAR))
+            </if>
+        </where>
+    </select>
+
+    <select id="findByCity" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM foods
+        WHERE city = #{city}
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findBySpotId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM foods
+        WHERE JSON_CONTAINS(related_spots, CAST(#{spotId} AS CHAR))
+        ORDER BY created_at DESC
+    </select>
+
+    <select id="findByKeyword" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM foods
+        WHERE name LIKE CONCAT('%', #{keyword}, '%')
+           OR city LIKE CONCAT('%', #{keyword}, '%')
+           OR summary LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO foods (name, city, summary, images, related_spots, created_at, updated_at)
+        VALUES (#{name}, #{city}, #{summary}, #{images}, #{relatedSpots}, NOW(), NOW())
+    </insert>
+
+    <update id="update">
+        UPDATE foods
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="city != null">city = #{city},</if>
+            <if test="summary != null">summary = #{summary},</if>
+            <if test="images != null">images = #{images},</if>
+            <if test="relatedSpots != null">related_spots = #{relatedSpots},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM foods WHERE id = #{id}
+    </delete>
+
+    <update id="updateRating">
+        UPDATE foods SET rating = #{rating}, review_count = #{reviewCount}, updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+</mapper>

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.TripMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.Trip">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="title" column="title"/>
+        <result property="startDate" column="start_date"/>
+        <result property="days" column="days"/>
+        <result property="planData" column="plan_data"/>
+        <result property="budgetTotal" column="budget_total"/>
+        <result property="budgetDetail" column="budget_detail"/>
+        <result property="weatherData" column="weather_data"/>
+        <result property="status" column="status"/>
+        <result property="parentTripId" column="parent_trip_id"/>
+        <result property="conversationId" column="conversation_id"/>
+        <result property="adjustInstruction" column="adjust_instruction"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT * FROM trips WHERE id = #{id}
+    </select>
+
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT * FROM trips WHERE user_id = #{userId} ORDER BY created_at DESC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO trips (user_id, title, start_date, days, plan_data, budget_total, budget_detail, parent_trip_id, conversation_id, adjust_instruction, weather_data, status)
+        VALUES (#{userId}, #{title}, #{startDate}, #{days}, #{planData}, #{budgetTotal}, #{budgetDetail}, #{parentTripId}, #{conversationId}, #{adjustInstruction}, #{weatherData}, #{status})
+    </insert>
+
+    <update id="update">
+        UPDATE trips
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="startDate != null">start_date = #{startDate},</if>
+            <if test="days != null">days = #{days},</if>
+            <if test="planData != null">plan_data = #{planData},</if>
+            <if test="budgetTotal != null">budget_total = #{budgetTotal},</if>
+            <if test="budgetDetail != null">budget_detail = #{budgetDetail},</if>
+            <if test="weatherData != null">weather_data = #{weatherData},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="parentTripId != null">parent_trip_id = #{parentTripId},</if>
+            <if test="conversationId != null">conversation_id = #{conversationId},</if>
+            <if test="adjustInstruction != null">adjust_instruction = #{adjustInstruction},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM trips WHERE id = #{id}
+    </delete>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*) FROM trips
+    </select>
+
+    <select id="findByParentId" resultMap="BaseResultMap">
+        SELECT * FROM trips WHERE parent_trip_id = #{parentTripId} ORDER BY created_at ASC
+    </select>
+
+    <select id="findByConversationId" resultMap="BaseResultMap">
+        SELECT * FROM trips WHERE conversation_id = #{conversationId} ORDER BY created_at ASC
+    </select>
+
+    <select id="findLatestByParentId" resultMap="BaseResultMap">
+        SELECT * FROM trips WHERE parent_trip_id = #{parentTripId} ORDER BY created_at DESC LIMIT 1
+    </select>
+
+</mapper>

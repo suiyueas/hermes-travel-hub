@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.system.mapper.UserMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.system.domain.User">
+        <id property="id" column="id"/>
+        <result property="username" column="username"/>
+        <result property="email" column="email"/>
+        <result property="phone" column="phone"/>
+        <result property="passwordHash" column="password_hash"/>
+        <result property="role" column="role"/>
+        <result property="memberLevel" column="member_level"/>
+        <result property="memberPoints" column="member_points"/>
+        <result property="memberLevelId" column="member_level_id"/>
+        <result property="preferences" column="preferences"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, username, email, phone, password_hash, role, member_level, member_points, member_level_id, preferences, created_at, updated_at
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM users WHERE id = #{id}
+    </select>
+
+    <select id="findByUsername" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM users WHERE username = #{username}
+    </select>
+
+    <select id="findByEmail" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM users WHERE email = #{email}
+    </select>
+
+    <select id="findByPhone" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM users WHERE phone = #{phone}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM users ORDER BY created_at DESC
+    </select>
+
+    <select id="findByKeyword" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM users
+        WHERE username LIKE CONCAT('%', #{keyword}, '%') OR email LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY created_at DESC
+        LIMIT 20
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO users (username, email, phone, password_hash, role, member_level, member_points, member_level_id, preferences)
+        VALUES (#{username}, #{email}, #{phone}, #{passwordHash}, #{role}, #{memberLevel}, #{memberPoints}, #{memberLevelId}, #{preferences})
+    </insert>
+
+    <update id="update">
+        UPDATE users
+        <set>
+            <if test="username != null">username = #{username},</if>
+            <if test="email != null">email = #{email},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="preferences != null">preferences = #{preferences},</if>
+            <if test="passwordHash != null">password_hash = #{passwordHash},</if>
+            <if test="memberLevel != null">member_level = #{memberLevel},</if>
+            <if test="memberPoints != null">member_points = #{memberPoints},</if>
+            <if test="memberLevelId != null">member_level_id = #{memberLevelId},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM users WHERE id = #{id}
+    </delete>
+
+</mapper>

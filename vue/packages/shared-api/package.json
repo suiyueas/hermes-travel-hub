@@ -1,0 +1,16 @@
+{
+  "name": "@tourist/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "web / admin 两端共用的 Axios 实例与后端 API 封装",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./*": "./src/*.js"
+  },
+  "peerDependencies": {
+    "axios": "^1.7.9",
+    "element-plus": "^2.9.1"
+  }
+}

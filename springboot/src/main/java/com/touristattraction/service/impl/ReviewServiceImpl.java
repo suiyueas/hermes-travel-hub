@@ -1,0 +1,242 @@
+package com.touristattraction.service.impl;
+
+import com.touristattraction.entity.Review;
+import com.touristattraction.entity.ReviewLike;
+import com.touristattraction.entity.ReviewReply;
+import com.touristattraction.entity.dto.ReviewAuditDTO;
+import com.touristattraction.entity.dto.ReviewDTO;
+import com.touristattraction.entity.dto.ReviewReplyDTO;
+import com.touristattraction.entity.vo.ReviewStatsVO;
+import com.touristattraction.mapper.ReviewLikeMapper;
+import com.touristattraction.mapper.ReviewMapper;
+import com.touristattraction.mapper.ReviewReplyMapper;
+import com.touristattraction.mapper.SpotMapper;
+import com.touristattraction.mapper.FoodMapper;
+import com.touristattraction.mapper.CultureMapper;
+import com.touristattraction.service.ReviewService;
+import com.touristattraction.system.domain.PageResult;
+import com.touristattraction.system.exception.BusinessException;
+import com.touristattraction.system.utils.SecurityUtil;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+/**
+ * 评价服务实现
+ */
+@Service
+@RequiredArgsConstructor
+public class ReviewServiceImpl implements ReviewService {
+
+    private final ReviewMapper reviewMapper;
+    private final ReviewLikeMapper reviewLikeMapper;
+    private final ReviewReplyMapper reviewReplyMapper;
+    private final SpotMapper spotMapper;
+    private final FoodMapper foodMapper;
+    private final CultureMapper cultureMapper;
+
+    @Override
+    public PageResult<Review> getReviewsBySpotId(Long spotId, Integer pageNum, Integer pageSize,
+                                                  String sort, Integer rating, Boolean hasImage) {
+        long total;
+        List<Review> reviews;
+        int offset = (pageNum - 1) * pageSize;
+        String sortOrder = "highest".equals(sort) ? "highest" : "newest";
+
+        if (Boolean.TRUE.equals(hasImage)) {
+            total = reviewMapper.countWithImages(spotId);
+            reviews = reviewMapper.findWithImages(spotId, offset, pageSize, sortOrder);
+        } else if (rating != null) {
+            reviews = reviewMapper.findBySpotIdAndRating(spotId, rating, offset, pageSize, sortOrder);
+            total = reviews.size();
+        } else {
+            total = reviewMapper.countBySpotId(spotId);
+            reviews = reviewMapper.findBySpotId(spotId, offset, pageSize, sortOrder);
+        }
+
+        // 注入 isLiked 状态
+        Long currentUserId = SecurityUtil.getCurrentUserId();
+        if (currentUserId != null && !reviews.isEmpty()) {
+            List<Long> reviewIds = reviews.stream().map(Review::getId).collect(java.util.stream.Collectors.toList());
+            java.util.Set<Long> likedIds = new java.util.HashSet<>(reviewLikeMapper.findLikedReviewIds(currentUserId, reviewIds));
+            reviews.forEach(r -> r.setIsLiked(likedIds.contains(r.getId())));
+        }
+
+        return new PageResult<>(total, reviews, pageNum, pageSize);
+    }
+
+    @Override
+    @Transactional
+    public Review addReview(Long userId, ReviewDTO dto) {
+        if (spotMapper.findById(dto.getSpotId()) == null) {
+            throw new BusinessException(404, "景点不存在");
+        }
+        Review review = new Review();
+        review.setSpotId(dto.getSpotId());
+        review.setUserId(userId);
+        review.setRating(dto.getRating());
+        review.setTitle(dto.getTitle());
+        review.setContent(dto.getContent());
+        review.setImages(dto.getImages());
+        reviewMapper.insert(review);
+        return reviewMapper.findById(review.getId());
+    }
+
+    @Override
+    @Transactional
+    public void toggleLike(Long userId, Long reviewId) {
+        ReviewLike existing = reviewLikeMapper.findByReviewAndUser(reviewId, userId);
+        if (existing != null) {
+            reviewLikeMapper.deleteByReviewAndUser(reviewId, userId);
+            reviewMapper.decrementLikes(reviewId);
+        } else {
+            ReviewLike like = new ReviewLike();
+            like.setReviewId(reviewId);
+            like.setUserId(userId);
+            reviewLikeMapper.insert(like);
+            reviewMapper.incrementLikes(reviewId);
+        }
+    }
+
+    @Override
+    @Transactional
+    public void deleteReview(Long userId, Long reviewId) {
+        Review review = reviewMapper.findById(reviewId);
+        if (review == null) {
+            throw new BusinessException(404, "评价不存在");
+        }
+        if (!review.getUserId().equals(userId)) {
+            throw new BusinessException(403, "无权删除他人评价");
+        }
+        reviewMapper.softDelete(reviewId);
+    }
+
+    @Override
+    public List<Review> getHighlights(Long spotId, Integer limit) {
+        return reviewMapper.findHighlights(spotId, limit);
+    }
+
+    @Override
+    @Transactional
+    public ReviewReply addReply(Long userId, ReviewReplyDTO dto) {
+        Review review = reviewMapper.findById(dto.getReviewId());
+        if (review == null) {
+            throw new BusinessException(404, "评价不存在");
+        }
+        ReviewReply reply = new ReviewReply();
+        reply.setReviewId(dto.getReviewId());
+        reply.setUserId(userId);
+        reply.setContent(dto.getContent());
+        reply.setIsAdmin(false);
+        reviewReplyMapper.insert(reply);
+        reviewMapper.updateReplyCount(dto.getReviewId(), 1);
+        return reviewReplyMapper.findById(reply.getId());
+    }
+
+    @Override
+    public PageResult<ReviewReply> getReplies(Long reviewId, Integer pageNum, Integer pageSize) {
+        long total = reviewReplyMapper.countByReviewId(reviewId);
+        int offset = (pageNum - 1) * pageSize;
+        List<ReviewReply> replies = reviewReplyMapper.findByReviewId(reviewId, offset, pageSize);
+        return new PageResult<>(total, replies, pageNum, pageSize);
+    }
+
+    @Override
+    public PageResult<Review> getAdminReviews(String keyword, Integer status, Long spotId,
+                                               Integer pageNum, Integer pageSize) {
+        long total = reviewMapper.countAdminList(keyword, status, spotId);
+        int offset = (pageNum - 1) * pageSize;
+        List<Review> reviews = reviewMapper.findAdminList(keyword, status, spotId, offset, pageSize);
+        return new PageResult<>(total, reviews, pageNum, pageSize);
+    }
+
+    @Override
+    @Transactional
+    public void auditReview(Long reviewId, ReviewAuditDTO dto) {
+        Review review = reviewMapper.findById(reviewId);
+        if (review == null) {
+            throw new BusinessException(404, "评价不存在");
+        }
+        reviewMapper.updateStatus(reviewId, dto.getStatus(), dto.getRejectReason());
+
+        if (dto.getStatus() == 1) {
+            updateSpotRating(review.getSpotId());
+        }
+    }
+
+    @Override
+    @Transactional
+    public ReviewReply adminReply(Long adminUserId, ReviewReplyDTO dto) {
+        Review review = reviewMapper.findById(dto.getReviewId());
+        if (review == null) {
+            throw new BusinessException(404, "评价不存在");
+        }
+        ReviewReply reply = new ReviewReply();
+        reply.setReviewId(dto.getReviewId());
+        reply.setUserId(null);   // 管理员回复不关联 users 表（独立账号体系）
+        reply.setContent(dto.getContent());
+        reply.setIsAdmin(true);
+        reviewReplyMapper.insert(reply);
+        reviewMapper.updateReplyCount(dto.getReviewId(), 1);
+        return reviewReplyMapper.findById(reply.getId());
+    }
+
+    @Override
+    @Transactional
+    public void adminDeleteReview(Long reviewId) {
+        Review review = reviewMapper.findById(reviewId);
+        if (review == null) {
+            throw new BusinessException(404, "评价不存在");
+        }
+        reviewMapper.softDelete(reviewId);
+    }
+
+    @Override
+    public ReviewStatsVO getStats() {
+        return reviewMapper.getStats();
+    }
+
+    @Override
+    public ReviewStatsVO getSpotStats(Long spotId) {
+        return reviewMapper.getSpotStats(spotId);
+    }
+
+    @Override
+    public String exportReviews(String keyword, Integer status, Long spotId) {
+        List<Review> reviews = reviewMapper.findAdminList(keyword, status, spotId, 0, 10000);
+
+        StringBuilder csv = new StringBuilder();
+        csv.append("ID,用户ID,用户名,景点ID,评分,标题,内容,图片数,审核状态,点赞数,回复数,创建时间\n");
+
+        for (Review r : reviews) {
+            csv.append(r.getId()).append(",")
+               .append(r.getUserId()).append(",")
+               .append(r.getUsername() != null ? r.getUsername() : "").append(",")
+               .append(r.getSpotId()).append(",")
+               .append(r.getRating()).append(",")
+               .append(r.getTitle() != null ? r.getTitle() : "").append(",")
+               .append("\"").append(r.getContent() != null ? r.getContent().replace("\"", "\"\"") : "").append("\"").append(",")
+               .append(r.getImages() != null ? r.getImages().split(",").length : 0).append(",")
+               .append(r.getIsApproved() == 1 ? "通过" : r.getIsApproved() == 2 ? "驳回" : "待审核").append(",")
+               .append(r.getLikes()).append(",")
+               .append(r.getReplyCount()).append(",")
+               .append(r.getCreatedAt()).append("\n");
+        }
+
+        return csv.toString();
+    }
+
+    private void updateSpotRating(Long spotId) {
+        Double avgRating = reviewMapper.calcAvgRating(spotId);
+        long count = reviewMapper.countApprovedBySpotId(spotId);
+
+        if (avgRating != null) {
+            spotMapper.updateRating(spotId, avgRating, (int) count);
+            // 同步更新关联的美食和文化评分（若存在对应ID的记录）
+            foodMapper.updateRating(spotId, avgRating, (int) count);
+            cultureMapper.updateRating(spotId, avgRating, (int) count);
+        }
+    }
+}

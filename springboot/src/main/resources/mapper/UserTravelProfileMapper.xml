@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.UserTravelProfileMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.UserTravelProfile">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="preferred_styles" property="preferredStyles"/>
+        <result column="preferred_seasons" property="preferredSeasons"/>
+        <result column="preferred_budget_level" property="preferredBudgetLevel"/>
+        <result column="preferred_pace" property="preferredPace"/>
+        <result column="visited_cities" property="visitedCities"/>
+        <result column="visited_spot_types" property="visitedSpotTypes"/>
+        <result column="total_trips" property="totalTrips"/>
+        <result column="total_days" property="totalDays"/>
+        <result column="avg_daily_spend" property="avgDailySpend"/>
+        <result column="interest_changes" property="interestChanges"/>
+        <result column="personality_tags" property="personalityTags"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, user_id, preferred_styles, preferred_seasons, preferred_budget_level, preferred_pace,
+        visited_cities, visited_spot_types, total_trips, total_days, avg_daily_spend,
+        interest_changes, personality_tags, created_at, updated_at
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_travel_profiles (user_id, preferred_styles, preferred_seasons,
+            preferred_budget_level, preferred_pace, visited_cities, visited_spot_types,
+            total_trips, total_days, avg_daily_spend, interest_changes, personality_tags)
+        VALUES (#{userId}, #{preferredStyles}, #{preferredSeasons},
+            #{preferredBudgetLevel}, #{preferredPace}, #{visitedCities}, #{visitedSpotTypes},
+            #{totalTrips}, #{totalDays}, #{avgDailySpend}, #{interestChanges}, #{personalityTags})
+    </insert>
+
+    <update id="update">
+        UPDATE user_travel_profiles
+        <set>
+            <if test="preferredStyles != null">preferred_styles = #{preferredStyles},</if>
+            <if test="preferredSeasons != null">preferred_seasons = #{preferredSeasons},</if>
+            <if test="preferredBudgetLevel != null">preferred_budget_level = #{preferredBudgetLevel},</if>
+            <if test="preferredPace != null">preferred_pace = #{preferredPace},</if>
+            <if test="visitedCities != null">visited_cities = #{visitedCities},</if>
+            <if test="visitedSpotTypes != null">visited_spot_types = #{visitedSpotTypes},</if>
+            <if test="totalTrips != null">total_trips = #{totalTrips},</if>
+            <if test="totalDays != null">total_days = #{totalDays},</if>
+            <if test="avgDailySpend != null">avg_daily_spend = #{avgDailySpend},</if>
+            <if test="interestChanges != null">interest_changes = #{interestChanges},</if>
+            <if test="personalityTags != null">personality_tags = #{personalityTags},</if>
+        </set>
+        WHERE user_id = #{userId}
+    </update>
+
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM user_travel_profiles
+        WHERE user_id = #{userId}
+    </select>
+
+    <update id="incrementTripStats">
+        UPDATE user_travel_profiles
+        SET total_trips = total_trips + 1,
+            total_days = total_days + #{days},
+            avg_daily_spend = CASE
+                WHEN total_days = 0 THEN #{dailySpend}
+                ELSE (avg_daily_spend * total_days + #{dailySpend} * #{days}) / (total_days + #{days})
+            END
+        WHERE user_id = #{userId}
+    </update>
+
+    <update id="updateInterestChanges">
+        UPDATE user_travel_profiles
+        SET interest_changes = #{interestChanges}
+        WHERE user_id = #{userId}
+    </update>
+
+    <update id="updatePersonalityTags">
+        UPDATE user_travel_profiles
+        SET personality_tags = #{personalityTags}
+        WHERE user_id = #{userId}
+    </update>
+
+</mapper>

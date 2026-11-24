@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.SearchKeywordMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.SearchKeyword">
+        <id property="id" column="id"/>
+        <result property="keyword" column="keyword"/>
+        <result property="synonyms" column="synonyms"/>
+        <result property="category" column="category"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT id, keyword, synonyms, category, created_at FROM search_keywords
+    </select>
+
+</mapper>

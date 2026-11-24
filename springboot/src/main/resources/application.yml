@@ -1,0 +1,195 @@
+spring:
+  application:
+    name: tourist-attraction
+  profiles:
+    # local 配置见 application-local.yml（已加入 .gitignore，不会提交）
+    active: local
+
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:tourist_attraction}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      database: ${REDIS_DB:0}
+      timeout: 10000ms
+      lettuce:
+        pool:
+          max-active: 20
+          max-idle: 10
+          min-idle: 5
+
+  # 文件上传
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+
+  # Jackson 序列化
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+
+  # SpringDoc/Knife4j 配置
+  springdoc:
+    api-docs:
+      enabled: true
+      path: /v3/api-docs
+    swagger-ui:
+      enabled: true
+      path: /swagger-ui.html
+    group-configs:
+      - group: user
+        display-name: 用户端API
+        paths-to-match: /api/**
+        packages-to-scan: com.touristattraction.controller
+      - group: admin
+        display-name: 管理端API
+        paths-to-match: /api/admin/**
+        packages-to-scan: com.touristattraction.system.controller
+
+# Knife4j 配置
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+    header-auth-enable: true
+    header-auth-name: Authorization
+    header-auth-value-prefix: "Bearer "
+    swagger-enable-verify: true
+
+# 服务器配置
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+# MyBatis 配置
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.touristattraction.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+jwt:
+  secret: ${JWT_SECRET:}
+  expiration: 86400000
+  refresh-expiration: 604800000
+  header: Authorization
+  prefix: "Bearer "
+  admin-secret: ${JWT_ADMIN_SECRET:dd3ae4c0ad1a7d3399ecdbb8c61a3da6a5382ba5ab7b28f040e3218437583f3d177b30f3902437ecb987bd8b69312a16}
+  admin-expiration: 86400000
+  admin-refresh-expiration: 604800000
+
+deepseek:
+  api-key: ${DEEPSEEK_API_KEY:}
+  base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com/v1}
+  default-model: deepseek-chat
+  reasoning-model: deepseek-chat
+  timeout: 120
+  max-tokens: 8192
+
+# 高德天气API配置
+weather:
+  api-key: ${WEATHER_API_KEY:}
+  base-url: https://restapi.amap.com/v3
+
+# 文件存储配置（本地开发用本地存储，生产切换 OSS）
+storage:
+  type: local
+  local:
+    path: ./uploads
+    url-prefix: /files
+  oss:
+    endpoint: oss-cn-hangzhou.aliyuncs.com
+    access-key-id: ${OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+    bucket-name: tourist-attraction
+
+# 限流配置
+rate-limit:
+  default-limit: 60        # 默认每分钟请求数
+  ai-limit: 10             # AI 接口每分钟请求数（免费用户）
+
+# 向量检索配置（ES）
+app:
+  vector:
+    enabled: ${VECTOR_ENABLED:false}  # 核心开关：false=本地模式（跳过ES），true=生产模式（启用ES向量检索）
+    elasticsearch:
+      host: ${ES_HOST:localhost}
+      port: ${ES_PORT:9200}
+      username: ${ES_USERNAME:}
+      password: ${ES_PASSWORD:}
+
+# 日志配置
+logging:
+  level:
+    root: info
+    com.touristattraction: debug
+    com.touristattraction.mapper: debug
+
+# Spring Boot Actuator 监控配置
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,env,loggers
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when_authorized
+    info:
+      enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
+  info:
+    env:
+      enabled: true
+
+# 网络搜索配置（Tavily免费额度：每月1000次）
+search:
+  enabled: ${SEARCH_ENABLED:false}
+  provider: ${SEARCH_PROVIDER:tavily}  # tavily, bocha, bing, baidu
+  api-key: ${SEARCH_API_KEY:}  # Tavily API Key: https://app.tavily.com/home
+  base-url: ${SEARCH_BASE_URL:}
+
+# Spring AI 配置
+ai:
+  spring-ai-enabled: ${SPRING_AI_ENABLED:false}
+  provider: ${AI_PROVIDER:deepseek}
+  api-key: ${AI_API_KEY:${DEEPSEEK_API_KEY:}}
+  base-url: ${AI_BASE_URL:${DEEPSEEK_BASE_URL:https://api.deepseek.com/v1}}
+  default-model: ${AI_DEFAULT_MODEL:deepseek-chat}
+  max-tokens: ${AI_MAX_TOKENS:8192}
+  temperature: ${AI_TEMPERATURE:0.7}
+  timeout: ${AI_TIMEOUT:120}
+  embedding-enabled: ${AI_EMBEDDING_ENABLED:false}
+  embedding-model: ${AI_EMBEDDING_MODEL:text-embedding-ada-002}
+
+# Spring AI OpenAI兼容配置（用于DeepSeek等OpenAI兼容API）
+  ai:
+    openai:
+      base-url: ${AI_BASE_URL:https://api.deepseek.com/v1}
+      api-key: ${AI_API_KEY:${DEEPSEEK_API_KEY:}}
+      chat:
+        options:
+          model: ${AI_DEFAULT_MODEL:deepseek-chat}
+          temperature: ${AI_TEMPERATURE:0.7}
+          max-tokens: ${AI_MAX_TOKENS:8192}

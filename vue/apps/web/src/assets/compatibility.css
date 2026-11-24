@@ -1,0 +1,44 @@
+/* ═══════════════════════════════════════════════════ */
+/* 跨浏览器 CSS 兼容性补丁 */
+/* 确保所有浏览器都能正确渲染现代 CSS 属性 */
+/* ═══════════════════════════════════════════════════ */
+
+/* ========== appearance 跨浏览器兼容 ========== */
+/* 修复: -moz-appearance 不被 Chrome/Edge/Safari 识别 */
+input,
+select,
+button,
+textarea {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+/* ========== text-size-adjust 跨浏览器兼容 ========== */
+/* 修复: -ms-text-size-adjust / -webkit-text-size-adjust 需补充标准属性 */
+html {
+  -ms-text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* ========== backdrop-filter Safari 兼容 ========== */
+/* 修复: 标准 backdrop-filter 在 Safari 中需 -webkit- 前缀 */
+/* 注意: 项目中各组件已同时包含两种写法，此全局规则作为兜底 */
+.blur-bg {
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+/* ========== user-select Safari 兼容 ========== */
+/* 修复: 标准 user-select 在 Safari 中需 -webkit- 前缀 */
+.no-select {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 允许文字选择时也加上前缀 */
+.allow-select {
+  -webkit-user-select: text;
+  user-select: text;
+}

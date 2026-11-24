@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.ChatConversationMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.ChatConversation">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="type" column="type"/>
+        <result property="title" column="title"/>
+        <result property="tripId" column="trip_id"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT * FROM chat_conversations WHERE id = #{id}
+    </select>
+
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT * FROM chat_conversations
+        WHERE user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        ORDER BY updated_at DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="findByUserIdAndType" resultMap="BaseResultMap">
+        SELECT * FROM chat_conversations
+        WHERE user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        ORDER BY updated_at DESC
+    </select>
+
+    <select id="countByUserId" resultType="long">
+        SELECT COUNT(*) FROM chat_conversations
+        WHERE user_id = #{userId}
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO chat_conversations (user_id, type, title, trip_id)
+        VALUES (#{userId}, #{type}, #{title}, #{tripId})
+    </insert>
+
+    <update id="update">
+        UPDATE chat_conversations
+        <set>
+            <if test="title != null">title = #{title},</if>
+            <if test="tripId != null">trip_id = #{tripId},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM chat_conversations WHERE id = #{id}
+    </delete>
+
+</mapper>

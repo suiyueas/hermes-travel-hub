@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.mapper.AiPersonaMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.entity.AiPersona">
+        <id column="id" property="id"/>
+        <result column="persona_code" property="personaCode"/>
+        <result column="persona_name" property="personaName"/>
+        <result column="title" property="title"/>
+        <result column="avatar_url" property="avatarUrl"/>
+        <result column="personality" property="personality"/>
+        <result column="speaking_style" property="speakingStyle"/>
+        <result column="expertise" property="expertise"/>
+        <result column="greeting" property="greeting"/>
+        <result column="system_prompt" property="systemPrompt"/>
+        <result column="catchphrase" property="catchphrase"/>
+        <result column="city" property="city"/>
+        <result column="culture_reference" property="cultureReference"/>
+        <result column="is_active" property="isActive"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, persona_code, persona_name, title, avatar_url, personality, speaking_style,
+        expertise, greeting, system_prompt, catchphrase, city, culture_reference,
+        is_active, sort_order, created_at, updated_at
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ai_personas (persona_code, persona_name, title, avatar_url, personality,
+            speaking_style, expertise, greeting, system_prompt, catchphrase, city,
+            culture_reference, is_active, sort_order)
+        VALUES (#{personaCode}, #{personaName}, #{title}, #{avatarUrl}, #{personality},
+            #{speakingStyle}, #{expertise}, #{greeting}, #{systemPrompt}, #{catchphrase},
+            #{city}, #{cultureReference}, #{isActive}, #{sortOrder})
+    </insert>
+
+    <update id="update">
+        UPDATE ai_personas
+        <set>
+            <if test="personaName != null">persona_name = #{personaName},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="avatarUrl != null">avatar_url = #{avatarUrl},</if>
+            <if test="personality != null">personality = #{personality},</if>
+            <if test="speakingStyle != null">speaking_style = #{speakingStyle},</if>
+            <if test="expertise != null">expertise = #{expertise},</if>
+            <if test="greeting != null">greeting = #{greeting},</if>
+            <if test="systemPrompt != null">system_prompt = #{systemPrompt},</if>
+            <if test="catchphrase != null">catchphrase = #{catchphrase},</if>
+            <if test="city != null">city = #{city},</if>
+            <if test="cultureReference != null">culture_reference = #{cultureReference},</if>
+            <if test="isActive != null">is_active = #{isActive},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ai_personas WHERE id = #{id}
+    </select>
+
+    <select id="selectByCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ai_personas WHERE persona_code = #{personaCode}
+    </select>
+
+    <select id="selectByCity" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ai_personas
+        WHERE city = #{city} AND is_active = 1
+        LIMIT 1
+    </select>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ai_personas
+        WHERE is_active = 1
+        ORDER BY sort_order ASC
+    </select>
+
+    <select id="selectActive" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ai_personas
+        WHERE is_active = 1
+        ORDER BY sort_order ASC
+    </select>
+
+</mapper>

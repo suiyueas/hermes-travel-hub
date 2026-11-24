@@ -1,0 +1,42 @@
+# ---- IDE / 编辑器 ----
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# ---- 构建产物 ----
+target/
+**/target/
+dist/
+**/dist/
+build/
+
+# ---- 依赖 ----
+node_modules/
+**/node_modules/
+
+# ---- 运行时上传数据（用户图片，含隐私） ----
+springboot/uploads/
+**/uploads/
+
+# ---- 环境变量与密钥（示例文件除外） ----
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+application-local.yml
+**/application-local.yml
+*.local.yml
+
+# ---- Claude / 工具本地配置（含本机密码与令牌） ----
+.claude/settings.local.json
+
+# ---- 日志与系统文件 ----
+*.log
+logs/
+**/logs/
+.DS_Store
+Thumbs.db

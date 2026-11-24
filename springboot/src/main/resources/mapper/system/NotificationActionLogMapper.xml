@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.system.mapper.NotificationActionLogMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.system.domain.NotificationActionLog">
+        <id column="id" property="id"/>
+        <result column="notification_id" property="notificationId"/>
+        <result column="user_id" property="userId"/>
+        <result column="action_type" property="actionType"/>
+        <result column="action_time" property="actionTime"/>
+        <result column="ip_address" property="ipAddress"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, notification_id, user_id, action_type, action_time, ip_address
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO notification_action_logs (notification_id, user_id, action_type, ip_address)
+        VALUES (#{notificationId}, #{userId}, #{actionType}, #{ipAddress})
+    </insert>
+
+    <select id="findByNotificationId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notification_action_logs
+        WHERE notification_id = #{notificationId}
+        ORDER BY action_time DESC
+    </select>
+
+    <select id="findByUserId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notification_action_logs
+        WHERE user_id = #{userId}
+        ORDER BY action_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+</mapper>

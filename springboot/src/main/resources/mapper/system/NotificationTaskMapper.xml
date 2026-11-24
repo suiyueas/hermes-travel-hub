@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.system.mapper.NotificationTaskMapper">
+    <resultMap id="BaseResultMap" type="com.touristattraction.system.domain.NotificationTask">
+        <id column="id" property="id"/>
+        <result column="task_name" property="taskName"/>
+        <result column="title" property="title"/>
+        <result column="content" property="content"/>
+        <result column="notification_type" property="notificationType"/>
+        <result column="priority" property="priority"/>
+        <result column="target_type" property="targetType"/>
+        <result column="target_condition" property="targetCondition"/>
+        <result column="target_count" property="targetCount"/>
+        <result column="jump_url" property="jumpUrl"/>
+        <result column="jump_type" property="jumpType"/>
+        <result column="send_channel" property="sendChannel"/>
+        <result column="scheduled_at" property="scheduledAt"/>
+        <result column="status" property="status"/>
+        <result column="sent_count" property="sentCount"/>
+        <result column="read_count" property="readCount"/>
+        <result column="read_rate" property="readRate"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="sent_at" property="sentAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO notification_tasks (task_name, title, content, notification_type, priority,
+            target_type, target_condition, target_count, jump_url, jump_type, send_channel,
+            scheduled_at, status, created_by)
+        VALUES (#{taskName}, #{title}, #{content}, #{notificationType}, #{priority},
+            #{targetType}, #{targetCondition}, #{targetCount}, #{jumpUrl}, #{jumpType}, #{sendChannel},
+            #{scheduledAt}, #{status}, #{createdBy})
+    </insert>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT * FROM notification_tasks WHERE id = #{id}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT * FROM notification_tasks WHERE 1=1
+        <if test="status != null">AND status = #{status}</if>
+        <if test="type != null and type != ''">AND notification_type = #{type}</if>
+        <if test="keyword != null and keyword != ''">AND (task_name LIKE CONCAT('%',#{keyword},'%') OR title LIKE CONCAT('%',#{keyword},'%'))</if>
+        ORDER BY created_at DESC LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="count" resultType="int">
+        SELECT COUNT(*) FROM notification_tasks WHERE 1=1
+        <if test="status != null">AND status = #{status}</if>
+        <if test="type != null and type != ''">AND notification_type = #{type}</if>
+        <if test="keyword != null and keyword != ''">AND (task_name LIKE CONCAT('%',#{keyword},'%') OR title LIKE CONCAT('%',#{keyword},'%'))</if>
+    </select>
+
+    <update id="update">
+        UPDATE notification_tasks
+        <set>
+            <if test="taskName != null">task_name = #{taskName},</if>
+            <if test="title != null">title = #{title},</if>
+            <if test="content != null">content = #{content},</if>
+            <if test="notificationType != null">notification_type = #{notificationType},</if>
+            <if test="targetType != null">target_type = #{targetType},</if>
+            <if test="targetCondition != null">target_condition = #{targetCondition},</if>
+            <if test="targetCount != null">target_count = #{targetCount},</if>
+            <if test="jumpUrl != null">jump_url = #{jumpUrl},</if>
+            <if test="scheduledAt != null">scheduled_at = #{scheduledAt},</if>
+            <if test="status != null">status = #{status},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">UPDATE notification_tasks SET status = #{status} WHERE id = #{id}</update>
+    <update id="incrementSentCount">UPDATE notification_tasks SET sent_count = sent_count + #{count} WHERE id = #{id}</update>
+    <update id="incrementReadCount">UPDATE notification_tasks SET read_count = read_count + 1 WHERE id = #{id}</update>
+</mapper>

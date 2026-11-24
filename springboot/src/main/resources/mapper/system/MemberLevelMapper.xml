@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.touristattraction.system.mapper.MemberLevelMapper">
+
+    <resultMap id="BaseResultMap" type="com.touristattraction.system.domain.MemberLevel">
+        <id property="id" column="id"/>
+        <result property="levelCode" column="level_code"/>
+        <result property="levelName" column="level_name"/>
+        <result property="levelOrder" column="level_order"/>
+        <result property="minPoints" column="min_points"/>
+        <result property="pointMultiplier" column="point_multiplier"/>
+        <result property="discountRate" column="discount_rate"/>
+        <result property="icon" column="icon"/>
+        <result property="color" column="color"/>
+        <result property="description" column="description"/>
+        <result property="isActive" column="is_active"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, level_code, level_name, level_order, min_points, point_multiplier, 
+        discount_rate, icon, color, description, is_active, created_at, updated_at
+    </sql>
+
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM member_levels WHERE id = #{id}
+    </select>
+
+    <select id="findByCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM member_levels WHERE level_code = #{code}
+    </select>
+
+    <select id="findAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM member_levels ORDER BY level_order ASC
+    </select>
+
+    <select id="findActive" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM member_levels WHERE is_active = 1 ORDER BY level_order ASC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO member_levels (level_code, level_name, level_order, min_points, point_multiplier, 
+            discount_rate, icon, color, description, is_active)
+        VALUES (#{levelCode}, #{levelName}, #{levelOrder}, #{minPoints}, #{pointMultiplier}, 
+            #{discountRate}, #{icon}, #{color}, #{description}, #{isActive})
+    </insert>
+
+    <update id="update">
+        UPDATE member_levels
+        <set>
+            <if test="levelName != null">level_name = #{levelName},</if>
+            <if test="levelOrder != null">level_order = #{levelOrder},</if>
+            <if test="minPoints != null">min_points = #{minPoints},</if>
+            <if test="pointMultiplier != null">point_multiplier = #{pointMultiplier},</if>
+            <if test="discountRate != null">discount_rate = #{discountRate},</if>
+            <if test="icon != null">icon = #{icon},</if>
+            <if test="color != null">color = #{color},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="isActive != null">is_active = #{isActive},</if>
+            updated_at = NOW()
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM member_levels WHERE id = #{id}
+    </delete>
+
+</mapper>
