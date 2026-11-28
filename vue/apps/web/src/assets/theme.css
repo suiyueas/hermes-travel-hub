@@ -1,0 +1,64 @@
+/* 全局主题变量与长辈模式（高对比 / 大字号 / 键盘可达） */
+:root {
+  --app-font-scale: 1;
+  --app-bg: #FAF9F7;
+  --app-text: #1A1614;
+  --app-text-muted: #5A5550;
+  --app-border: rgba(0, 0, 0, .1);
+  --app-focus: #C8553D;
+}
+
+/* 键盘导航：所有可聚焦元素都给出明显焦点环 */
+:focus-visible {
+  outline: 3px solid var(--app-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* 跳转到主内容的无障碍链接（平时隐藏，聚焦时显示） */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 9999;
+  padding: 10px 18px;
+  background: #fff;
+  color: #000;
+  border: 2px solid var(--app-focus);
+  border-radius: 8px;
+  font-size: 15px;
+  text-decoration: none;
+}
+.skip-link:focus { top: 12px; }
+
+/* 长辈模式 */
+html.elder-mode {
+  --app-font-scale: 1.25;
+  --app-bg: #FFFFFF;
+  --app-text: #000000;
+  --app-text-muted: #1F1F1F;
+  --app-border: #2B2B2B;
+  --app-focus: #005FCC;
+  font-size: 20px !important;
+}
+html.elder-mode body {
+  background: #fff !important;
+  color: #000 !important;
+  line-height: 1.75;
+  letter-spacing: .02em;
+}
+html.elder-mode button,
+html.elder-mode input,
+html.elder-mode textarea,
+html.elder-mode select {
+  font-size: 1.1em !important;
+  color: #000 !important;
+}
+html.elder-mode a { color: #0047B3 !important; }
+html.elder-mode .nav-link-text,
+html.elder-mode .card-name,
+html.elder-mode .page-title,
+html.elder-mode h1,
+html.elder-mode h2,
+html.elder-mode h3 { font-size: 1.25em !important; }
+html.elder-mode img { max-width: 100%; }

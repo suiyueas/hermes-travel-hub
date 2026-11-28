@@ -3,6 +3,11 @@
 </template>
 
 <script setup>
+import { onMounted } from 'vue'
+import './assets/theme.css'
+import { elderMode, applyElderMode } from './utils/theme'
+
+onMounted(() => applyElderMode(elderMode.value))
 </script>
 
 <style>

@@ -1,5 +1,6 @@
 <template>
   <div class="layout">
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
     <!-- 顶部水平导航栏 -->
     <header class="top-nav">
       <div class="nav-inner">
@@ -16,7 +17,7 @@
         <!-- 中部导航链接 -->
         <nav class="nav-links">
           <router-link
-            v-for="item in navItems"
+            v-for="item in visibleNavItems"
             :key="item.path"
             :to="item.path"
             class="nav-link"
@@ -56,8 +57,8 @@
           </div>
         </div>
 
-        <!-- 热门标签 -->
-        <div class="hot-tags">
+        <!-- 热门标签（长辈模式隐藏以简化导航） -->
+        <div class="hot-tags" v-if="!elderMode">
           <button
             v-for="tag in hotTags"
             :key="tag"
@@ -68,6 +69,10 @@
 
         <!-- 右侧功能区 -->
         <div class="nav-right">
+          <!-- 长辈模式切换 -->
+          <button class="elder-toggle" :class="{ active: elderMode }" :aria-pressed="elderMode" @click="toggleElderMode">
+            {{ elderMode ? '标准模式' : '长辈模式' }}
+          </button>
           <!-- 通知铃铛 -->
           <button class="icon-btn notification-btn" type="button" aria-label="通知" title="通知" @click="goToNotifications">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -109,7 +114,7 @@
     </header>
 
     <!-- 主内容区（100%全屏） -->
-    <main class="main-content">
+    <main class="main-content" id="main-content">
       <router-view v-slot="{ Component }">
         <transition name="page-fade" mode="out-in">
           <component :is="Component" />
@@ -134,12 +139,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { useNotificationStore } from '../stores/notification'
 import { ElMessage } from 'element-plus'
 import { getSearchSuggestions } from '@tourist/api/search'
+import { elderMode, toggleElderMode } from '../utils/theme'
 
 const router = useRouter()
 const route = useRoute()
@@ -158,6 +164,7 @@ const navItems = [
   {
     path: '/ai-guide',
     label: 'AI 导游',
+    simple: false,
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>'
   },
   {
@@ -173,6 +180,7 @@ const navItems = [
   {
     path: '/travelogues',
     label: '社区',
+    simple: false,
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
   },
   {
@@ -183,6 +191,9 @@ const navItems = [
 ]
 
 const hotTags = ['三亚', '云南', '故宫', '火锅']
+
+// 长辈模式只保留首页 / 探索 / 行程 / 我的，减少选择负担
+const visibleNavItems = computed(() => elderMode.value ? navItems.filter(item => item.simple !== false) : navItems)
 
 function isActive(path) {
   if (path === '/') return route.path === '/'
@@ -577,6 +588,8 @@ body {
   color: var(--text-body);
 }
 
+.elder-toggle { padding: 7px 14px; border: 1px solid rgba(0,0,0,.12); border-radius: 100px; background: #fff; color: #5A5550; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.elder-toggle:hover, .elder-toggle.active { border-color: #C8553D; color: #C8553D; background: rgba(200,85,61,.06); }
 .btn-login {
   font-family: var(--font-body);
   font-size: 14px;

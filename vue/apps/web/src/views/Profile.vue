@@ -228,6 +228,16 @@
                 <option :value="365">365 天</option>
               </select>
             </div>
+            <div class="privacy-row">
+              <div>
+                <strong>长辈模式</strong>
+                <p>放大字号、提高对比度并简化导航，一键切换</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" :checked="elderMode" @change="toggleElderMode" />
+                <span class="switch-slider" />
+              </label>
+            </div>
             <p class="privacy-note">AI 生成或辅助的内容会在列表中标注「AI 生成 / AI 辅助」，便于区分。</p>
           </div>
         </div>
@@ -438,6 +448,7 @@ import { getTrips, deleteTrip } from '@tourist/api/trip'
 import { getMyTravelogues } from '@tourist/api/travelogue'
 import { useUserStore } from '../stores/user'
 import { PREFERENCE_OPTIONS, parsePreferenceString, serializePreferences } from '../utils/preferences'
+import { elderMode, toggleElderMode } from '../utils/theme'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@tourist/api/request'
 
