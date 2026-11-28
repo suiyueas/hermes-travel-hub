@@ -1442,6 +1442,22 @@ PREPARE add_privacy_stmt FROM @add_privacy_columns;
 EXECUTE add_privacy_stmt;
 DEALLOCATE PREPARE add_privacy_stmt;
 
+-- ============================================================================
+-- 十三、C-5 评论审核：comments 审核字段（幂等）
+-- ============================================================================
+
+SET @add_comment_audit = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE comments
+          ADD COLUMN status TINYINT DEFAULT 0 COMMENT ''审核状态 0待审 1通过 2驳回'' AFTER likes_count,
+          ADD COLUMN reject_reason VARCHAR(300) DEFAULT NULL COMMENT ''驳回理由'' AFTER status')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comments' AND COLUMN_NAME = 'status'
+);
+PREPARE add_comment_audit_stmt FROM @add_comment_audit;
+EXECUTE add_comment_audit_stmt;
+DEALLOCATE PREPARE add_comment_audit_stmt;
+
 CREATE TABLE IF NOT EXISTS review_reports (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     review_id BIGINT NOT NULL COMMENT '被举报评价ID',

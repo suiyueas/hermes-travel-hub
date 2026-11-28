@@ -19,6 +19,8 @@ public class Comment {
     private Long replyToUserId;    // 被回复用户ID
     private String content;        // 评论内容
     private Integer likesCount;    // 点赞数
+    private Integer status;        // 审核状态：0待审 1通过 2驳回
+    private String rejectReason;   // 驳回理由
     private Boolean isDeleted;     // 是否删除(软删除)
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
