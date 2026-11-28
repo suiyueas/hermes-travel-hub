@@ -62,6 +62,31 @@
         </div>
       </section>
 
+      <!-- ═══ 行程地图 ═══ -->
+      <section class="section-block" v-if="mapPoints.length">
+        <div class="section-head">
+          <div class="section-label">
+            <span class="label-line" />
+            <span class="label-text">Map</span>
+          </div>
+          <h2 class="section-title">行程地图</h2>
+        </div>
+
+        <div class="map-day-filter">
+          <button
+            v-for="(_, idx) in parsedPlan"
+            :key="idx"
+            class="map-day-chip"
+            :class="{ active: visibleDays.has(idx) }"
+            @click="toggleMapDay(idx)"
+          >
+            第 {{ idx + 1 }} 天
+          </button>
+          <span class="map-hint">按天着色 · 点击标记定位当天行程</span>
+        </div>
+        <TripMap :points="mapPoints" height="380px" @select="focusMapPoint" />
+      </section>
+
       <!-- ═══ 每日行程 ═══ -->
       <section class="section-block" v-if="parsedPlan.length">
         <div class="section-head">
@@ -106,12 +131,13 @@
                     v-for="(spot, si) in day.spots"
                     :key="si"
                     class="spot-row"
+                    :data-map-key="`${idx}-${si}`"
                     :draggable="typeof spot === 'object'"
                     @dragstart="onDragStart($event, idx, si)"
                     @dragover.prevent="onDragOver($event, idx, si)"
                     @drop="onDrop($event, idx, si)"
                     @dragend="onDragEnd"
-                    :class="{ 'drag-over': dragTarget?.dayIdx === idx && dragTarget?.spotIdx === si }"
+                    :class="{ 'drag-over': dragTarget?.dayIdx === idx && dragTarget?.spotIdx === si, 'map-active': highlightedSpot === `${idx}-${si}` }"
                   >
                     <template v-if="typeof spot === 'object'">
                       <!-- 拖拽手柄 -->
@@ -666,7 +692,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getTripDetail, updateTrip, deleteTrip } from '@tourist/api/trip'
 import { getSpotDetail, searchSpots } from '@tourist/api/spot'
@@ -674,6 +700,7 @@ import { addExpense, getExpenses, getExpenseSummary, deleteExpense } from '@tour
 import { getTripVersions } from '@tourist/api/session'
 import PackingList from '../components/PackingList.vue'
 import LocationNotification from '../components/LocationNotification.vue'
+import TripMap from '../components/TripMap.vue'
 import { useLocation } from '../utils/location'
 import { streamRequest } from '../utils/sse'
 import { useUserStore } from '../stores/user'
@@ -690,6 +717,12 @@ const { 当前位置, findNearbySpots } = useLocation()
 const trip = ref(null)
 const loading = ref(false)
 const spotImagesMap = reactive({}) // spot_id -> images[]
+const spotCoordsMap = reactive({}) // spot_id -> { lat, lng }（来自 Spot.latitude/longitude）
+
+// --- 地图 ---
+const dayColors = ['#D4856A', '#2A9D8F', '#7B68EE', '#E9A23B', '#4A90D9', '#C8553D', '#5A8F6A', '#B565A7']
+const visibleDays = ref(new Set())
+const highlightedSpot = ref('')
 const showAdjustDialog = ref(false)
 const adjustInstruction = ref('')
 const adjusting = ref(false)
@@ -763,6 +796,49 @@ const parsedBudget = computed(() => {
   return parseJSON(trip.value.budgetDetail)
 })
 
+// 地图点位：按天着色，复用景点详情中的经纬度；未选中的天不显示
+const mapPoints = computed(() => {
+  const points = []
+  parsedPlan.value.forEach((day, dayIdx) => {
+    if (!visibleDays.value.has(dayIdx) || !day.spots?.length) return
+    day.spots.forEach((spot, spotIdx) => {
+      if (typeof spot !== 'object' || !spot.spot_id) return
+      const coord = spotCoordsMap[spot.spot_id]
+      if (!coord) return
+      points.push({
+        key: `${dayIdx}-${spotIdx}`,
+        dayIdx,
+        spotIdx,
+        name: spot.spot_name || spot.name || '未知景点',
+        lat: coord.lat,
+        lng: coord.lng,
+        color: dayColors[dayIdx % dayColors.length]
+      })
+    })
+  })
+  return points
+})
+
+function toggleMapDay(idx) {
+  const next = new Set(visibleDays.value)
+  if (next.has(idx)) {
+    if (next.size > 1) next.delete(idx)
+  } else {
+    next.add(idx)
+  }
+  visibleDays.value = next
+}
+
+async function focusMapPoint(point) {
+  highlightedSpot.value = point.key
+  await nextTick()
+  const el = document.querySelector(`[data-map-key="${point.key}"]`)
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  setTimeout(() => {
+    if (highlightedSpot.value === point.key) highlightedSpot.value = ''
+  }, 3000)
+}
+
 // 从行程中提取所有景点标签
 const tripTags = computed(() => {
   const tags = new Set()
@@ -801,6 +877,7 @@ async function loadTripData() {
   try {
     const res = await getTripDetail(tripId.value)
     trip.value = res.data
+    visibleDays.value = new Set(parsedPlan.value.map((_, i) => i))
     loadSpotImages()
     loadExpenses()
     loadVersions()
@@ -834,12 +911,12 @@ onMounted(() => {
       try {
         const res = await getSpotDetail(id)
         const spot = res.data
-        if (spot?.lat && spot?.lng) {
+        if (spot?.latitude != null && spot?.longitude != null) {
           spotsWithCoords.push({
             id: spot.id,
             name: spot.name,
-            lat: spot.lat,
-            lng: spot.lng
+            lat: Number(spot.latitude),
+            lng: Number(spot.longitude)
           })
         }
       } catch { /* 忽略 */ }
@@ -877,6 +954,12 @@ async function loadSpotImages() {
       const images = res.data?.images
       if (images?.length) {
         spotImagesMap[id] = Array.isArray(images) ? images : JSON.parse(images)
+      }
+      // 复用已有经纬度字段（后端返回 latitude/longitude）
+      const lat = res.data?.latitude
+      const lng = res.data?.longitude
+      if (lat != null && lng != null) {
+        spotCoordsMap[id] = { lat: Number(lat), lng: Number(lng) }
       }
     } catch {
       // 忽略单个失败
@@ -3307,4 +3390,20 @@ function formatVersionTime(dateStr) {
   background: transparent; color: var(--c-accent, #C8553D); cursor: pointer; font-size: 14px;
 }
 .empty-back-btn:hover { background: var(--c-accent, #C8553D); color: #fff; }
+
+/* ═══ 地图 ═══ */
+.map-day-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.map-day-chip {
+  padding: 6px 14px; border-radius: 100px; border: 1px solid var(--c-border, #e8e6e1);
+  background: var(--c-surface, #fff); color: var(--c-text2, #5A5550);
+  font-size: 13px; cursor: pointer; transition: all .2s;
+}
+.map-day-chip:hover { border-color: var(--c-accent, #D4856A); }
+.map-day-chip.active { background: var(--c-accent, #D4856A); border-color: var(--c-accent, #D4856A); color: #fff; }
+.map-hint { margin-left: auto; font-size: 12px; color: var(--c-text3, #9A9590); }
+.spot-row.map-active {
+  outline: 2px solid var(--c-accent, #D4856A);
+  outline-offset: 2px;
+  background: rgba(212, 133, 106, .06);
+}
 </style>
