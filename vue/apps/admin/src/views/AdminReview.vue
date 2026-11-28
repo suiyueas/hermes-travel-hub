@@ -115,6 +115,43 @@
       <button :disabled="pageNum >= totalPages" @click="pageNum++; loadData()">下一页</button>
     </div>
 
+    <!-- 举报处理队列 -->
+    <div class="report-section">
+      <div class="report-head">
+        <h3 class="report-title">🚩 举报处理队列</h3>
+        <div class="report-tools">
+          <select v-model="reportStatus" @change="loadReports" class="filter-select">
+            <option :value="0">待处理</option>
+            <option :value="1">已处理</option>
+            <option :value="2">已驳回</option>
+          </select>
+          <button class="btn-search" @click="loadReports">刷新</button>
+        </div>
+      </div>
+      <table class="data-table">
+        <thead>
+          <tr><th style="width:60px">ID</th><th style="width:90px">评价</th><th>举报理由</th><th style="width:120px">举报人</th><th style="width:110px">时间</th><th style="width:160px">操作</th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="rep in reports" :key="rep.id">
+            <td class="cell-id">#{{ rep.id }}</td>
+            <td>#{{ rep.review_id }} · ★{{ rep.review_rating || 0 }}</td>
+            <td><div class="review-text">{{ rep.reason }}</div><div class="review-text muted">{{ String(rep.review_content || '').slice(0, 60) }}</div></td>
+            <td>{{ rep.reporter_name || '匿名' }}</td>
+            <td class="cell-time">{{ formatDate(rep.created_at) }}</td>
+            <td>
+              <div class="action-btns" v-if="rep.status === 0">
+                <button class="action-btn approve" @click="handleReportAction(rep, 1)">标记已处理</button>
+                <button class="action-btn reject" @click="handleReportAction(rep, 2)">驳回</button>
+              </div>
+              <span v-else class="status-tag" :class="rep.status === 1 ? 'pass' : 'reject'">{{ rep.status === 1 ? '已处理' : '已驳回' }}</span>
+            </td>
+          </tr>
+          <tr v-if="!reports.length"><td colspan="6" class="empty-row">当前队列暂无记录</td></tr>
+        </tbody>
+      </table>
+    </div>
+
     <!-- 审核弹窗 -->
     <div v-if="auditDialog.visible" class="modal-mask" @click.self="auditDialog.visible = false">
       <div class="modal-content">
@@ -177,7 +214,8 @@
 <script setup>
 import { ref, computed, reactive, onMounted } from 'vue'
 import { getAdminReviews, getReviewStats, auditReview, adminReply, adminDeleteReview, exportReviews } from '@tourist/api/adminReview'
-import { ElMessage } from 'element-plus'
+import { getReportQueue, handleReport } from '@tourist/api/review'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const reviews = ref([])
 const total = ref(0)
@@ -202,6 +240,27 @@ const totalPages = computed(() => Math.ceil(total.value / pageSize) || 1)
 const auditDialog = reactive({ visible: false, review: null, action: 1, reason: '' })
 const replyDialog = reactive({ visible: false, review: null, content: '' })
 const deleteDialog = reactive({ visible: false, review: null })
+
+const reports = ref([])
+const reportStatus = ref(0)
+
+const loadReports = async () => {
+  try {
+    const res = await getReportQueue(reportStatus.value)
+    reports.value = res.data || []
+  } catch (e) { console.error('加载举报队列失败', e) }
+}
+
+const handleReportAction = async (report, status) => {
+  try {
+    const { value } = await ElMessageBox.prompt(status === 1 ? '处理说明（可选）' : '驳回理由（可选）', '处理举报', {
+      confirmButtonText: '确认', cancelButtonText: '取消', inputPlaceholder: '填写处理说明'
+    })
+    await handleReport(report.id, { status, handleNote: value || '' })
+    ElMessage.success('已处理')
+    loadReports()
+  } catch (e) { /* 取消或失败 */ }
+}
 
 const statusClass = (s) => s === 1 ? 'pass' : s === 2 ? 'reject' : 'pending'
 const statusText = (s) => s === 1 ? '已通过' : s === 2 ? '已驳回' : '待审核'
@@ -320,10 +379,16 @@ const handleExport = async () => {
 onMounted(() => {
   loadData()
   loadStats()
+  loadReports()
 })
 </script>
 
 <style scoped>
+.report-section { margin-top: 28px; padding: 20px; background: #fff; border: 1px solid rgba(0,0,0,.06); border-radius: 14px; }
+.report-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.report-title { margin: 0; font-size: 18px; color: #1A1614; }
+.report-tools { display: flex; gap: 8px; }
+.review-text.muted { color: #9A9590; font-size: 12px; margin-top: 4px; }
 @keyframes revealUp {
   from { opacity: 0; transform: translateY(20px); }
   to { opacity: 1; transform: translateY(0); }

@@ -130,7 +130,8 @@ public class ReviewSummaryServiceImpl implements ReviewSummaryService {
             h.setText(hit.getLabel() + "（" + hit.getCount() + " 条提及）");
             h.setQuote(truncate(source.getContent(), 100));
             h.setReviewId(source.getId());
-            h.setUsername(source.getUsername() != null ? source.getUsername() : "匿名用户");
+            h.setUsername(Boolean.TRUE.equals(source.getIsAnonymous()) || source.getUsername() == null
+                    ? "匿名用户" : source.getUsername());
             h.setRating(source.getRating());
             highlights.add(h);
         }
@@ -142,7 +143,8 @@ public class ReviewSummaryServiceImpl implements ReviewSummaryService {
             h.setText("游客真实评价");
             h.setQuote(truncate(source.getContent(), 100));
             h.setReviewId(source.getId());
-            h.setUsername(source.getUsername() != null ? source.getUsername() : "匿名用户");
+            h.setUsername(Boolean.TRUE.equals(source.getIsAnonymous()) || source.getUsername() == null
+                    ? "匿名用户" : source.getUsername());
             h.setRating(source.getRating());
             highlights.add(h);
         }

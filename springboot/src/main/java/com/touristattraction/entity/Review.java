@@ -12,6 +12,7 @@ public class Review {
 
     private Long id;
     private Long userId;
+    private Boolean isAnonymous;  // 匿名点评：前端不展示用户名
     private Long spotId;
     /** 内容类型：spot / food / culture */
     private String contentType;
@@ -25,6 +26,7 @@ public class Review {
     private String rejectReason;  // 驳回理由
     private Integer likes;
     private Integer replyCount;   // 回复数
+    private Integer reportCount;  // 被举报次数
     private Boolean isDeleted;    // 软删除
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

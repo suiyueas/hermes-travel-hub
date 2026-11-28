@@ -5,6 +5,7 @@
     <resultMap id="BaseResultMap" type="com.touristattraction.entity.Review">
         <id property="id" column="id"/>
         <result property="userId" column="user_id"/>
+        <result property="isAnonymous" column="is_anonymous"/>
         <result property="spotId" column="spot_id"/>
         <result property="contentType" column="content_type"/>
         <result property="contentId" column="content_id"/>
@@ -16,6 +17,7 @@
         <result property="rejectReason" column="reject_reason"/>
         <result property="likes" column="likes"/>
         <result property="replyCount" column="reply_count"/>
+        <result property="reportCount" column="report_count"/>
         <result property="isDeleted" column="is_deleted"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
@@ -55,8 +57,8 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO reviews (user_id, spot_id, content_type, content_id, rating, title, content, images, is_approved, likes)
-        VALUES (#{userId}, #{spotId}, #{contentType}, #{contentId}, #{rating}, #{title}, #{content}, #{images}, 0, 0)
+        INSERT INTO reviews (user_id, is_anonymous, spot_id, content_type, content_id, rating, title, content, images, is_approved, likes)
+        VALUES (#{userId}, #{isAnonymous}, #{spotId}, #{contentType}, #{contentId}, #{rating}, #{title}, #{content}, #{images}, 0, 0)
     </insert>
 
     <update id="updateStatus">

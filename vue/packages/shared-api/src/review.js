@@ -53,6 +53,19 @@ export function getContentReviewStats(contentType, contentId) {
   return request.get('/reviews/stats', { params: { contentType, contentId } })
 }
 
+// 举报评价 / 管理端举报队列
+export function reportReview(id, reason) {
+  return request.post(`/reviews/${id}/report`, { reason })
+}
+
+export function getReportQueue(status = 0) {
+  return request.get('/admin/reviews/reports', { params: { status } })
+}
+
+export function handleReport(id, data) {
+  return request.put(`/admin/reviews/reports/${id}`, data)
+}
+
 // 「大家说」点评摘要
 export function getReviewSummary(contentType, contentId) {
   return request.get('/reviews/summary', { params: { contentType, contentId } })

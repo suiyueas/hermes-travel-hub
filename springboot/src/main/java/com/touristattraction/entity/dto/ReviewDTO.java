@@ -34,4 +34,6 @@ public class ReviewDTO {
     private String content;
 
     private String images;  // 图片 JSON 数组，最多9张
+
+    private Boolean isAnonymous;  // 是否匿名点评
 }

@@ -65,6 +65,9 @@
           <button class="action-btn" @click="toggleReplyForm(review.id)">
             <span>💬</span> {{ review.replyCount || 0 }}
           </button>
+          <button class="action-btn report-btn" @click="handleReport(review)">
+            <span>🚩</span> 举报
+          </button>
         </div>
         <div v-if="replyFormVisible === review.id" class="reply-form">
           <input v-model="replyContent" placeholder="写回复..." class="reply-input" @keyup.enter="submitReply(review.id)" />
@@ -103,6 +106,12 @@
             <span class="char-count">{{ form.content?.length || 0 }}/500</span>
           </div>
           <div class="form-group">
+            <label class="anon-label">
+              <input type="checkbox" v-model="form.isAnonymous" />
+              匿名点评（不展示用户名）
+            </label>
+          </div>
+          <div class="form-group">
             <label>上传图片（最多9张）</label>
             <div class="image-upload-area">
               <div v-for="(img, idx) in uploadedImages" :key="idx" class="image-preview">
@@ -130,8 +139,9 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { getReviews, addReview, toggleLike, addReply, getReplies, getReviewStats } from '@tourist/api/review'
+import { getReviews, addReview, toggleLike, addReply, getReplies, getReviewStats, reportReview } from '@tourist/api/review'
 import request from '@tourist/api/request'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const props = defineProps({
   spotId: { type: [Number, String], required: true }
@@ -154,7 +164,7 @@ const filters = [
 
 const showWriteForm = ref(false)
 const submitting = ref(false)
-const form = ref({ rating: 5, title: '', content: '' })
+const form = ref({ rating: 5, title: '', content: '', isAnonymous: false })
 const replyFormVisible = ref(null)
 const replyContent = ref('')
 const uploadedImages = ref([])
@@ -254,18 +264,34 @@ const submitReply = async (reviewId) => {
   } catch (error) { console.error('回复失败:', error) }
 }
 
+const handleReport = async (review) => {
+  try {
+    const { value } = await ElMessageBox.prompt('请说明举报理由（至少5个字）', '举报评价', {
+      confirmButtonText: '提交举报', cancelButtonText: '取消', inputPlaceholder: '例如：包含广告或人身攻击'
+    })
+    if (!value || value.trim().length < 5) {
+      ElMessage.warning('举报理由至少 5 个字')
+      return
+    }
+    await reportReview(review.id, value.trim())
+    ElMessage.success('举报已提交，管理员会尽快处理')
+  } catch (e) {
+    // 用户取消或提交失败
+  }
+}
+
 const submitReview = async () => {
   if (!form.value.rating) { alert('请选择评分'); return }
   if (form.value.content.length < 10) { alert('评价内容至少10个字'); return }
   submitting.value = true
   try {
-    const data = { rating: form.value.rating, title: form.value.title, content: form.value.content }
+    const data = { rating: form.value.rating, title: form.value.title, content: form.value.content, isAnonymous: form.value.isAnonymous }
     if (uploadedImages.value.length > 0) {
       data.images = JSON.stringify(uploadedImages.value)
     }
     await addReview(props.spotId, data)
     showWriteForm.value = false
-    form.value = { rating: 5, title: '', content: '' }
+    form.value = { rating: 5, title: '', content: '', isAnonymous: false }
     uploadedImages.value = []
     stats.value = null
     loadReviews()
@@ -336,6 +362,9 @@ onMounted(() => { loadReviews() })
 .review-actions { display: flex; gap: 20px; padding-top: 12px; border-top: 1px solid var(--c-border); }
 .action-btn { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border: none; background: none; color: var(--c-text3); cursor: pointer; border-radius: 16px; font-family: var(--font-body); font-size: 13px; transition: color 0.2s; }
 .action-btn:hover, .action-btn.liked { color: var(--c-accent); }
+.action-btn.report-btn:hover { color: #E63946; }
+.anon-label { display: flex !important; align-items: center; gap: 8px; cursor: pointer; }
+.anon-label input { width: auto !important; cursor: pointer; }
 .reply-form { display: flex; gap: 8px; margin-top: 12px; }
 .reply-input { flex: 1; padding: 8px 12px; border: 1px solid var(--c-border); border-radius: 8px; outline: none; font-family: var(--font-body); font-size: 13px; }
 .reply-input:focus { border-color: var(--c-accent); }

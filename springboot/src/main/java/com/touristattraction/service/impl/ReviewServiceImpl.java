@@ -1,15 +1,21 @@
 package com.touristattraction.service.impl;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.touristattraction.entity.Favorite;
 import com.touristattraction.entity.Review;
 import com.touristattraction.entity.ReviewLike;
 import com.touristattraction.entity.ReviewReply;
+import com.touristattraction.entity.Trip;
 import com.touristattraction.entity.dto.ReviewAuditDTO;
 import com.touristattraction.entity.dto.ReviewDTO;
 import com.touristattraction.entity.dto.ReviewReplyDTO;
 import com.touristattraction.entity.vo.ReviewStatsVO;
 import com.touristattraction.mapper.ReviewLikeMapper;
+import com.touristattraction.mapper.FavoriteMapper;
 import com.touristattraction.mapper.ReviewMapper;
 import com.touristattraction.mapper.ReviewReplyMapper;
+import com.touristattraction.mapper.TripMapper;
 import com.touristattraction.mapper.SpotMapper;
 import com.touristattraction.mapper.FoodMapper;
 import com.touristattraction.mapper.CultureMapper;
@@ -18,12 +24,14 @@ import com.touristattraction.service.ReviewSummaryService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.service.MemberService;
+import com.touristattraction.system.utils.SensitiveWordUtil;
 import com.touristattraction.system.utils.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * 评价服务实现
@@ -40,6 +48,9 @@ public class ReviewServiceImpl implements ReviewService {
     private final CultureMapper cultureMapper;
     private final ReviewSummaryService reviewSummaryService;
     private final MemberService memberService;
+    private final FavoriteMapper favoriteMapper;
+    private final TripMapper tripMapper;
+    private static final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public PageResult<Review> getReviewsBySpotId(Long spotId, Integer pageNum, Integer pageSize,
@@ -68,6 +79,7 @@ public class ReviewServiceImpl implements ReviewService {
             reviews.forEach(r -> r.setIsLiked(likedIds.contains(r.getId())));
         }
 
+        maskAnonymous(reviews);
         return new PageResult<>(total, reviews, pageNum, pageSize);
     }
 
@@ -77,11 +89,13 @@ public class ReviewServiceImpl implements ReviewService {
         if (spotMapper.findById(dto.getSpotId()) == null) {
             throw new BusinessException(404, "景点不存在");
         }
+        checkReviewEligibility(userId, "spot", dto.getSpotId(), dto.getContent());
         Review review = new Review();
         review.setSpotId(dto.getSpotId());
         review.setContentType("spot");
         review.setContentId(dto.getSpotId());
         review.setUserId(userId);
+        review.setIsAnonymous(Boolean.TRUE.equals(dto.getIsAnonymous()));
         review.setRating(dto.getRating());
         review.setTitle(dto.getTitle());
         review.setContent(dto.getContent());
@@ -271,6 +285,7 @@ public class ReviewServiceImpl implements ReviewService {
             java.util.Set<Long> likedIds = new java.util.HashSet<>(reviewLikeMapper.findLikedReviewIds(currentUserId, reviewIds));
             reviews.forEach(r -> r.setIsLiked(likedIds.contains(r.getId())));
         }
+        maskAnonymous(reviews);
         return new PageResult<>(total, reviews, pageNum, pageSize);
     }
 
@@ -290,8 +305,10 @@ public class ReviewServiceImpl implements ReviewService {
         if (!exists) {
             throw new BusinessException(404, "内容不存在");
         }
+        checkReviewEligibility(userId, type, contentId, dto.getContent());
         Review review = new Review();
         review.setUserId(userId);
+        review.setIsAnonymous(Boolean.TRUE.equals(dto.getIsAnonymous()));
         review.setContentType(type);
         review.setContentId(contentId);
         review.setSpotId(type.equals("spot") ? contentId : null);
@@ -309,6 +326,72 @@ public class ReviewServiceImpl implements ReviewService {
     @Override
     public ReviewStatsVO getContentStats(String contentType, Long contentId) {
         return reviewMapper.getContentStats(normalizeContentType(contentType), contentId);
+    }
+
+    /**
+     * 评价门槛：需先收藏 / 加入行程 / 标记「想去」；并做敏感词与匿名处理。
+     */
+    private void checkReviewEligibility(Long userId, String type, Long contentId, String text) {
+        if (userId == null) throw new BusinessException(401, "请先登录后再评价");
+        String hit = SensitiveWordUtil.firstMatch(text);
+        if (hit != null) throw new BusinessException(400, "评价内容包含敏感词「" + hit + "」，请修改后再提交");
+
+        boolean eligible = false;
+        Favorite favorite = favoriteMapper.findByUserAndItem(userId, type, contentId);
+        if (favorite != null) eligible = true;
+        if ("spot".equals(type) && favoriteMapper.findByUserIdAndSpotId(userId, contentId) != null) eligible = true;
+        if (!eligible) {
+            for (Favorite f : favoriteMapper.findByUserIdAndListName(userId, "想去")) {
+                if (Objects.equals(type, f.getItemType()) && Objects.equals(contentId, f.getItemId())) {
+                    eligible = true;
+                    break;
+                }
+                if ("spot".equals(type) && Objects.equals(contentId, f.getSpotId())) {
+                    eligible = true;
+                    break;
+                }
+            }
+        }
+        if (!eligible && "spot".equals(type)) {
+            for (Trip trip : tripMapper.findByUserId(userId)) {
+                if (planContainsSpot(trip.getPlanData(), contentId)) {
+                    eligible = true;
+                    break;
+                }
+            }
+        }
+        if (!eligible) {
+            throw new BusinessException(403, "请先收藏、加入行程或标记「想去」后再评价");
+        }
+    }
+
+    private boolean planContainsSpot(String planData, Long spotId) {
+        if (planData == null || planData.isBlank()) return false;
+        try {
+            JsonNode days = objectMapper.readTree(planData);
+            if (!days.isArray()) return false;
+            for (JsonNode day : days) {
+                JsonNode spots = day.path("spots");
+                if (!spots.isArray()) continue;
+                for (JsonNode spot : spots) {
+                    if (spot.path("spot_id").asLong() == spotId) return true;
+                }
+            }
+        } catch (Exception ignored) {
+            // 解析失败视为未加入行程
+        }
+        return false;
+    }
+
+    /** 匿名点评不向前端暴露用户名与用户ID */
+    private void maskAnonymous(List<Review> reviews) {
+        if (reviews == null) return;
+        for (Review review : reviews) {
+            if (Boolean.TRUE.equals(review.getIsAnonymous())) {
+                review.setUsername("匿名用户");
+                review.setUserId(null);
+            }
+        }
     }
 
     private String normalizeContentType(String contentType) {

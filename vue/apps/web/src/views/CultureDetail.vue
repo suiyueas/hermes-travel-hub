@@ -222,6 +222,7 @@
         <div class="modal-header"><h3>写评价</h3><button class="modal-close" @click="showWriteForm = false">&times;</button></div>
         <div class="modal-body">
           <div class="form-group"><label>评价内容 <span class="required">*</span></label><textarea v-model="reviewForm.content" rows="4" placeholder="分享你的文化体验..." maxlength="500"></textarea><span class="char-count">{{ (reviewForm.content || '').length }}/500</span></div>
+          <div class="form-group"><label class="anon-label"><input type="checkbox" v-model="reviewForm.isAnonymous" /> 匿名点评（不展示用户名）</label></div>
         </div>
         <div class="modal-footer"><button class="btn-cancel" @click="showWriteForm = false">取消</button><button class="btn-submit" @click="submitReview" :disabled="submitting">{{ submitting ? '提交中...' : '提交评价' }}</button></div>
       </div>
@@ -305,7 +306,7 @@ const isFavorited = ref(false)
 const loading = ref(false)
 const showWriteForm = ref(false)
 const submitting = ref(false)
-const reviewForm = ref({ content: '' })
+const reviewForm = ref({ content: '', isAnonymous: false })
 const favoritesCount = ref(0)
 const wantGoCount = ref(0)
 const isWantGo = ref(false)
@@ -394,10 +395,10 @@ async function submitReview() {
   }
   submitting.value = true
   try {
-    await addContentReview('culture', cultureId, { rating: 5, content: reviewForm.value.content })
+    await addContentReview('culture', cultureId, { rating: 5, content: reviewForm.value.content, isAnonymous: reviewForm.value.isAnonymous })
     ElMessage.success('评价已提交')
     showWriteForm.value = false
-    reviewForm.value.content = ''
+    reviewForm.value = { content: '', isAnonymous: false }
   } catch { ElMessage.error('提交失败') }
   finally { submitting.value = false }
 }
@@ -989,6 +990,8 @@ async function submitReview() {
 .required { color: #ff6b6b; }
 .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid rgba(0,0,0,0.12); border-radius: 8px; font-family: var(--font-body); font-size: 14px; resize: vertical; outline: none; box-sizing: border-box; }
 .form-group textarea:focus { border-color: var(--c-accent); }
+.anon-label { display: flex !important; align-items: center; gap: 8px; cursor: pointer; }
+.anon-label input { cursor: pointer; }
 .char-count { display: block; text-align: right; font-size: 12px; color: #999; margin-top: 4px; }
 .btn-cancel { padding: 10px 22px; border-radius: 10px; border: 1px solid var(--c-border2); background: var(--c-surface); font-family: var(--font-body); font-size: 14px; cursor: pointer; }
 .btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: var(--c-accent); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }

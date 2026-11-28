@@ -1409,3 +1409,32 @@ SET @add_task_log_index = (
 PREPARE add_task_log_stmt FROM @add_task_log_index;
 EXECUTE add_task_log_stmt;
 DEALLOCATE PREPARE add_task_log_stmt;
+
+-- ============================================================================
+-- 十一、C-2 评价治理：匿名标记、举报计数与举报处理表
+-- ============================================================================
+
+SET @add_review_governance = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE reviews
+          ADD COLUMN is_anonymous TINYINT(1) DEFAULT 0 COMMENT ''是否匿名点评'' AFTER user_id,
+          ADD COLUMN report_count INT DEFAULT 0 COMMENT ''被举报次数'' AFTER reply_count')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'is_anonymous'
+);
+PREPARE add_review_governance_stmt FROM @add_review_governance;
+EXECUTE add_review_governance_stmt;
+DEALLOCATE PREPARE add_review_governance_stmt;
+
+CREATE TABLE IF NOT EXISTS review_reports (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    review_id BIGINT NOT NULL COMMENT '被举报评价ID',
+    reporter_id BIGINT NOT NULL COMMENT '举报人ID',
+    reason VARCHAR(500) NOT NULL COMMENT '举报理由',
+    status TINYINT DEFAULT 0 COMMENT '0待处理 1已处理 2驳回',
+    handle_note VARCHAR(500) DEFAULT NULL COMMENT '处理说明',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    handled_at DATETIME DEFAULT NULL,
+    INDEX idx_review_report_review (review_id),
+    INDEX idx_review_report_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评价举报处理表';

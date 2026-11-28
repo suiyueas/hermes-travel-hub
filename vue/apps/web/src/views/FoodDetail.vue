@@ -219,6 +219,7 @@
                   </svg>
                   回复
                 </button>
+                <button class="action-btn" @click="handleReport(review)">🚩 举报</button>
               </div>
             </div>
             <div v-if="!filteredReviews.length" class="no-reviews">
@@ -258,6 +259,7 @@
         <div class="modal-header"><h3>写点评</h3><button class="modal-close" @click="showWriteForm = false">&times;</button></div>
         <div class="modal-body">
           <div class="form-group"><label>点评内容 <span class="required">*</span></label><textarea v-model="reviewForm.content" rows="4" placeholder="分享你的美食体验..." maxlength="500"></textarea><span class="char-count">{{ (reviewForm.content || '').length }}/500</span></div>
+          <div class="form-group"><label class="anon-label"><input type="checkbox" v-model="reviewForm.isAnonymous" /> 匿名点评（不展示用户名）</label></div>
         </div>
         <div class="modal-footer"><button class="btn-cancel" @click="showWriteForm = false">取消</button><button class="btn-submit" @click="submitReview" :disabled="submitting">{{ submitting ? '提交中...' : '提交点评' }}</button></div>
       </div>
@@ -271,11 +273,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { getFoodDetail } from '@tourist/api/food'
 import { getSpotDetail } from '@tourist/api/spot'
 import { checkFavoriteItem, addFavoriteItem, removeFavoriteItem } from '@tourist/api/favorite'
-import { getContentReviews, addContentReview } from '@tourist/api/review'
+import { getContentReviews, addContentReview, reportReview } from '@tourist/api/review'
 import { getContentStats } from '@tourist/api/stats'
 import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
 import { useUserStore } from '../stores/user'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const route = useRoute()
 const router = useRouter()
@@ -338,7 +340,7 @@ const wantGoCount = ref(0)
 const isWantGo = ref(false)
 const showWriteForm = ref(false)
 const submitting = ref(false)
-const reviewForm = ref({ content: '' })
+const reviewForm = ref({ content: '', isAnonymous: false })
 
 // 美食标签
 const foodTags = computed(() => {
@@ -381,6 +383,17 @@ function getStars(rating) {
   return '★'.repeat(r) + '☆'.repeat(5 - r)
 }
 
+async function handleReport(review) {
+  try {
+    const { value } = await ElMessageBox.prompt('请说明举报理由（至少5个字）', '举报评价', {
+      confirmButtonText: '提交举报', cancelButtonText: '取消', inputPlaceholder: '例如：包含广告或人身攻击'
+    })
+    if (!value || value.trim().length < 5) { ElMessage.warning('举报理由至少 5 个字'); return }
+    await reportReview(review.id, value.trim())
+    ElMessage.success('举报已提交，管理员会尽快处理')
+  } catch (e) { /* 取消或失败 */ }
+}
+
 async function submitReview() {
   if (!reviewForm.value.content.trim() || reviewForm.value.content.trim().length < 10) {
     ElMessage.warning('点评内容至少 10 个字')
@@ -388,10 +401,10 @@ async function submitReview() {
   }
   submitting.value = true
   try {
-    await addContentReview('food', foodId, { rating: 5, content: reviewForm.value.content })
+    await addContentReview('food', foodId, { rating: 5, content: reviewForm.value.content, isAnonymous: reviewForm.value.isAnonymous })
     ElMessage.success('点评已提交（审核通过后展示）')
     showWriteForm.value = false
-    reviewForm.value.content = ''
+    reviewForm.value = { content: '', isAnonymous: false }
     const reviewRes = await getContentReviews('food', foodId, { pageNum: 1, pageSize: 20 })
     reviews.value = reviewRes.data?.rows || []
   } catch { ElMessage.error('提交失败') }
@@ -1168,6 +1181,8 @@ async function handleReviewLike(review) {
 .required { color: #ff6b6b; }
 .form-group textarea { width: 100%; padding: 10px 12px; border: 1px solid rgba(0,0,0,0.12); border-radius: 8px; font-family: var(--font-body); font-size: 14px; resize: vertical; outline: none; box-sizing: border-box; }
 .form-group textarea:focus { border-color: var(--c-accent); }
+.anon-label { display: flex !important; align-items: center; gap: 8px; cursor: pointer; }
+.anon-label input { cursor: pointer; }
 .char-count { display: block; text-align: right; font-size: 12px; color: #999; margin-top: 4px; }
 .btn-cancel { padding: 10px 22px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.12); background: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
 .btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: var(--c-accent); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
