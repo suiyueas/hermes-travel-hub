@@ -152,6 +152,7 @@
 <script setup>
 import { ref, onMounted, nextTick } from 'vue'
 import { streamRequest } from '../utils/sse'
+import { renderCitations, logAnswerCitations } from '../utils/citations'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 
@@ -312,6 +313,8 @@ function sendMessage(text) {
       onDone: () => {
         if (streamingText.value) {
           messages.value.push({ role: 'assistant', content: streamingText.value })
+          // 记录本次回答引用的来源，便于统计与追溯
+          logAnswerCitations(content, streamingText.value)
         }
         streamingText.value = ''
         streaming.value = false
@@ -354,39 +357,9 @@ function autoResize() {
 function formatMessage(content) {
   if (!content) return ''
   
-  // 解析景点卡片标记 [SPOT:ID]
-  content = content.replace(/\[SPOT:(\d+)\]/g, (match, id) => {
-    return `<div class="inline-card spot-card" onclick="window.location.href='/spots/${id}'">
-      <div class="card-icon">🏔️</div>
-      <div class="card-info">
-        <span class="card-type">景点详情</span>
-        <span class="card-action">点击查看 →</span>
-      </div>
-    </div>`
-  })
-  
-  // 解析美食卡片标记 [FOOD:ID]
-  content = content.replace(/\[FOOD:(\d+)\]/g, (match, id) => {
-    return `<div class="inline-card food-card" onclick="window.location.href='/foods/${id}'">
-      <div class="card-icon">🍜</div>
-      <div class="card-info">
-        <span class="card-type">美食详情</span>
-        <span class="card-action">点击查看 →</span>
-      </div>
-    </div>`
-  })
-  
-  // 解析文化卡片标记 [CULTURE:ID]
-  content = content.replace(/\[CULTURE:(\d+)\]/g, (match, id) => {
-    return `<div class="inline-card culture-card" onclick="window.location.href='/cultures/${id}'">
-      <div class="card-icon">🎭</div>
-      <div class="card-info">
-        <span class="card-type">文化详情</span>
-        <span class="card-action">点击查看 →</span>
-      </div>
-    </div>`
-  })
-  
+  // [SPOT:id]/[FOOD:id]/[CULTURE:id] → 可点击来源 chip（无标记时不生成）
+  content = renderCitations(content)
+
   return content
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\n/g, '<br>')
@@ -651,4 +624,14 @@ function formatTime(dateStr) {
   .guide-sidebar.collapsed { width: 100%; height: 48px; }
   .quick-grid { grid-template-columns: 1fr; }
 }
+
+/* 来源引用 chip（v-html 注入，需 deep） */
+:deep(.citation-chip) {
+  display: inline-flex; align-items: center; gap: 3px;
+  margin: 0 3px; padding: 2px 9px; border-radius: 100px;
+  background: rgba(200, 85, 61, .1); color: #C8553D;
+  font-size: 11px; line-height: 1.6; text-decoration: none;
+  border: 1px solid rgba(200, 85, 61, .18); white-space: nowrap;
+}
+:deep(.citation-chip:hover) { background: #C8553D; color: #fff; }
 </style>

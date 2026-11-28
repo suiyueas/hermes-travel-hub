@@ -1,7 +1,9 @@
 package com.touristattraction.controller;
 
 import com.touristattraction.entity.RagDocument;
+import com.touristattraction.service.CitationLogService;
 import com.touristattraction.service.RagService;
+import com.touristattraction.system.utils.SecurityUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +26,7 @@ import java.util.Map;
 public class RagController {
 
     private final RagService ragService;
+    private final CitationLogService citationLogService;
 
     @Operation(summary = "搜索知识库")
     @GetMapping("/search")
@@ -107,6 +110,20 @@ public class RagController {
         result.put("enhanced", enhanced);
         result.put("hasChanges", !enhanced.equals(request.getAiResponse()));
         return ResponseEntity.ok(result);
+    }
+
+    @Operation(summary = "记录 AI 回答中的来源引用命中")
+    @PostMapping("/citations/log")
+    public ResponseEntity<Map<String, Object>> logCitations(@RequestBody CitationLogRequest request) {
+        citationLogService.logCitations(SecurityUtil.getCurrentUserId(),
+                request.getQueryText(), request.getCitations());
+        return ResponseEntity.ok(Map.of("success", true));
+    }
+
+    @Data
+    public static class CitationLogRequest {
+        private String queryText;
+        private List<Map<String, Object>> citations;
     }
 
     @Data

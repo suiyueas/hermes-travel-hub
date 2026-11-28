@@ -76,5 +76,8 @@ export * from './upload'
 // 订单
 export * from './order'
 
+// RAG / 引用日志
+export * from './rag'
+
 // 管理端评价相关（包含冲突的函数）
 export * from './adminReview'

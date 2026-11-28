@@ -149,6 +149,7 @@
 <script setup>
 import { ref, nextTick, onMounted } from 'vue'
 import { streamRequest } from '../utils/sse'
+import { renderCitations, logAnswerCitations } from '../utils/citations'
 import { useUserStore } from '../stores/user'
 import { getSessions, getSessionMessages, renameSession, deleteSession } from '@tourist/api/session'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -178,10 +179,10 @@ const quickQuestions = [
   { icon: '🏥', text: '附近最近的医院在哪' },
 ]
 
-// 消息格式化（简单 markdown）
+// 消息格式化（来源引用 chip + 简单 markdown）
 function formatMessage(text) {
   if (!text) return ''
-  return text
+  return renderCitations(text)
     .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
     .replace(/\n/g, '<br>')
 }
@@ -260,6 +261,7 @@ function doSendMessage(content) {
       onDone: () => {
         if (streamingText.value) {
           messages.value.push({ role: 'assistant', content: streamingText.value })
+          logAnswerCitations(content, streamingText.value)
         }
         streamingText.value = ''
         streaming.value = false
@@ -1003,4 +1005,14 @@ onMounted(() => {
     height: 36px;
   }
 }
+
+/* 来源引用 chip（v-html 注入，需 deep） */
+:deep(.citation-chip) {
+  display: inline-flex; align-items: center; gap: 3px;
+  margin: 0 3px; padding: 2px 9px; border-radius: 100px;
+  background: rgba(200, 85, 61, .1); color: #C8553D;
+  font-size: 11px; line-height: 1.6; text-decoration: none;
+  border: 1px solid rgba(200, 85, 61, .18); white-space: nowrap;
+}
+:deep(.citation-chip:hover) { background: #C8553D; color: #fff; }
 </style>

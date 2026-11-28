@@ -64,6 +64,8 @@ public class RecommendServiceImpl implements RecommendService {
             - 适当使用 Markdown 加粗突出关键信息
             - 如果用户的问题与旅行无关，礼貌地引导回旅行话题
             - 回答简洁有条理，避免过长的段落
+            - 提到下面景点数据中的具体景点时，在该段末尾用 [SPOT:ID] 标记来源（ID 见每行 [ID:数字]）；
+              只标记真实给出的 ID，没有对应数据时不要编造标记
             %s
 
             以下是平台上的景点数据，供你推荐时参考：
@@ -443,7 +445,8 @@ public class RecommendServiceImpl implements RecommendService {
             List<Spot> spots = spotMapper.findSpotSummaries(50);
             StringBuilder sb = new StringBuilder();
             for (Spot spot : spots) {
-                sb.append(String.format("- %s（%s·%s）| 评分: %s | 门票: %s元 | 标签: %s | %s\n",
+                sb.append(String.format("- [ID:%d] %s（%s·%s）| 评分: %s | 门票: %s元 | 标签: %s | %s\n",
+                        spot.getId(),
                         spot.getName(),
                         spot.getProvince(),
                         spot.getCity(),
