@@ -107,6 +107,14 @@
         </span>
         <span class="quick-entry-arrow">→</span>
       </button>
+      <button class="quick-entry knowledge-entry" @click="router.push('/knowledge')">
+        <span class="quick-entry-icon">📚</span>
+        <span class="quick-entry-text">
+          <strong>知识库问答</strong>
+          <small>检索本地景点/游记知识片段并查看相关度分数</small>
+        </span>
+        <span class="quick-entry-arrow">→</span>
+      </button>
     </div>
 
     <!-- ====== 热门景点推荐 ====== -->
@@ -891,6 +899,10 @@ async function submitFeedback(reason) {
 .quick-entry-text strong { font-size: 15px; color: #1A1614; }
 .quick-entry-text small { font-size: 12px; color: #7A8F85; }
 .quick-entry-arrow { color: #2A9D8F; font-size: 20px; }
+.knowledge-entry { border-color: rgba(123,104,238,.2); background: linear-gradient(135deg, #f3f1fb, #faf9ff); }
+.knowledge-entry:hover { box-shadow: 0 8px 20px rgba(123,104,238,.12); }
+.knowledge-entry .quick-entry-text small { color: #8B85A8; }
+.knowledge-entry .quick-entry-arrow { color: #7B68EE; }
 .recommend-grid {
   max-width: 1200px; margin: 0 auto;
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px;

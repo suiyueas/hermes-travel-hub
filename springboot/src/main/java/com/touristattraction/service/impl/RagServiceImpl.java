@@ -70,6 +70,27 @@ public class RagServiceImpl implements RagService {
     }
 
     @Override
+    public List<RagDocument> searchWithScores(String query, int limit) {
+        List<RagDocument> docs = search(query, limit);
+        String normalizedQuery = query == null ? "" : query.trim().toLowerCase();
+        for (RagDocument doc : docs) {
+            if (doc.getScore() != null) continue;
+            // MySQL 全文检索不返回分数：用关键词命中率做可解释的估算
+            String text = ((doc.getTitle() == null ? "" : doc.getTitle()) + " " +
+                    (doc.getContent() == null ? "" : doc.getContent()) + " " +
+                    (doc.getSummary() == null ? "" : doc.getSummary())).toLowerCase();
+            String[] terms = normalizedQuery.split("\\s+");
+            int hit = 0;
+            for (String term : terms) {
+                if (term.length() >= 2 && text.contains(term)) hit++;
+            }
+            double score = terms.length == 0 ? 0 : (double) hit / terms.length;
+            doc.setScore(Math.round(score * 100) / 100.0);
+        }
+        return docs;
+    }
+
+    @Override
     public List<RagDocument> searchByType(String docType, String query, int limit) {
         if (query == null || query.isBlank()) {
             return getHotDocuments(docType, limit);
@@ -203,6 +224,7 @@ public class RagServiceImpl implements RagService {
             doc.setTitle(scored.getTitle());
             doc.setContent(scored.getContent());
             doc.setSummary(scored.getSummary());
+            doc.setScore(scored.getScore());
             doc.setIsActive(true);
             return doc;
         } catch (Exception e) {

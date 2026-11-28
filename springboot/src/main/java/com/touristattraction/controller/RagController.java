@@ -3,6 +3,7 @@ package com.touristattraction.controller;
 import com.touristattraction.entity.RagDocument;
 import com.touristattraction.service.CitationLogService;
 import com.touristattraction.service.RagService;
+import com.touristattraction.system.domain.Result;
 import com.touristattraction.system.utils.SecurityUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * RAG知识库控制器
@@ -87,6 +89,40 @@ public class RagController {
         result.put("success", true);
         result.put("message", "同步完成");
         return ResponseEntity.ok(result);
+    }
+
+    /**
+     * 知识库问答演示：返回命中文档（含相关度分数）与基于本地片段的摘录式回答。
+     * 明确不是生成式回答，避免把片段拼接误称为 AI 原创。
+     */
+    @PostMapping("/ask")
+    public Result<Map<String, Object>> ask(@RequestBody QueryRequest request) {
+        String query = request.getQuery() == null ? "" : request.getQuery().trim();
+        if (query.isEmpty()) {
+            Map<String, Object> empty = new HashMap<>();
+            empty.put("answer", "请输入一个问题");
+            empty.put("documents", List.of());
+            return Result.success(empty);
+        }
+        List<RagDocument> docs = ragService.searchWithScores(query, request.getLimit());
+        String answer;
+        if (docs.isEmpty()) {
+            answer = "本地知识库中暂未检索到相关内容，可以换个关键词试试。";
+        } else {
+            answer = "以下为本地知识库命中的真实片段（摘录，非生成式回答）：\n\n" + docs.stream().limit(3)
+                    .map(doc -> {
+                        String text = doc.getSummary() != null && !doc.getSummary().isBlank()
+                                ? doc.getSummary() : doc.getContent();
+                        if (text != null && text.length() > 160) text = text.substring(0, 160) + "…";
+                        return "【" + doc.getTitle() + "】" + (text == null ? "" : text);
+                    })
+                    .collect(Collectors.joining("\n\n"));
+        }
+        Map<String, Object> result = new HashMap<>();
+        result.put("query", query);
+        result.put("answer", answer);
+        result.put("documents", docs);
+        return Result.success(result);
     }
 
     @Operation(summary = "构建RAG上下文")

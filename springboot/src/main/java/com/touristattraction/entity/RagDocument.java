@@ -23,6 +23,7 @@ public class RagDocument {
     private Integer viewCount;       // 浏览次数
     private Integer favoriteCount;   // 收藏次数
     private String embedding;        // 向量嵌入（可选，用于向量检索）
+    private Double score;            // 本次检索的相关度（非数据库列：向量相似度或关键词命中估算）
     private Boolean isActive;        // 是否激活
 
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")

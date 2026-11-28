@@ -18,6 +18,9 @@ public interface RagService {
      */
     List<RagDocument> search(String query, int limit);
 
+    /** 搜索并附带本次检索的相关度分数（向量相似度或关键词命中估算） */
+    List<RagDocument> searchWithScores(String query, int limit);
+
     /**
      * 按类型搜索知识库
      */

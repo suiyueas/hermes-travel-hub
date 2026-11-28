@@ -25,6 +25,7 @@ const routes = [
       { path: 'trips', name: 'TripList', component: () => import('../views/TripList.vue') },
       { path: 'trips/share', name: 'SharedTrips', component: () => import('../views/SharedTrips.vue'), meta: { public: true } },
       { path: 'trips/share/:id', name: 'SharedTripDetail', component: () => import('../views/SharedTrips.vue'), meta: { public: true } },
+      { path: 'knowledge', name: 'RagDemo', component: () => import('../views/RagDemo.vue'), meta: { public: true } },
       { path: 'trips/:id', name: 'TripDetail', component: () => import('../views/TripDetail.vue') },
       { path: 'travelogues', name: 'TravelogueList', component: () => import('../views/TravelogueList.vue'), meta: { public: true } },
       { path: 'travelogues/create', name: 'TravelogueCreate', component: () => import('../views/TravelogueForm.vue') },
