@@ -121,6 +121,9 @@
             </svg>
             景点故事
           </h2>
+          <button class="listen-btn" :class="{ active: listeningGuide }" @click="toggleGuideSpeech">
+            🔊 {{ listeningGuide ? '停止讲解' : '听讲解' }}
+          </button>
           <div class="story-content" :class="{ expanded: isStoryExpanded }">
             <p>{{ spot.summary }}</p>
           </div>
@@ -202,6 +205,7 @@ import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 import ReviewSection from '../components/ReviewSection.vue'
 import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
+import { speak, stopSpeaking, speechSynthesisSupported } from '../utils/speech'
 
 const route = useRoute()
 const router = useRouter()
@@ -300,6 +304,24 @@ const favoritesCount = ref(0)
 const wantGoCount = ref(0)
 const isWantGo = ref(false)
 const isStoryExpanded = ref(false)
+const listeningGuide = ref(false)
+
+function toggleGuideSpeech() {
+  if (listeningGuide.value) {
+    stopSpeaking()
+    listeningGuide.value = false
+    return
+  }
+  if (!speechSynthesisSupported) {
+    ElMessage.warning('当前浏览器不支持语音朗读')
+    return
+  }
+  const text = `${spot.value?.name || ''}。${spot.value?.summary || ''}`
+  if (speak(text)) {
+    listeningGuide.value = true
+    ElMessage.success('开始语音讲解')
+  }
+}
 
 // 穿搭建议（根据景点标签生成）
 const clothingAdvice = computed(() => {
@@ -643,6 +665,8 @@ async function toggleFavorite() {
   margin-bottom: 18px;
 }
 
+.listen-btn { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 12px; padding: 6px 14px; border: 1px solid rgba(200,85,61,.3); border-radius: 100px; background: #fff; color: var(--c-accent); font-size: 13px; cursor: pointer; }
+.listen-btn:hover, .listen-btn.active { background: var(--c-accent); color: #fff; }
 .info-summary {
   font-family: 'Crimson Pro', 'Noto Serif SC', Georgia, serif;
   font-size: 15.5px;

@@ -114,6 +114,9 @@
         <div class="msg-bubble" :class="msg.role">
           <span v-if="msg.role === 'assistant'" class="ai-generated-tag">AI 生成 · 关键信息请核实</span>
           <div class="msg-text" v-html="formatMessage(msg.content)"></div>
+          <button v-if="msg.role === 'assistant'" class="speak-btn" @click="speakAnswer(msg.content, idx)">
+            🔊 {{ speakingIdx === idx ? '停止朗读' : '朗读回答' }}
+          </button>
         </div>
       </div>
 
@@ -143,6 +146,11 @@
           @keydown.enter.exact.prevent="sendMessage()"
           @input="autoResize"
         />
+        <button class="voice-btn" :class="{ listening: listening }" :title="speechRecognitionSupported ? '语音输入' : '当前浏览器不支持语音输入'" @click="toggleListening">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="22"/>
+          </svg>
+        </button>
         <button
           class="send-btn"
           :disabled="!inputText.trim() || streaming"
@@ -165,6 +173,9 @@ import { ref, nextTick, onMounted } from 'vue'
 import { streamRequest } from '../utils/sse'
 import { renderCitations, logAnswerCitations } from '../utils/citations'
 import { getPersonas, getMyPersona, setMyPersona } from '@tourist/api/persona'
+import {
+  speechRecognitionSupported, speak, stopSpeaking, startListening, stopListening
+} from '../utils/speech'
 import { useUserStore } from '../stores/user'
 import { getSessions, getSessionMessages, renameSession, deleteSession } from '@tourist/api/session'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -187,6 +198,10 @@ const sessionsLoading = ref(false)
 const personas = ref([])
 const currentPersonaCode = ref('')
 const currentPersona = ref(null)
+
+const listening = ref(false)
+const speakingIdx = ref(null)
+let recognition = null
 
 const quickQuestions = [
   { icon: '🏖️', text: '推荐国内热门景点' },
@@ -388,6 +403,33 @@ async function confirmDelete(session) {
   } catch (e) {
     // 取消
   }
+}
+
+function toggleListening() {
+  if (listening.value) {
+    stopListening(recognition)
+    listening.value = false
+    return
+  }
+  if (!speechRecognitionSupported) {
+    ElMessage.warning('当前浏览器不支持语音输入，请使用 Chrome 或 Edge')
+    return
+  }
+  recognition = startListening((text) => {
+    inputText.value = text
+    sendMessage()
+  }, () => { listening.value = false })
+  if (recognition) listening.value = true
+}
+
+function speakAnswer(content, idx) {
+  if (speakingIdx.value !== null) {
+    stopSpeaking()
+    speakingIdx.value = null
+    return
+  }
+  const text = String(content || '').replace(/<[^>]+>/g, '')
+  if (speak(text)) speakingIdx.value = idx
 }
 
 async function loadPersonas() {
@@ -650,6 +692,10 @@ onMounted(() => {
 }
 .persona-label { font-size: 12px; font-weight: 600; color: var(--c-text3); white-space: nowrap; }
 .ai-generated-tag { display: inline-block; margin-bottom: 6px; font-size: 11px; color: #9A9590; background: rgba(123,104,238,.08); border-radius: 100px; padding: 2px 10px; }
+.voice-btn, .speak-btn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border: 1px solid var(--c-border); border-radius: 100px; background: #fff; color: var(--c-text2); font-size: 12px; cursor: pointer; }
+.voice-btn.listening { border-color: var(--c-accent); color: var(--c-accent); animation: voicePulse 1s infinite; }
+.speak-btn { margin-top: 6px; }
+@keyframes voicePulse { 50% { box-shadow: 0 0 0 4px rgba(200,85,61,.14); } }
 .persona-chip {
   padding: 5px 12px; border-radius: 100px; border: 1px solid var(--c-border);
   background: #fff; color: var(--c-text2); font-size: 12px; cursor: pointer; transition: all .2s;
