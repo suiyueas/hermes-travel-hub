@@ -30,6 +30,7 @@ export {
 
 // 收藏相关
 export * from './favorite'
+export * from './favoriteFolder'
 
 // 评论相关（包含冲突的函数）
 export * from './comment'

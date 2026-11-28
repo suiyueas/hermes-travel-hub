@@ -88,6 +88,7 @@ cd vue && npm install && npm run dev
   1. 一~五 建表及关联字段扩展 → 2. 六 结构变更（ALTER） → 3. 七 数据修正 → 4. 八 管理端与评价回复解耦（`admin_users` 独立账号、解除 `review_replies` 外键） → 5. 九 说明（BCrypt 密码迁移指引，无可执行语句）
 - 运行方式：`mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < all.sql`
 - 注意：`ALTER TABLE` 需在对应基础表已存在时执行；重复执行会报"字段已存在"。
+- 增量升级：新增心愿单表 `favorite_folders`（见 `all.sql` 中该表的 `CREATE TABLE IF NOT EXISTS` 语句）。已有数据库需单独执行这一段建表语句；全新数据库直接执行 `all.sql` 即可。
 
 ## 环境变量
 

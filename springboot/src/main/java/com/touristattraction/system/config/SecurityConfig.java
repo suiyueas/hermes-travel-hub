@@ -71,6 +71,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/travelogues", "/api/travelogues/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/reviews", "/api/reviews/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/stats/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/favorite-folders/share/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/travelogue/published", "/api/travelogue/published/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/travelogue/my").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/travelogue/*").permitAll()

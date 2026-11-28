@@ -139,6 +139,21 @@ CREATE TABLE IF NOT EXISTS favorites (
     INDEX idx_favorites_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='收藏表';
 
+-- 多分类心愿单（收藏夹）：清单元数据、排序与分享可见性
+CREATE TABLE IF NOT EXISTS favorite_folders (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    name VARCHAR(100) NOT NULL COMMENT '清单名称',
+    description VARCHAR(500) DEFAULT NULL COMMENT '备注',
+    sort_order INT DEFAULT 0 COMMENT '排序（越小越靠前）',
+    visibility VARCHAR(20) DEFAULT 'private' COMMENT 'public/friends/private',
+    share_token VARCHAR(64) DEFAULT NULL COMMENT '分享令牌',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_folder_share_token (share_token),
+    INDEX idx_favorite_folders_user (user_id, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='心愿单收藏夹表';
+
 CREATE TABLE IF NOT EXISTS expenses (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     trip_id BIGINT NOT NULL COMMENT '行程ID',

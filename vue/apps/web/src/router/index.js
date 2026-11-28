@@ -47,6 +47,12 @@ const routes = [
       { path: 'travel-notes/:id', redirect: (to) => ({ name: 'TravelogueDetail', params: { id: to.params.id } }) }
     ]
   },
+  {
+    path: '/share/wishlist/:token',
+    name: 'SharedWishlist',
+    component: () => import('../views/SharedWishlist.vue'),
+    meta: { public: true }
+  },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]
 

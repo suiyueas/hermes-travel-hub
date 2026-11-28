@@ -23,8 +23,8 @@
       </div>
     </header>
 
-    <!-- ═══ 收藏夹标签筛选 ═══ -->
-    <div class="list-tabs" v-if="listNames.length > 1">
+    <!-- ═══ 心愿单切换与管理 ═══ -->
+    <div class="list-tabs">
       <button
         class="list-tab"
         :class="{ active: activeList === '' }"
@@ -33,15 +33,37 @@
         全部
       </button>
       <button
-        v-for="name in listNames"
-        :key="name"
+        v-for="entry in allLists"
+        :key="entry.name"
         class="list-tab"
-        :class="{ active: activeList === name }"
-        @click="filterByList(name)"
+        :class="{ active: activeList === entry.name }"
+        @click="filterByList(entry.name)"
       >
-        {{ name }}
-        <span class="tab-count">{{ getListCount(name) }}</span>
+        {{ entry.name }}
+        <span class="tab-count">{{ getListCount(entry.name) }}</span>
       </button>
+      <button class="list-tab new-list" @click="handleCreateFolder">+ 新建清单</button>
+    </div>
+
+    <div class="folder-tools" v-if="activeFolder">
+      <button class="folder-tool-btn" @click="handleRenameFolder">重命名</button>
+      <button class="folder-tool-btn danger" @click="handleDeleteFolder">删除清单</button>
+      <label class="visibility-control">
+        可见性
+        <select :value="activeFolder.visibility" @change="handleVisibility($event)">
+          <option value="private">私密</option>
+          <option value="friends">好友可见</option>
+          <option value="public">公开</option>
+        </select>
+      </label>
+      <button
+        v-if="activeFolder.shareToken && activeFolder.visibility !== 'private'"
+        class="folder-tool-btn"
+        @click="copyShareLink"
+      >
+        复制分享链接
+      </button>
+      <span class="folder-desc" v-if="activeFolder.description">{{ activeFolder.description }}</span>
     </div>
 
     <!-- ═══ 收藏网格 ═══ -->
@@ -92,6 +114,14 @@
 
             <div class="card-footer">
               <span class="card-time">{{ formatDate(fav.createdAt) }}</span>
+              <select
+                class="move-select"
+                :value="fav.listName || '默认'"
+                @change="handleMove(fav, $event)"
+                title="移动到清单"
+              >
+                <option v-for="entry in allLists" :key="entry.name" :value="entry.name">{{ entry.name }}</option>
+              </select>
             </div>
           </div>
         </div>
@@ -127,18 +157,32 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getFavorites, removeFavorite, removeFavoriteItem } from '@tourist/api/favorite'
-import { ElMessage } from 'element-plus'
+import {
+  getFavoriteFolders, createFavoriteFolder, updateFavoriteFolder, deleteFavoriteFolder,
+  setFolderVisibility, moveFavoriteToFolder
+} from '@tourist/api/favoriteFolder'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const router = useRouter()
 const favorites = ref([])
+const folders = ref([])
 const loading = ref(false)
 const activeList = ref('')
 
-// 收藏夹名称列表
-const listNames = computed(() => {
-  const names = [...new Set(favorites.value.map(f => f.listName).filter(Boolean))]
-  return names
+// 清单列表：数据库清单 + 历史收藏中出现的名称 + 默认清单
+const allLists = computed(() => {
+  const names = new Set(folders.value.map(f => f.name))
+  favorites.value.forEach(f => { if (f.listName) names.add(f.listName) })
+  names.add('默认')
+  return [...names].map(name => ({
+    name,
+    folder: folders.value.find(f => f.name === name) || null
+  }))
 })
+
+const activeFolder = computed(() =>
+  allLists.value.find(entry => entry.name === activeList.value)?.folder || null
+)
 
 // 按收藏夹筛选
 const filteredFavorites = computed(() => {
@@ -161,17 +205,99 @@ function formatDate(dateStr) {
   return `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`
 }
 
-onMounted(async () => {
+async function loadAll() {
   loading.value = true
   try {
-    const res = await getFavorites()
-    favorites.value = res.data || []
+    const [favRes, folderRes] = await Promise.all([getFavorites(), getFavoriteFolders()])
+    favorites.value = favRes.data || []
+    folders.value = folderRes.data || []
   } catch (e) {
     // 忽略
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(loadAll)
+
+async function handleCreateFolder() {
+  try {
+    const { value } = await ElMessageBox.prompt('给新清单起个名字', '新建清单', {
+      confirmButtonText: '创建', cancelButtonText: '取消', inputPlaceholder: '例如：国庆自驾'
+    })
+    if (!value?.trim()) return
+    const res = await createFavoriteFolder({ name: value.trim(), description: '' })
+    folders.value.push(res.data)
+    activeList.value = res.data.name
+    ElMessage.success('清单已创建')
+  } catch { /* 用户取消 */ }
+}
+
+async function handleRenameFolder() {
+  if (!activeFolder.value) return
+  try {
+    const { value } = await ElMessageBox.prompt('输入新的清单名称', '重命名清单', {
+      confirmButtonText: '保存', cancelButtonText: '取消', inputValue: activeFolder.value.name
+    })
+    if (!value?.trim()) return
+    const res = await updateFavoriteFolder(activeFolder.value.id, { name: value.trim() })
+    const idx = folders.value.findIndex(f => f.id === res.data.id)
+    if (idx >= 0) folders.value.splice(idx, 1, res.data)
+    activeList.value = res.data.name
+    ElMessage.success('已重命名')
+  } catch { /* 用户取消 */ }
+}
+
+async function handleDeleteFolder() {
+  if (!activeFolder.value) return
+  try {
+    await ElMessageBox.confirm(
+      '删除后清单内的收藏会移回「默认」清单，不会丢失。确认删除？',
+      '删除清单', { type: 'warning' }
+    )
+    await deleteFavoriteFolder(activeFolder.value.id)
+    folders.value = folders.value.filter(f => f.id !== activeFolder.value.id)
+    activeList.value = ''
+    await loadAll()
+    ElMessage.success('清单已删除')
+  } catch { /* 用户取消 */ }
+}
+
+async function handleVisibility(event) {
+  if (!activeFolder.value) return
+  try {
+    const visibility = event.target.value
+    const res = await setFolderVisibility(activeFolder.value.id, visibility)
+    const idx = folders.value.findIndex(f => f.id === res.data.id)
+    if (idx >= 0) folders.value.splice(idx, 1, res.data)
+    ElMessage.success(visibility === 'private' ? '已设为私密，分享链接失效' : '分享已开启')
+  } catch (e) {
+    ElMessage.error(e?.message || '设置失败')
+    await loadAll()
+  }
+}
+
+function copyShareLink() {
+  if (!activeFolder.value?.shareToken) return
+  const url = `${window.location.origin}/share/wishlist/${activeFolder.value.shareToken}`
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => ElMessage.success('分享链接已复制'))
+  } else {
+    ElMessageBox.alert(url, '分享链接')
+  }
+}
+
+async function handleMove(fav, event) {
+  const listName = event.target.value
+  try {
+    await moveFavoriteToFolder(fav.id, listName)
+    fav.listName = listName
+    ElMessage.success(`已移动到「${listName}」`)
+  } catch (e) {
+    ElMessage.error(e?.message || '移动失败')
+    await loadAll()
+  }
+}
 
 // 获取项目类型标签
 function getItemTypeLabel(itemType) {
@@ -639,4 +765,25 @@ async function handleRemove(fav) {
   .card-body { padding: 12px 14px 16px; }
   .card-name { font-size: 14px; }
 }
+
+/* ═══ 心愿单管理 ═══ */
+.list-tab.new-list { border-style: dashed; color: #C8553D; }
+.folder-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  margin: 0 0 18px; padding: 10px 14px; border-radius: 10px;
+  background: rgba(255,255,255,.7); border: 1px solid rgba(13,11,9,.06);
+}
+.folder-tool-btn {
+  padding: 5px 12px; border-radius: 100px; border: 1px solid rgba(13,11,9,.12);
+  background: #fff; color: #5A5550; font-size: 12px; cursor: pointer;
+}
+.folder-tool-btn:hover { border-color: #C8553D; color: #C8553D; }
+.folder-tool-btn.danger:hover { border-color: #C8553D; color: #C8553D; }
+.visibility-control { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #8A817B; }
+.visibility-control select, .move-select {
+  padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(13,11,9,.12);
+  background: #fff; color: #5A5550; font-size: 12px; cursor: pointer;
+}
+.folder-desc { font-size: 12px; color: #9A9590; }
+.card-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 </style>
