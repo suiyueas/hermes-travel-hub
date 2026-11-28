@@ -260,9 +260,11 @@ public class RagServiceImpl implements RagService {
             return "";
         }
 
-        StringBuilder sb = new StringBuilder("\n## 相关知识参考\n");
+        StringBuilder sb = new StringBuilder("\n## 本地知识库片段（知识库增强）\n");
+        sb.append("以下是检索到的真实本地内容；引用其中事实时请在段末使用对应来源标记。\n");
         for (RagDocument doc : documents) {
-            sb.append(String.format("### %s\n", doc.getTitle()));
+            String marker = sourceMarker(doc);
+            sb.append(String.format("### %s %s\n", marker, doc.getTitle()));
             if (doc.getSummary() != null) {
                 sb.append(doc.getSummary()).append("\n");
             }
@@ -280,6 +282,20 @@ public class RagServiceImpl implements RagService {
             sb.append("\n");
         }
         return sb.toString();
+    }
+
+    /** 生成与前端引用 chip 一致的来源标记 */
+    private String sourceMarker(RagDocument doc) {
+        String type = doc.getDocType();
+        Long id = doc.getEntityId();
+        if (id == null) return "";
+        if (type == null) return "[SPOT:" + id + "]";
+        return switch (type) {
+            case "food" -> "[FOOD:" + id + "]";
+            case "culture" -> "[CULTURE:" + id + "]";
+            case "travelogue" -> "[TRAVELOGE:" + id + "]";
+            default -> "[SPOT:" + id + "]";
+        };
     }
 
     @Override

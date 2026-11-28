@@ -131,6 +131,9 @@ app:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8080,http://localhost}
   vector:
     enabled: ${VECTOR_ENABLED:false}  # 核心开关：false=本地模式（跳过ES），true=生产模式（启用ES向量检索）
+    # 当前 degradation 为文本检索（ES multi_match / MySQL FULLTEXT），embedding-enabled=false 表示未接入真实向量模型。
+    # 接入真实 Embedding 时改为 true 并在 ElasticsearchVectorSearchService 中实现 query 向量化与 knn 检索。
+    embedding-enabled: ${EMBEDDING_ENABLED:false}
     elasticsearch:
       host: ${ES_HOST:localhost}
       port: ${ES_PORT:9200}

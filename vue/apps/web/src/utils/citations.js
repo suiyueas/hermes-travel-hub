@@ -4,11 +4,11 @@ import { logCitations } from '@tourist/api/rag'
  * AI 回答中的来源引用标记：[SPOT:id] / [FOOD:id] / [CULTURE:id]
  * 只在模型真的输出标记时才渲染 chip，绝不凭空补来源。
  */
-const CITATION_RE = /\[(SPOT|FOOD|CULTURE):(\d+)\]/gi
+const CITATION_RE = /\[(SPOT|FOOD|CULTURE|TRAVELOGE):(\d+)\]/gi
 
-const ROUTES = { SPOT: '/spots/', FOOD: '/foods/', CULTURE: '/cultures/' }
-const ICONS = { SPOT: '🏔️', FOOD: '🍜', CULTURE: '🎭' }
-const LABELS = { SPOT: '景点', FOOD: '美食', CULTURE: '文化' }
+const ROUTES = { SPOT: '/spots/', FOOD: '/foods/', CULTURE: '/cultures/', TRAVELOGE: '/travelogues/' }
+const ICONS = { SPOT: '🏔️', FOOD: '🍜', CULTURE: '🎭', TRAVELOGE: '📝' }
+const LABELS = { SPOT: '景点', FOOD: '美食', CULTURE: '文化', TRAVELOGE: '游记' }
 
 export function extractCitations(text) {
   if (!text) return []

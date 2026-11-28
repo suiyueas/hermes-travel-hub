@@ -15,6 +15,7 @@ import com.touristattraction.mapper.CultureMapper;
 import com.touristattraction.mapper.AiLogMapper;
 import com.touristattraction.service.AiGuideService;
 import com.touristattraction.service.AiPersonaService;
+import com.touristattraction.service.RagService;
 import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.service.search.WebSearchService;
 import com.touristattraction.system.domain.User;
@@ -46,6 +47,7 @@ public class AiGuideServiceImpl implements AiGuideService {
     private final FoodMapper foodMapper;
     private final CultureMapper cultureMapper;
     private final AiPersonaService aiPersonaService;
+    private final RagService ragService;
     private final AiLogMapper aiLogMapper;
     private final WebSearchService webSearchService;
     private final UserMapper userMapper;
@@ -179,7 +181,17 @@ public class AiGuideServiceImpl implements AiGuideService {
                 messageMapper.insert(userMsg);
 
                 String context = buildContext(message);
-                
+
+                // C-4：在对话前用本地知识库检索增强 system prompt（知识库增强）
+                try {
+                    String ragContext = ragService.buildRagContext(message, 5);
+                    if (ragContext != null && !ragContext.isBlank()) {
+                        context = context.isBlank() ? ragContext : context + "\n" + ragContext;
+                    }
+                } catch (Exception e) {
+                    log.debug("知识库增强失败，使用基础上下文", e);
+                }
+
                 List<ChatMessage> history = messageMapper.findByConversationId(conversation.getId());
                 List<Map<String, String>> messages = new ArrayList<>();
                 

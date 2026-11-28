@@ -48,10 +48,10 @@ public class ElasticsearchVectorSearchService implements VectorSearchService {
                 return Collections.emptyList();
             }
 
-            // 2. 构建knn查询
-            // 注意：这里需要先将query转换为向量
-            // 在实际生产中，应该调用Embedding模型API
-            // 这里简化处理：使用more_like_this查询作为文本检索的替代
+            // 2. 检索模式说明（C-4）：
+            // 当前 app.vector.embedding-enabled=false，明确降级为文本检索（multi_match），
+            // 并非真实向量检索。接入 Embedding 模型后应将 query 向量化并改用 ES knn。
+            log.debug("当前使用文本检索降级模式（embedding-enabled=false），未调用真实 Embedding 模型");
             SearchRequest.Builder searchBuilder = new SearchRequest.Builder()
                     .index(INDEX_NAME)
                     .size(topK)

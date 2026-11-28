@@ -16,6 +16,7 @@ import com.touristattraction.mapper.SpotMapper;
 import com.touristattraction.service.AiPersonaService;
 import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.service.MemoryService;
+import com.touristattraction.service.RagService;
 import com.touristattraction.service.RecommendService;
 import com.touristattraction.service.SessionService;
 import com.touristattraction.service.recommendation.CollaborativeFilterService;
@@ -55,6 +56,7 @@ public class RecommendServiceImpl implements RecommendService {
     private final MemoryService memoryService;
     private final CollaborativeFilterService collaborativeFilterService;
     private final AiPersonaService aiPersonaService;
+    private final RagService ragService;
 
     private static final int MAX_HISTORY_MESSAGES = 20; // 最多加载 20 条历史消息
     private static final String SYSTEM_PROMPT_TEMPLATE = """
@@ -121,6 +123,13 @@ public class RecommendServiceImpl implements RecommendService {
 
                 // 3. 构建 system prompt（注入用户偏好与用户选择的人格）
                 String systemPrompt = String.format(SYSTEM_PROMPT_TEMPLATE, userContext) + spotContext;
+                // C-4：RAG 知识库增强，检索结果含 [SPOT:id] 等来源标记
+                try {
+                    String ragContext = ragService.buildRagContext(dto.getMessage(), 5);
+                    if (ragContext != null && !ragContext.isBlank()) systemPrompt += "\n" + ragContext;
+                } catch (Exception ignored) {
+                    // 知识库不可用时不阻断推荐对话
+                }
                 if (userId != null) {
                     try {
                         var persona = aiPersonaService.getUserPersona(userId);
