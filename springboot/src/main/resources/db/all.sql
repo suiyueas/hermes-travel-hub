@@ -1426,6 +1426,22 @@ PREPARE add_review_governance_stmt FROM @add_review_governance;
 EXECUTE add_review_governance_stmt;
 DEALLOCATE PREPARE add_review_governance_stmt;
 
+-- ============================================================================
+-- 十二、C-3 隐私与 AI 透明：个性化开关与会话保留期限
+-- ============================================================================
+
+SET @add_privacy_columns = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users
+          ADD COLUMN personalization_enabled TINYINT(1) DEFAULT 1 COMMENT ''是否开启个性化推荐'' AFTER preferences,
+          ADD COLUMN ai_retention_days INT DEFAULT 30 COMMENT ''AI会话保留天数'' AFTER personalization_enabled')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'personalization_enabled'
+);
+PREPARE add_privacy_stmt FROM @add_privacy_columns;
+EXECUTE add_privacy_stmt;
+DEALLOCATE PREPARE add_privacy_stmt;
+
 CREATE TABLE IF NOT EXISTS review_reports (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     review_id BIGINT NOT NULL COMMENT '被举报评价ID',

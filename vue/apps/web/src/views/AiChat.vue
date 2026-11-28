@@ -112,6 +112,7 @@
           </template>
         </div>
         <div class="msg-bubble" :class="msg.role">
+          <span v-if="msg.role === 'assistant'" class="ai-generated-tag">AI 生成 · 关键信息请核实</span>
           <div class="msg-text" v-html="formatMessage(msg.content)"></div>
         </div>
       </div>
@@ -648,6 +649,7 @@ onMounted(() => {
   padding: 10px 20px; border-bottom: 1px solid var(--c-border); background: rgba(200,85,61,.03);
 }
 .persona-label { font-size: 12px; font-weight: 600; color: var(--c-text3); white-space: nowrap; }
+.ai-generated-tag { display: inline-block; margin-bottom: 6px; font-size: 11px; color: #9A9590; background: rgba(123,104,238,.08); border-radius: 100px; padding: 2px 10px; }
 .persona-chip {
   padding: 5px 12px; border-radius: 100px; border: 1px solid var(--c-border);
   background: #fff; color: var(--c-text2); font-size: 12px; cursor: pointer; transition: all .2s;

@@ -27,6 +27,10 @@
           maxlength="200"
         />
         <span class="field-count">{{ form.title.length }}/200</span>
+        <label class="ai-assist-toggle">
+          <input type="checkbox" v-model="aiAssisted" />
+          <span class="ai-assist-badge">✨ AI 辅助写作</span>
+        </label>
       </div>
 
       <!-- 写作风格 -->
@@ -219,6 +223,7 @@ const isEdit = computed(() => !!route.params.id)
 const loading = ref(false)
 const saving = ref(false)
 const editorRef = ref(null)
+const aiAssisted = ref(false)
 
 const form = reactive({
   title: '',
@@ -366,7 +371,8 @@ async function doSave() {
       tags: JSON.stringify(form.tags),
       relatedSpotIds: JSON.stringify(form.relatedSpotIds),
       relatedFoodIds: JSON.stringify(form.relatedFoodIds),
-      relatedCultureIds: JSON.stringify(form.relatedCultureIds)
+      relatedCultureIds: JSON.stringify(form.relatedCultureIds),
+      isAiGenerated: aiAssisted.value
     }
 
     if (isEdit.value) {
@@ -565,6 +571,10 @@ onMounted(async () => {
   color: var(--c-text3);
   margin-top: 6px;
 }
+
+.ai-assist-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin-top: 8px; }
+.ai-assist-toggle input { cursor: pointer; }
+.ai-assist-badge { padding: 4px 10px; border-radius: 100px; background: rgba(123,104,238,.1); color: #7B68EE; font-size: 12px; }
 
 .field-hint {
   font-family: var(--font-body);

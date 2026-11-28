@@ -12,4 +12,6 @@ public class UpdateProfileDTO {
     private String email;
     private String phone;
     private String preferences; // 偏好 JSON
+    private Boolean personalizationEnabled; // 个性化推荐开关
+    private Integer aiRetentionDays;        // AI 会话保留天数（1-365）
 }

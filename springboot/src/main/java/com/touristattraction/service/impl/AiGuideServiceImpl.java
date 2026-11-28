@@ -17,7 +17,9 @@ import com.touristattraction.service.AiGuideService;
 import com.touristattraction.service.AiPersonaService;
 import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.service.search.WebSearchService;
+import com.touristattraction.system.domain.User;
 import com.touristattraction.system.exception.BusinessException;
+import com.touristattraction.system.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -46,6 +48,7 @@ public class AiGuideServiceImpl implements AiGuideService {
     private final AiPersonaService aiPersonaService;
     private final AiLogMapper aiLogMapper;
     private final WebSearchService webSearchService;
+    private final UserMapper userMapper;
     
     private final ExecutorService executor = Executors.newCachedThreadPool();
 
@@ -83,6 +86,10 @@ public class AiGuideServiceImpl implements AiGuideService {
     @Override
     public List<SessionListVO> getSessions(Long userId) {
         List<ChatConversation> conversations = conversationMapper.findByUserIdAndType(userId, "GUIDE");
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(getAiRetentionDays(userId));
+        conversations = conversations.stream()
+                .filter(conv -> conv.getUpdatedAt() == null || !conv.getUpdatedAt().isBefore(cutoff))
+                .collect(java.util.stream.Collectors.toList());
         List<SessionListVO> result = new ArrayList<>();
         for (ChatConversation conv : conversations) {
             SessionListVO vo = new SessionListVO();
@@ -98,6 +105,10 @@ public class AiGuideServiceImpl implements AiGuideService {
     public List<Map<String, Object>> getMessages(Long userId, Long sessionId) {
         checkSessionOwner(userId, sessionId);
         List<ChatMessage> messages = messageMapper.findByConversationId(sessionId);
+        LocalDateTime cutoff = LocalDateTime.now().minusDays(getAiRetentionDays(userId));
+        messages = messages.stream()
+                .filter(msg -> msg.getCreatedAt() == null || !msg.getCreatedAt().isBefore(cutoff))
+                .collect(java.util.stream.Collectors.toList());
         List<Map<String, Object>> result = new ArrayList<>();
         for (ChatMessage msg : messages) {
             Map<String, Object> map = new HashMap<>();
@@ -114,6 +125,18 @@ public class AiGuideServiceImpl implements AiGuideService {
         checkSessionOwner(userId, sessionId);
         messageMapper.deleteByConversationId(sessionId);
         conversationMapper.deleteById(sessionId);
+    }
+
+    /** 用户设定的 AI 会话保留期限（天） */
+    private int getAiRetentionDays(Long userId) {
+        if (userId == null) return 30;
+        try {
+            User user = userMapper.findById(userId);
+            if (user == null || user.getAiRetentionDays() == null) return 30;
+            return Math.max(1, Math.min(user.getAiRetentionDays(), 365));
+        } catch (Exception e) {
+            return 30;
+        }
     }
 
     /** 校验会话归属，防止越权读取/删除他人对话 */

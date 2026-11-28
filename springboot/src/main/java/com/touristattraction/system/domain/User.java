@@ -20,6 +20,8 @@ public class User {
     private Integer memberPoints; // 会员积分
     private Integer memberLevelId; // 会员等级ID (关联member_levels表)
     private String preferences;   // JSON
+    private Boolean personalizationEnabled; // 个性化推荐开关
+    private Integer aiRetentionDays;        // AI 会话保留天数
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

@@ -13,12 +13,15 @@
         <result property="memberPoints" column="member_points"/>
         <result property="memberLevelId" column="member_level_id"/>
         <result property="preferences" column="preferences"/>
+        <result property="personalizationEnabled" column="personalization_enabled"/>
+        <result property="aiRetentionDays" column="ai_retention_days"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
     </resultMap>
 
     <sql id="Base_Column_List">
-        id, username, email, phone, password_hash, role, member_level, member_points, member_level_id, preferences, created_at, updated_at
+        id, username, email, phone, password_hash, role, member_level, member_points, member_level_id,
+        preferences, personalization_enabled, ai_retention_days, created_at, updated_at
     </sql>
 
     <select id="findById" resultMap="BaseResultMap">
@@ -74,6 +77,8 @@
             <if test="email != null">email = #{email},</if>
             <if test="phone != null">phone = #{phone},</if>
             <if test="preferences != null">preferences = #{preferences},</if>
+            <if test="personalizationEnabled != null">personalization_enabled = #{personalizationEnabled},</if>
+            <if test="aiRetentionDays != null">ai_retention_days = #{aiRetentionDays},</if>
             <if test="passwordHash != null">password_hash = #{passwordHash},</if>
             <if test="memberLevel != null">member_level = #{memberLevel},</if>
             <if test="memberPoints != null">member_points = #{memberPoints},</if>

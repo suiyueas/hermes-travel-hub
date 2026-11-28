@@ -17,5 +17,7 @@ public class UserVO {
     private String role;
     private Integer memberLevel;
     private String preferences;
+    private Boolean personalizationEnabled;
+    private Integer aiRetentionDays;
     private LocalDateTime createdAt;
 }

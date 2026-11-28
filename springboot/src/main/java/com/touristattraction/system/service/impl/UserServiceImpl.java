@@ -100,6 +100,11 @@ public class UserServiceImpl implements UserService {
             }
             user.setPreferences(prefs);
         }
+        if (dto.getPersonalizationEnabled() != null) user.setPersonalizationEnabled(dto.getPersonalizationEnabled());
+        if (dto.getAiRetentionDays() != null) {
+            int days = Math.max(1, Math.min(dto.getAiRetentionDays(), 365));
+            user.setAiRetentionDays(days);
+        }
 
         userMapper.update(user);
         return toVO(user);

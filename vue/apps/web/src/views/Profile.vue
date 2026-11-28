@@ -193,6 +193,45 @@
           </div>
         </div>
 
+        <!-- 隐私与 AI 透明卡片 -->
+        <div class="content-card">
+          <div class="card-header">
+            <h3 class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              隐私与 AI 透明
+            </h3>
+            <button class="card-action" @click="savePrivacy">保存设置</button>
+          </div>
+          <div class="card-body">
+            <div class="privacy-row">
+              <div>
+                <strong>个性化推荐</strong>
+                <p>关闭后「猜你喜欢」将回到热门推荐，不再使用你的收藏与画像</p>
+              </div>
+              <label class="switch">
+                <input type="checkbox" v-model="privacyForm.personalizationEnabled" />
+                <span class="switch-slider" />
+              </label>
+            </div>
+            <div class="privacy-row">
+              <div>
+                <strong>AI 会话保留期限</strong>
+                <p>超过期限的对话不再展示（可选 1–365 天）</p>
+              </div>
+              <select v-model.number="privacyForm.aiRetentionDays" class="privacy-select">
+                <option :value="7">7 天</option>
+                <option :value="30">30 天</option>
+                <option :value="90">90 天</option>
+                <option :value="180">180 天</option>
+                <option :value="365">365 天</option>
+              </select>
+            </div>
+            <p class="privacy-note">AI 生成或辅助的内容会在列表中标注「AI 生成 / AI 辅助」，便于区分。</p>
+          </div>
+        </div>
+
         <!-- 最近会话卡片 -->
         <div class="content-card" v-if="sessions.length > 0">
           <div class="card-header">
@@ -408,6 +447,7 @@ const loading = ref(false)
 const saving = ref(false)
 const checking = ref(false)
 const checkinState = ref({ checkedInToday: false, streak: 0, maxStreak: 0 })
+const privacyForm = ref({ personalizationEnabled: true, aiRetentionDays: 30 })
 const upgrading = ref(false)
 const changingPwd = ref(false)
 const showEditModal = ref(false)
@@ -446,6 +486,8 @@ const form = reactive({
   email: '',
   phone: '',
   preferences: '',
+  personalizationEnabled: true,
+  aiRetentionDays: 30,
   createdAt: ''
 })
 
@@ -515,6 +557,30 @@ function getFavTypeLabel(itemType) {
   return labels[itemType] || '景点'
 }
 
+async function savePrivacy() {
+  saving.value = true
+  try {
+    const res = await updateProfile({
+      personalizationEnabled: privacyForm.value.personalizationEnabled,
+      aiRetentionDays: privacyForm.value.aiRetentionDays
+    })
+    const data = res.data || {}
+    form.personalizationEnabled = data.personalizationEnabled
+    form.aiRetentionDays = data.aiRetentionDays
+    userStore.userInfo = {
+      ...userStore.userInfo,
+      personalizationEnabled: form.personalizationEnabled,
+      aiRetentionDays: form.aiRetentionDays
+    }
+    localStorage.setItem('web.userInfo', JSON.stringify(userStore.userInfo))
+    ElMessage.success('隐私设置已保存')
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    saving.value = false
+  }
+}
+
 async function loadCheckinStatus() {
   try {
     const res = await getCheckinStatus()
@@ -554,6 +620,10 @@ onMounted(async () => {
   try {
     const res = await getProfile()
     Object.assign(form, res.data)
+    privacyForm.value = {
+      personalizationEnabled: form.personalizationEnabled !== false,
+      aiRetentionDays: form.aiRetentionDays || 30
+    }
     // 同步编辑表单
     editForm.username = form.username
     editForm.email = form.email
@@ -906,6 +976,19 @@ async function handleChangePassword() {
 .checkin-tag { border: none; background: rgba(200,85,61,.1); color: var(--primary); cursor: pointer; }
 .checkin-tag:hover:not(:disabled) { background: rgba(200,85,61,.18); }
 .checkin-tag:disabled { background: rgba(0,0,0,.05); color: #9A9590; cursor: default; }
+
+.privacy-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(0,0,0,.05); }
+.privacy-row:last-of-type { border-bottom: none; }
+.privacy-row strong { font-size: 14px; color: var(--text-dark); }
+.privacy-row p { margin: 4px 0 0; font-size: 12px; color: #9A9590; }
+.switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch-slider { position: absolute; inset: 0; background: #D8D2CB; border-radius: 24px; cursor: pointer; transition: .2s; }
+.switch-slider::before { content: ''; position: absolute; width: 18px; height: 18px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+.switch input:checked + .switch-slider { background: var(--primary); }
+.switch input:checked + .switch-slider::before { transform: translateX(20px); }
+.privacy-select { padding: 8px 12px; border: 1px solid rgba(0,0,0,.1); border-radius: 8px; background: #fff; font-size: 13px; color: var(--text-dark); cursor: pointer; }
+.privacy-note { margin: 10px 0 0; font-size: 12px; color: #9A9590; }
 
 .tag.traveler {
   background: rgba(90, 143, 106, 0.1);

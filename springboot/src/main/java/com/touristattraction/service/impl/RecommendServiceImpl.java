@@ -31,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -111,8 +112,9 @@ public class RecommendServiceImpl implements RecommendService {
                     }
                 }
 
-                // 1. 获取用户偏好
-                String userContext = buildUserContext(userId);
+                // 1. 获取用户偏好（关闭个性化后不注入画像）
+                String userContext = userId != null && !isPersonalizationEnabled(userId)
+                        ? "用户已关闭个性化推荐，请仅基于通用知识回答。" : buildUserContext(userId);
 
                 // 2. 获取景点数据构建上下文
                 String spotContext = buildSpotContext();
@@ -132,11 +134,15 @@ public class RecommendServiceImpl implements RecommendService {
                 List<Map<String, String>> messages = new ArrayList<>();
                 messages.add(Map.of("role", "system", "content", systemPrompt));
 
-                // 从数据库加载历史对话（最近N条）
+                // 从数据库加载历史对话（按用户设定的保留期限过滤，最近N条）
                 List<ChatMessage> dbMessages = sessionService.getMessages(userId, activeConvId);
-                int start = Math.max(0, dbMessages.size() - MAX_HISTORY_MESSAGES);
-                for (int i = start; i < dbMessages.size(); i++) {
-                    ChatMessage dbMsg = dbMessages.get(i);
+                LocalDateTime cutoff = LocalDateTime.now().minusDays(getAiRetentionDays(userId));
+                List<ChatMessage> retained = dbMessages.stream()
+                        .filter(m -> m.getCreatedAt() == null || !m.getCreatedAt().isBefore(cutoff))
+                        .collect(Collectors.toList());
+                int start = Math.max(0, retained.size() - MAX_HISTORY_MESSAGES);
+                for (int i = start; i < retained.size(); i++) {
+                    ChatMessage dbMsg = retained.get(i);
                     messages.add(Map.of("role", dbMsg.getRole(), "content", dbMsg.getContent()));
                 }
 
@@ -185,6 +191,12 @@ public class RecommendServiceImpl implements RecommendService {
     @Override
     public List<SpotVO> profileRecommend(Long userId, Integer limit) {
         List<SpotVO> result = new ArrayList<>();
+
+        // 隐私：关闭个性化后直接回到热门推荐，不使用用户画像/收藏
+        if (userId != null && !isPersonalizationEnabled(userId)) {
+            return spotMapper.findHotSpots(limit).stream()
+                    .map(this::toVO).collect(Collectors.toList());
+        }
 
         try {
             if (userId != null) {
@@ -373,6 +385,27 @@ public class RecommendServiceImpl implements RecommendService {
      * 构建用户偏好上下文（注入到 system prompt）
      * 结合记忆增强系统，提供更精准的个性化上下文
      */
+    private boolean isPersonalizationEnabled(Long userId) {
+        if (userId == null) return false;
+        try {
+            User user = userMapper.findById(userId);
+            return user == null || user.getPersonalizationEnabled() == null || user.getPersonalizationEnabled();
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
+    private int getAiRetentionDays(Long userId) {
+        if (userId == null) return 30;
+        try {
+            User user = userMapper.findById(userId);
+            if (user == null || user.getAiRetentionDays() == null) return 30;
+            return Math.max(1, Math.min(user.getAiRetentionDays(), 365));
+        } catch (Exception e) {
+            return 30;
+        }
+    }
+
     private String buildUserContext(Long userId) {
         if (userId == null) {
             return "";
