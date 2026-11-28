@@ -13,6 +13,7 @@ import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.service.SessionService;
 import com.touristattraction.service.TripService;
 import com.touristattraction.system.config.DeepSeekConfig;
+import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.User;
 import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.mapper.UserMapper;
@@ -216,6 +217,55 @@ public class TripServiceImpl implements TripService {
             throw new BusinessException(403, "无权删除他人行程");
         }
         tripMapper.deleteById(tripId);
+    }
+
+    @Override
+    @Transactional
+    public Trip publishTrip(Long userId, Long tripId) {
+        Trip trip = tripMapper.findById(tripId);
+        if (trip == null) throw new BusinessException(404, "行程不存在");
+        if (!trip.getUserId().equals(userId)) throw new BusinessException(403, "无权发布他人行程");
+        trip.setStatus("PUBLISHED");
+        tripMapper.update(trip);
+        return tripMapper.findById(tripId);
+    }
+
+    @Override
+    public PageResult<Trip> getPublishedTrips(int pageNum, int pageSize) {
+        int safePage = Math.max(1, pageNum);
+        int safeSize = Math.max(1, Math.min(pageSize, 50));
+        long total = tripMapper.countPublished();
+        List<Trip> trips = tripMapper.findPublished(safeSize, (safePage - 1) * safeSize);
+        fillCoverImages(trips);
+        return new PageResult<>(total, trips, safePage, safeSize);
+    }
+
+    @Override
+    public Trip getPublishedTripById(Long id) {
+        Trip trip = tripMapper.findPublishedById(id);
+        if (trip == null) throw new BusinessException(404, "公开行程不存在或尚未发布");
+        return trip;
+    }
+
+    @Override
+    @Transactional
+    public Trip copyTrip(Long userId, Long tripId) {
+        if (userId == null) throw new BusinessException(401, "请先登录后再复制行程");
+        Trip source = tripMapper.findById(tripId);
+        if (source == null) throw new BusinessException(404, "行程不存在");
+        Trip copy = new Trip();
+        copy.setUserId(userId);
+        copy.setTitle(source.getTitle() + "（复制）");
+        copy.setStartDate(source.getStartDate());
+        copy.setDays(source.getDays());
+        copy.setPlanData(source.getPlanData());
+        copy.setBudgetTotal(source.getBudgetTotal());
+        copy.setBudgetDetail(source.getBudgetDetail());
+        copy.setWeatherData(source.getWeatherData());
+        copy.setStatus("DRAFT");
+        copy.setParentTripId(source.getId());
+        tripMapper.insert(copy);
+        return tripMapper.findById(copy.getId());
     }
 
     // ═══════════════════════════════════════════

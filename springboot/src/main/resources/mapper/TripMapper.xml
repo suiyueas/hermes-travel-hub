@@ -28,6 +28,19 @@
         SELECT * FROM trips WHERE user_id = #{userId} ORDER BY created_at DESC
     </select>
 
+    <!-- 分享广场：仅已发布行程，匿名可读 -->
+    <select id="findPublished" resultMap="BaseResultMap">
+        SELECT * FROM trips WHERE status = 'PUBLISHED' ORDER BY created_at DESC LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <select id="countPublished" resultType="long">
+        SELECT COUNT(*) FROM trips WHERE status = 'PUBLISHED'
+    </select>
+
+    <select id="findPublishedById" resultMap="BaseResultMap">
+        SELECT * FROM trips WHERE id = #{id} AND status = 'PUBLISHED'
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO trips (user_id, title, start_date, days, plan_data, budget_total, budget_detail, parent_trip_id, conversation_id, adjust_instruction, weather_data, status)
         VALUES (#{userId}, #{title}, #{startDate}, #{days}, #{planData}, #{budgetTotal}, #{budgetDetail}, #{parentTripId}, #{conversationId}, #{adjustInstruction}, #{weatherData}, #{status})

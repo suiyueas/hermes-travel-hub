@@ -15,6 +15,24 @@ export function getTripDetail(id) {
   return request.get(`/trips/${id}`)
 }
 
+// 分享广场：公开行程列表 / 详情（匿名可读）
+export function getPublishedTrips(params) {
+  return request.get('/trips/published', { params })
+}
+
+export function getPublishedTrip(id) {
+  return request.get(`/trips/published/${id}`)
+}
+
+// 发布行程 / 复制行程
+export function publishTrip(id) {
+  return request.post(`/trips/${id}/publish`)
+}
+
+export function copyTrip(id) {
+  return request.post(`/trips/${id}/copy`)
+}
+
 // PDF 导出权益校验（免费用户无此权益）
 export function checkPdfExport(id) {
   return request.post(`/trips/${id}/export/pdf`)

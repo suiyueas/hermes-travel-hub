@@ -11,6 +11,7 @@
         <h1 class="nav-title">我的行程</h1>
       </div>
       <div class="nav-right">
+        <button class="share-square-btn" @click="router.push('/trips/share')">分享广场</button>
         <button class="create-btn" @click="showActionSheet = true">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -159,6 +160,12 @@
                     <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
                   </svg>
                   分享
+                </button>
+                <button v-if="trip.status !== 'PUBLISHED'" class="action-btn publish" @click.stop="publishTripAction(trip)">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <circle cx="18" cy="5" r="3"/><line x1="10" y1="13" x2="16" y2="7"/><path d="M3 17v3a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-3"/>
+                  </svg>
+                  发布
                 </button>
                 <button class="action-btn copy" @click.stop="copyTrip(trip)">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -434,7 +441,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getTrips, generateTrip, deleteTrip as apiDeleteTrip } from '@tourist/api/trip'
+import { getTrips, generateTrip, deleteTrip as apiDeleteTrip, publishTrip as apiPublishTrip, copyTrip as apiCopyTrip } from '@tourist/api/trip'
 import { getProfile, updatePreferences } from '@tourist/api/user'
 import { useUserStore } from '../stores/user'
 import { PREFERENCE_OPTIONS, parsePreferenceString, serializePreferences } from '../utils/preferences'
@@ -713,43 +720,39 @@ function editTrip(trip) {
   router.push(`/trips/${trip.id}`)
 }
 
-// 分享行程
+// 分享行程：已发布行程给公开链接，未发布则提示先发布
 function shareTrip(trip) {
+  if (trip.status !== 'PUBLISHED') {
+    ElMessage.warning('发布后即可生成匿名可访问的分享链接')
+    return
+  }
+  const url = window.location.origin + `/trips/share/${trip.id}`
   if (navigator.share) {
-    navigator.share({
-      title: trip.title || '我的行程',
-      text: `来看看我的${trip.days}天旅行计划！`,
-      url: window.location.origin + `/trips/${trip.id}`
-    })
+    navigator.share({ title: trip.title || '我的行程', text: `来看看我的${trip.days}天旅行计划！`, url })
   } else {
-    navigator.clipboard.writeText(window.location.origin + `/trips/${trip.id}`)
-    ElMessage.success('链接已复制到剪贴板')
+    navigator.clipboard.writeText(url)
+    ElMessage.success('公开链接已复制到剪贴板')
   }
 }
 
-// 复制行程（一键复制并自动顺延日期）
+// 发布行程到分享广场
+async function publishTripAction(trip) {
+  try {
+    const res = await apiPublishTrip(trip.id)
+    const idx = trips.value.findIndex(t => t.id === trip.id)
+    if (idx >= 0) trips.value[idx] = res.data
+    ElMessage.success('行程已发布，可在分享广场匿名查看')
+  } catch (e) {
+    // 拦截器已提示
+  }
+}
+
+// 复制行程：调用后端生成新记录（替换原前端 TODO）
 async function copyTrip(trip) {
   try {
-    const newTrip = {
-      ...trip,
-      id: undefined,
-      title: trip.title + ' (副本)',
-      startDate: undefined,
-      createdAt: undefined,
-      updatedAt: undefined
-    }
-    
-    // 如果有出发日期，自动顺延7天
-    if (trip.startDate) {
-      const newDate = new Date(trip.startDate)
-      newDate.setDate(newDate.getDate() + 7)
-      newTrip.startDate = newDate.toISOString().split('T')[0]
-    }
-    
-    ElMessage.success('行程已复制，可在列表中查看')
-    // TODO: 调用后端API创建复制的行程
-    // const res = await createTrip(newTrip)
-    // trips.value.unshift(res.data)
+    const res = await apiCopyTrip(trip.id)
+    trips.value.unshift(res.data)
+    ElMessage.success('已复制到我的行程')
   } catch (e) {
     ElMessage.error('复制失败')
   }
@@ -944,6 +947,18 @@ async function doGenerate() {
   transform: translateY(-2px);
   box-shadow: 0 6px 20px rgba(212, 133, 106, 0.3);
 }
+
+.share-square-btn {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--c-accent);
+  background: #fff;
+  border: 1px solid rgba(212,133,106,.4);
+  padding: 9px 16px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+}
+.share-square-btn:hover { background: rgba(212,133,106,.08); }
 
 .more-btn {
   width: 40px;

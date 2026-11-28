@@ -5,6 +5,7 @@ import com.touristattraction.entity.dto.TripAdjustDTO;
 import com.touristattraction.entity.dto.TripGenerateDTO;
 import com.touristattraction.service.SubscriptionService;
 import com.touristattraction.service.TripService;
+import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.Result;
 import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.utils.SecurityUtil;
@@ -39,6 +40,34 @@ public class TripController {
             subscriptionService.recordUsage(userId, "行程生成");
         }
         return Result.success(tripService.generateTrip(userId, dto));
+    }
+
+    /** 分享广场：公开行程列表（匿名可读） */
+    @GetMapping("/published")
+    public Result<PageResult<Trip>> getPublishedTrips(
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "12") int pageSize) {
+        return Result.success(tripService.getPublishedTrips(pageNum, pageSize));
+    }
+
+    /** 分享页：公开行程详情（匿名可读） */
+    @GetMapping("/published/{id}")
+    public Result<Trip> getPublishedTrip(@PathVariable Long id) {
+        return Result.success(tripService.getPublishedTripById(id));
+    }
+
+    /** 发布行程（仅所有者） */
+    @PostMapping("/{id}/publish")
+    public Result<Trip> publishTrip(@PathVariable Long id) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        if (userId == null) throw new BusinessException(401, "请先登录后再发布行程");
+        return Result.success(tripService.publishTrip(userId, id));
+    }
+
+    /** 复制行程：生成当前用户自己的新行程 */
+    @PostMapping("/{id}/copy")
+    public Result<Trip> copyTrip(@PathVariable Long id) {
+        return Result.success(tripService.copyTrip(SecurityUtil.getCurrentUserId(), id));
     }
 
     /**

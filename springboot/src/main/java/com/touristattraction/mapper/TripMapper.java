@@ -16,6 +16,12 @@ public interface TripMapper {
 
     List<Trip> findByUserId(@Param("userId") Long userId);
 
+    List<Trip> findPublished(@Param("pageSize") Integer pageSize, @Param("offset") Integer offset);
+
+    long countPublished();
+
+    Trip findPublishedById(@Param("id") Long id);
+
     int insert(Trip trip);
 
     int update(Trip trip);
