@@ -101,7 +101,7 @@
     <!-- 排序栏 + 视图切换 -->
     <div v-if="!searchQuery" class="filter-bar">
       <div class="sort-tabs">
-        <button v-for="sort in sortOptions" :key="sort.value" class="sort-btn" :class="{ active: activeSort === sort.value }" @click="activeSort = sort.value">{{ sort.label }}</button>
+        <button v-for="sort in sortOptions" :key="sort.value" class="sort-btn" :class="{ active: activeSort === sort.value }" @click="changeSort(sort.value)">{{ sort.label }}</button>
       </div>
       <div class="view-switch" role="group" aria-label="视图切换">
         <button class="view-btn" :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'">
@@ -114,7 +114,12 @@
         </button>
         <button class="view-btn" :class="{ active: viewMode === 'rank' }" @click="viewMode = 'rank'">🏆 榜单</button>
       </div>
+      <label class="crowd-filter" title="基于近 30 天点评/游记时间戳与节假日规则估算，非实时人流">
+        <input type="checkbox" v-model="avoidCrowd" @change="applyCrowdFilter" />
+        避开人潮（指数 ≤ 40）
+      </label>
     </div>
+    <p v-if="avoidCrowd" class="crowd-notice">拥挤指数为规则估算，不代表实时人流；数据来自近 30 天点评与游记时间戳。</p>
 
     <!-- 内容列表 -->
     <section v-if="!searchQuery" class="content-section">
@@ -169,7 +174,11 @@
               <div class="card-body">
                 <h3 class="card-name">{{ item.name }}</h3>
                 <p class="card-location">{{ item.city }}</p>
-                <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.visitCount || 0 }}人去过</span></div>
+                <div class="card-meta">
+                  <span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span>
+                  <span class="card-count">{{ item.visitCount || 0 }}人去过</span>
+                  <span v-if="item.crowdIndex !== undefined" class="crowd-chip" :class="crowdClass(item.crowdIndex)" :title="crowdHint(item)">预测拥挤 {{ item.crowdIndex }} · {{ item.crowdLabel }}</span>
+                </div>
               </div>
             </div>
           </template>
@@ -211,7 +220,7 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { searchSpots } from '@tourist/api/spot'
 import { searchFoods } from '@tourist/api/food'
 import { searchCultures } from '@tourist/api/culture'
@@ -220,6 +229,7 @@ import LeaderboardPanel from '../components/LeaderboardPanel.vue'
 import { buildPoiPoints, poiKey } from '../utils/poi'
 
 const router = useRouter()
+const route = useRoute()
 
 const searchQuery = ref('')
 const searchLoading = ref(false)
@@ -263,12 +273,15 @@ const tagKeywordMap = {
 const sortOptions = [
   { label: '综合', value: 'default' },
   { label: '评分', value: 'rating' },
+  { label: '人少优先', value: 'crowd' },
+  { label: '小众优先', value: 'quiet' },
   { label: '最新', value: 'newest' }
 ]
 
 const activeModule = ref('spots')
 const activeTag = ref('全部')
 const activeSort = ref('default')
+const avoidCrowd = ref(false)
 const loading = ref(false)
 const noMore = ref(false)
 const currentItems = ref([])
@@ -306,6 +319,31 @@ function selectTag(tag) {
   loadModuleData()
 }
 
+function changeSort(value) {
+  if (activeSort.value === value) return
+  activeSort.value = value
+  pageNum.value = 1
+  currentItems.value = []
+  noMore.value = false
+  loadModuleData()
+}
+
+function applyCrowdFilter() {
+  activePoiId.value = null
+  pageNum.value = 1
+  currentItems.value = []
+  noMore.value = false
+  loadModuleData()
+}
+
+function crowdClass(index) {
+  return index < 30 ? 'quiet' : index < 60 ? 'moderate' : 'busy'
+}
+
+function crowdHint(item) {
+  return `${item.name}：预测拥挤指数 ${item.crowdIndex}（${item.crowdLabel}）。基于近 30 天点评/游记时间戳与节假日规则估算，非实时人流。`
+}
+
 async function loadModuleData(append = false) {
   loading.value = true
   try {
@@ -317,6 +355,8 @@ async function loadModuleData(append = false) {
     // 根据模块类型设置不同的筛选参数（标签筛选仅传 category，不传 keyword 避免 AND 条件过滤）
     if (activeModule.value === 'spots') {
       params.category = categoryKeyword
+      if (activeSort.value !== 'default') params.sortBy = activeSort.value
+      if (avoidCrowd.value) params.maxCrowd = 40
     } else if (activeModule.value === 'foods') {
       params.category = categoryKeyword
     } else {
@@ -469,7 +509,16 @@ function onScroll() {
   if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 200) loadMore()
 }
 
-onMounted(() => { loadModuleData(); window.addEventListener('scroll', onScroll) })
+onMounted(() => {
+  if (route.query.avoidCrowd === '1') {
+    activeModule.value = 'spots'
+    activeTag.value = '全部'
+    avoidCrowd.value = true
+    activeSort.value = 'crowd'
+  }
+  loadModuleData()
+  window.addEventListener('scroll', onScroll)
+})
 onUnmounted(() => { window.removeEventListener('scroll', onScroll) })
 </script>
 
@@ -542,6 +591,14 @@ onUnmounted(() => { window.removeEventListener('scroll', onScroll) })
 .view-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #9A9590; background: none; border: none; border-radius: 100px; padding: 6px 14px; cursor: pointer; transition: all .2s; }
 .view-btn:hover { color: #1A1614; }
 .view-btn.active { background: var(--primary); color: #fff; }
+
+.crowd-filter { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #5A5550; cursor: pointer; white-space: nowrap; }
+.crowd-filter input { accent-color: var(--primary); cursor: pointer; }
+.crowd-notice { margin: -8px 0 16px; font-size: 12px; color: #2A9D8F; }
+.crowd-chip { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 100px; white-space: nowrap; }
+.crowd-chip.quiet { background: rgba(42,157,143,.12); color: #2A9D8F; }
+.crowd-chip.moderate { background: rgba(242,143,59,.14); color: #C97B27; }
+.crowd-chip.busy { background: rgba(200,85,61,.12); color: var(--primary); }
 
 .map-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .map-filter-text { font-size: 13px; color: #9A9590; }

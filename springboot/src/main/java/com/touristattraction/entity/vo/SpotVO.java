@@ -30,6 +30,10 @@ public class SpotVO {
     private Integer seasonalWeight;
     private LocalDateTime createdAt;
 
+    // 预测拥挤指数（0-100）与文案，基于近 30 天点评/游记时间戳 + 节假日规则估算，非实时人流
+    private Integer crowdIndex;
+    private String crowdLabel;
+
     /**
      * 高亮片段（搜索结果中匹配关键词前后的内容，含 <em> 标签）
      */

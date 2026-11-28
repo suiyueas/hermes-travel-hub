@@ -97,6 +97,18 @@
       </div>
     </section>
 
+    <!-- ====== 避开人潮入口 ====== -->
+    <div class="quick-entries">
+      <button class="quick-entry" @click="router.push({ path: '/spots', query: { avoidCrowd: '1' } })">
+        <span class="quick-entry-icon">🌿</span>
+        <span class="quick-entry-text">
+          <strong>避开人潮</strong>
+          <small>按预测拥挤指数筛选清净景点 · 估算值，非实时人流</small>
+        </span>
+        <span class="quick-entry-arrow">→</span>
+      </button>
+    </div>
+
     <!-- ====== 热门景点推荐 ====== -->
     <section class="module-section module-spot">
       <div class="section-header">
@@ -870,6 +882,15 @@ async function submitFeedback(reason) {
 .module-recommend { padding: 40px 24px 0; }
 .module-leaderboard { padding: 40px 24px 0; }
 .module-leaderboard .leaderboard-wrap { background: #FAF8F5; border-radius: 18px; padding: 20px; }
+
+.quick-entries { padding: 24px 24px 0; }
+.quick-entry { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 16px 20px; border: 1px solid rgba(42,157,143,.2); border-radius: 16px; background: linear-gradient(135deg, #eef7f4, #f7fbf9); cursor: pointer; transition: transform .2s, box-shadow .2s; }
+.quick-entry:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(42,157,143,.12); }
+.quick-entry-icon { font-size: 26px; }
+.quick-entry-text { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.quick-entry-text strong { font-size: 15px; color: #1A1614; }
+.quick-entry-text small { font-size: 12px; color: #7A8F85; }
+.quick-entry-arrow { color: #2A9D8F; font-size: 20px; }
 .recommend-grid {
   max-width: 1200px; margin: 0 auto;
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px;

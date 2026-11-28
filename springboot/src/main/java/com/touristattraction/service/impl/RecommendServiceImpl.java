@@ -19,6 +19,7 @@ import com.touristattraction.service.RecommendService;
 import com.touristattraction.service.SessionService;
 import com.touristattraction.service.recommendation.CollaborativeFilterService;
 import com.touristattraction.service.recommendation.CollaborativeFilterResult;
+import com.touristattraction.service.recommendation.CrowdEstimator;
 import com.touristattraction.system.config.DeepSeekConfig;
 import com.touristattraction.system.domain.User;
 import com.touristattraction.system.mapper.UserMapper;
@@ -28,6 +29,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
@@ -205,7 +207,11 @@ public class RecommendServiceImpl implements RecommendService {
                                 }
                             }
                         }
-                        score += spot.getReviewCount() != null ? spot.getReviewCount() / 10 : 0;
+                        int reviewCount = spot.getReviewCount() == null ? 0 : spot.getReviewCount();
+                        score += reviewCount / 10;
+                        // 预测拥挤度降权：长期点评量越多，估算指数越高，优先推荐相对清净的景点
+                        int crowdIndex = CrowdEstimator.estimate(reviewCount / 2, LocalDate.now());
+                        if (crowdIndex >= 60) score -= 5;
 
                         if (score > 0) {
                             scoreMap.put(spot.getId(), score);

@@ -22,7 +22,8 @@ public class SpotQueryDTO {
     private Integer pageNum = 1;
     private Integer pageSize = 10;
     private Integer offset;        // 分页偏移量（由 calculateOffset 计算）
-    private String sortBy;         // rating / price / distance
+    private String sortBy;         // rating / price / quiet / crowd
+    private Integer maxCrowd;      // 预测拥挤指数上限（避人潮筛选）
     private BigDecimal userLng;    // 用户经度（按距离排序）
     private BigDecimal userLat;    // 用户纬度
 
