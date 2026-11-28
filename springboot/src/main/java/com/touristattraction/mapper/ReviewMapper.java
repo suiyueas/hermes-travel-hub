@@ -120,4 +120,9 @@ public interface ReviewMapper {
     Double calcAvgRatingByContent(@Param("contentType") String contentType, @Param("contentId") Long contentId);
 
     long countApprovedByContent(@Param("contentType") String contentType, @Param("contentId") Long contentId);
+
+    /** 摘要用：取已审核点评（按点赞数优先，保证引用有代表性） */
+    List<Review> findApprovedForSummary(@Param("contentType") String contentType,
+                                        @Param("contentId") Long contentId,
+                                        @Param("limit") Integer limit);
 }

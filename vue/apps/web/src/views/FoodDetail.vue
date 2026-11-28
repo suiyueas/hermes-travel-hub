@@ -98,6 +98,7 @@
 
       <!-- ===== 信息分层区（卡片式分组） ===== -->
       <div class="content-wrapper">
+        <ReviewSummaryCard content-type="food" :content-id="foodId" />
         <!-- 1. 名称 & 标签区 -->
         <section class="info-card reveal-up">
           <div class="name-section">
@@ -272,6 +273,7 @@ import { getSpotDetail } from '@tourist/api/spot'
 import { checkFavoriteItem, addFavoriteItem, removeFavoriteItem } from '@tourist/api/favorite'
 import { getContentReviews, addContentReview } from '@tourist/api/review'
 import { getContentStats } from '@tourist/api/stats'
+import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 

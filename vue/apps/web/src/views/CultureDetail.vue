@@ -87,6 +87,7 @@
 
       <!-- ===== 信息分层区（卡片式分组，与美食/景点详情页一致） ===== -->
       <div class="content-wrapper">
+        <ReviewSummaryCard content-type="culture" :content-id="cultureId" />
         <!-- 1. 名称、标签与统计 -->
         <section class="info-card reveal-up">
           <div class="name-section">
@@ -238,6 +239,7 @@ import { addContentReview } from '@tourist/api/review'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 import CommentSection from '../components/CommentSection.vue'
+import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
 
 const route = useRoute()
 const router = useRouter()

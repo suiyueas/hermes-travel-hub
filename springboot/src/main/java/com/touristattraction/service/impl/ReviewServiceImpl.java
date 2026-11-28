@@ -14,6 +14,7 @@ import com.touristattraction.mapper.SpotMapper;
 import com.touristattraction.mapper.FoodMapper;
 import com.touristattraction.mapper.CultureMapper;
 import com.touristattraction.service.ReviewService;
+import com.touristattraction.service.ReviewSummaryService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.utils.SecurityUtil;
@@ -36,6 +37,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final SpotMapper spotMapper;
     private final FoodMapper foodMapper;
     private final CultureMapper cultureMapper;
+    private final ReviewSummaryService reviewSummaryService;
 
     @Override
     public PageResult<Review> getReviewsBySpotId(Long spotId, Integer pageNum, Integer pageSize,
@@ -165,6 +167,12 @@ public class ReviewServiceImpl implements ReviewService {
 
         if (dto.getStatus() == 1) {
             updateSpotRating(review.getSpotId());
+            // 审核通过后异步刷新「大家说」摘要，避免阻塞审核操作
+            String type = normalizeContentType(review.getContentType());
+            Long contentId = review.getContentId() != null ? review.getContentId() : review.getSpotId();
+            if (contentId != null) {
+                reviewSummaryService.refreshAsync(type, contentId);
+            }
         }
     }
 

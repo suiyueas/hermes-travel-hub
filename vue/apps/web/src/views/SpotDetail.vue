@@ -86,6 +86,7 @@
 
       <!-- ===== 信息分层区（卡片式分组，与美食详情页一致） ===== -->
       <div class="content-wrapper">
+        <ReviewSummaryCard content-type="spot" :content-id="spotId" />
         <!-- 1. 名称、评分与标签 -->
         <section class="info-card reveal-up">
           <div class="name-section">
@@ -200,6 +201,7 @@ import { getRecommendReasons } from '@tourist/api/recommend'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 import ReviewSection from '../components/ReviewSection.vue'
+import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
 
 const route = useRoute()
 const router = useRouter()

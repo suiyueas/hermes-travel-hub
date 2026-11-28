@@ -3,7 +3,9 @@ package com.touristattraction.controller;
 import com.touristattraction.entity.Review;
 import com.touristattraction.entity.dto.ReviewDTO;
 import com.touristattraction.entity.vo.ReviewStatsVO;
+import com.touristattraction.entity.vo.ReviewSummaryVO;
 import com.touristattraction.service.ReviewService;
+import com.touristattraction.service.ReviewSummaryService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.Result;
 import com.touristattraction.system.utils.SecurityUtil;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 public class ContentReviewController {
 
     private final ReviewService reviewService;
+    private final ReviewSummaryService reviewSummaryService;
 
     @Operation(summary = "获取内容评价列表")
     @GetMapping
@@ -46,6 +49,13 @@ public class ContentReviewController {
                                     @Valid @RequestBody ReviewDTO dto) {
         return Result.success(reviewService.addContentReview(
                 SecurityUtil.getCurrentUserId(), contentType, contentId, dto));
+    }
+
+    @Operation(summary = "获取「大家说」点评摘要（带 5 分钟缓存）")
+    @GetMapping("/summary")
+    public Result<ReviewSummaryVO> getSummary(@RequestParam(defaultValue = "spot") String contentType,
+                                              @RequestParam Long contentId) {
+        return Result.success(reviewSummaryService.getSummary(contentType, contentId));
     }
 
     @Operation(summary = "获取内容评价统计")

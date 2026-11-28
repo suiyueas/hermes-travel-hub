@@ -52,3 +52,8 @@ export function addContentReview(contentType, contentId, data) {
 export function getContentReviewStats(contentType, contentId) {
   return request.get('/reviews/stats', { params: { contentType, contentId } })
 }
+
+// 「大家说」点评摘要
+export function getReviewSummary(contentType, contentId) {
+  return request.get('/reviews/summary', { params: { contentType, contentId } })
+}

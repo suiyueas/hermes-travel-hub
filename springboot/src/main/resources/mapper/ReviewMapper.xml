@@ -280,4 +280,14 @@
           AND is_approved = 1 AND is_deleted = 0
     </select>
 
+    <select id="findApprovedForSummary" resultMap="BaseResultMap">
+        SELECT r.*, u.username
+        FROM reviews r
+        LEFT JOIN users u ON r.user_id = u.id
+        WHERE r.content_type = #{contentType} AND r.content_id = #{contentId}
+          AND r.is_approved = 1 AND r.is_deleted = 0
+        ORDER BY r.likes DESC, r.rating DESC, r.created_at DESC
+        LIMIT #{limit}
+    </select>
+
 </mapper>
