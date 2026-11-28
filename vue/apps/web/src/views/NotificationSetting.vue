@@ -145,10 +145,12 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getNotificationSettings, updateNotificationSettings } from '@tourist/api/notification'
 import { useUserStore } from '../stores/user'
+import { useNotificationStore } from '../stores/notification'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
 const userStore = useUserStore()
+const notificationStore = useNotificationStore()
 const loading = ref(false)
 const saving = ref(false)
 
@@ -219,8 +221,12 @@ async function handleDesktopChange(val) {
     if (permission !== 'granted') {
       ElMessage.warning('桌面通知权限被拒绝')
       settings.value.enableDesktop = false
+    } else {
+      ElMessage.success('桌面通知已开启，新站内通知将弹出提醒')
     }
   }
+  // 关闭时同步撤销本地开关，避免继续弹窗
+  notificationStore.setDesktopEnabled(settings.value.enableDesktop)
 }
 
 // 加载设置
@@ -242,6 +248,7 @@ async function loadSettings() {
         quietHoursStart: res.data.quietHoursStart || '22:00',
         quietHoursEnd: res.data.quietHoursEnd || '08:00'
       }
+      notificationStore.setDesktopEnabled(res.data.enableDesktop === 1)
     }
   } catch (e) {
     console.error('获取通知设置失败', e)
@@ -269,6 +276,7 @@ async function handleSave() {
     }
     
     await updateNotificationSettings(data)
+    notificationStore.setDesktopEnabled(settings.value.enableDesktop)
     ElMessage.success('设置已保存')
   } catch (e) {
     console.error('保存设置失败', e)

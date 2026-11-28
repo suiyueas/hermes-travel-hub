@@ -49,6 +49,19 @@
         LIMIT 20
     </select>
 
+    <!-- 定向通知目标用户：所有条件都为空时等价于 findAll -->
+    <select id="findByCondition" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM users
+        <where>
+            <if test="role != null and role != ''">AND role = #{role}</if>
+            <if test="memberLevelId != null">AND member_level_id = #{memberLevelId}</if>
+            <if test="minPoints != null">AND member_points &gt;= #{minPoints}</if>
+            <if test="registeredDays != null">AND created_at &gt;= DATE_SUB(NOW(), INTERVAL #{registeredDays} DAY)</if>
+        </where>
+        ORDER BY created_at DESC
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO users (username, email, phone, password_hash, role, member_level, member_points, member_level_id, preferences)
         VALUES (#{username}, #{email}, #{phone}, #{passwordHash}, #{role}, #{memberLevel}, #{memberPoints}, #{memberLevelId}, #{preferences})

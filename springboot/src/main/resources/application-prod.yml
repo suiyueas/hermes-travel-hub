@@ -1,0 +1,17 @@
+# 生产环境配置（容器默认 profile）
+# 只放非敏感默认值；数据库密码、JWT 密钥、API Key 等一律由环境变量注入，
+# 具体变量见仓库根目录 .env.example。
+spring:
+  jackson:
+    default-property-inclusion: non_null
+
+# 生产环境关闭 SQL 控制台打印，避免日志刷屏与信息泄露
+mybatis:
+  configuration:
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+
+logging:
+  level:
+    root: info
+    com.touristattraction: info
+    com.touristattraction.mapper: warn

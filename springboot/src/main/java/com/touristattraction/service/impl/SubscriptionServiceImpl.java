@@ -22,6 +22,11 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     private final JdbcTemplate jdbcTemplate;
 
+    // 免费版每日配额（与 subscription_plans 中 free 套餐保持一致）
+    private static final int FREE_AI_QUOTA = 10;
+    private static final int FREE_TRIP_QUOTA = 3;
+    private static final int FREE_TRAVELOGUE_QUOTA = 1;
+
     // 预定义套餐
     private static final List<SubscriptionPlan> DEFAULT_PLANS = Arrays.asList(
         createPlan("free", "免费版", "基础功能体验", 0, 0, 10, 3, 1, false, false, false, false),
@@ -72,8 +77,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     public boolean checkFeatureAccess(Long userId, String feature) {
         UserSubscription subscription = getUserSubscription(userId);
         if (subscription == null) {
-            // 免费用户
-            return checkFreeFeatureAccess(feature);
+            // 免费用户：按当天真实调用记录计算剩余配额
+            return checkFreeFeatureAccess(userId, feature);
         }
 
         SubscriptionPlan plan = getPlan(subscription.getPlanCode());
@@ -209,14 +214,24 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         }
     }
 
-    private boolean checkFreeFeatureAccess(String feature) {
+    /**
+     * 免费用户配额：以 ai_logs 中当天的真实调用记录为准。
+     * 这样无需为每个免费用户建立订阅记录，也能做到"超限真正拦截"。
+     */
+    private boolean checkFreeFeatureAccess(Long userId, String feature) {
+        if (userId == null) return false;
         switch (feature) {
             case "ai_chat":
-                return true; // 免费用户每天10次
+                Long aiUsed = jdbcTemplate.queryForObject(
+                        "SELECT COUNT(*) FROM ai_logs WHERE user_id = ? AND function IN ('AI导游', '对话式推荐') "
+                                + "AND created_at >= CURDATE()", Long.class, userId);
+                return aiUsed != null && aiUsed < FREE_AI_QUOTA;
             case "trip_generate":
-                return true; // 免费用户3个行程
+                Long tripUsed = countTodayByFunction(userId, "行程生成");
+                return tripUsed < FREE_TRIP_QUOTA;
             case "travelogue_generate":
-                return true; // 免费用户1篇
+                Long travelogueUsed = countTodayByFunction(userId, "游记生成");
+                return travelogueUsed < FREE_TRAVELOGUE_QUOTA;
             case "pdf_export":
             case "no_watermark":
             case "priority_support":
@@ -224,6 +239,26 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 return false;
             default:
                 return false;
+        }
+    }
+
+    private long countTodayByFunction(Long userId, String functionName) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM ai_logs WHERE user_id = ? AND function = ? AND created_at >= CURDATE()",
+                Long.class, userId, functionName);
+        return count == null ? 0 : count;
+    }
+
+    @Override
+    public void recordUsage(Long userId, String functionName) {
+        if (userId == null) return;
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO ai_logs (user_id, `function`, model, prompt_tokens, completion_tokens, "
+                            + "latency_ms, success, request_summary) VALUES (?, ?, 'quota', 0, 0, 0, 1, ?)",
+                    userId, functionName, "配额消耗: " + functionName);
+        } catch (Exception e) {
+            log.error("记录功能调用日志失败: userId={}, function={}", userId, functionName, e);
         }
     }
 

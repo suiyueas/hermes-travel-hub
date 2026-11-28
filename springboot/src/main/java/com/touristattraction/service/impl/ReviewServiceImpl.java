@@ -75,6 +75,8 @@ public class ReviewServiceImpl implements ReviewService {
         }
         Review review = new Review();
         review.setSpotId(dto.getSpotId());
+        review.setContentType("spot");
+        review.setContentId(dto.getSpotId());
         review.setUserId(userId);
         review.setRating(dto.getRating());
         review.setTitle(dto.getTitle());
@@ -228,15 +230,82 @@ public class ReviewServiceImpl implements ReviewService {
         return csv.toString();
     }
 
+    /* ===== 通用内容评价（spot / food / culture） ===== */
+
+    @Override
+    public PageResult<Review> getReviewsByContent(String contentType, Long contentId, Integer pageNum, Integer pageSize,
+                                                  String sort, Integer rating, Boolean hasImage) {
+        String type = normalizeContentType(contentType);
+        long total;
+        List<Review> reviews;
+        int offset = (pageNum - 1) * pageSize;
+        String sortOrder = "highest".equals(sort) ? "highest" : "newest";
+
+        if (Boolean.TRUE.equals(hasImage)) {
+            total = reviewMapper.countWithImagesByContent(type, contentId);
+            reviews = reviewMapper.findWithImagesByContent(type, contentId, offset, pageSize, sortOrder);
+        } else if (rating != null) {
+            reviews = reviewMapper.findByContentIdAndRating(type, contentId, rating, offset, pageSize, sortOrder);
+            total = reviews.size();
+        } else {
+            total = reviewMapper.countByContentId(type, contentId);
+            reviews = reviewMapper.findByContentId(type, contentId, offset, pageSize, sortOrder);
+        }
+
+        Long currentUserId = SecurityUtil.getCurrentUserId();
+        if (currentUserId != null && !reviews.isEmpty()) {
+            List<Long> reviewIds = reviews.stream().map(Review::getId).collect(java.util.stream.Collectors.toList());
+            java.util.Set<Long> likedIds = new java.util.HashSet<>(reviewLikeMapper.findLikedReviewIds(currentUserId, reviewIds));
+            reviews.forEach(r -> r.setIsLiked(likedIds.contains(r.getId())));
+        }
+        return new PageResult<>(total, reviews, pageNum, pageSize);
+    }
+
+    @Override
+    @Transactional
+    public Review addContentReview(Long userId, String contentType, Long contentId, ReviewDTO dto) {
+        String type = normalizeContentType(contentType);
+        if (contentId == null) {
+            throw new BusinessException(400, "内容ID不能为空");
+        }
+        boolean exists;
+        switch (type) {
+            case "food" -> exists = foodMapper.findById(contentId) != null;
+            case "culture" -> exists = cultureMapper.findById(contentId) != null;
+            default -> exists = spotMapper.findById(contentId) != null;
+        }
+        if (!exists) {
+            throw new BusinessException(404, "内容不存在");
+        }
+        Review review = new Review();
+        review.setUserId(userId);
+        review.setContentType(type);
+        review.setContentId(contentId);
+        review.setSpotId(type.equals("spot") ? contentId : null);
+        review.setRating(dto.getRating());
+        review.setTitle(dto.getTitle());
+        review.setContent(dto.getContent());
+        review.setImages(dto.getImages());
+        reviewMapper.insert(review);
+        return reviewMapper.findById(review.getId());
+    }
+
+    @Override
+    public ReviewStatsVO getContentStats(String contentType, Long contentId) {
+        return reviewMapper.getContentStats(normalizeContentType(contentType), contentId);
+    }
+
+    private String normalizeContentType(String contentType) {
+        if ("food".equals(contentType) || "culture".equals(contentType)) return contentType;
+        return "spot";
+    }
+
     private void updateSpotRating(Long spotId) {
         Double avgRating = reviewMapper.calcAvgRating(spotId);
         long count = reviewMapper.countApprovedBySpotId(spotId);
 
         if (avgRating != null) {
             spotMapper.updateRating(spotId, avgRating, (int) count);
-            // 同步更新关联的美食和文化评分（若存在对应ID的记录）
-            foodMapper.updateRating(spotId, avgRating, (int) count);
-            cultureMapper.updateRating(spotId, avgRating, (int) count);
         }
     }
 }

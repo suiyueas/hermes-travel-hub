@@ -207,6 +207,7 @@
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createTravelogue, getTravelogueDetail, updateTravelogue } from '@tourist/api/travelogue'
+import { uploadImage } from '@tourist/api/upload'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 
@@ -302,20 +303,25 @@ function removeTag(idx) {
   form.tags.splice(idx, 1)
 }
 
-function handleImageUpload(e) {
+async function handleImageUpload(e) {
   const file = e.target.files[0]
   if (!file) return
   if (file.size > 5 * 1024 * 1024) {
     ElMessage.warning('图片大小不能超过 5MB')
     return
   }
-  // 转为 base64 临时方案（实际项目应上传到 OSS）
-  const reader = new FileReader()
-  reader.onload = () => {
-    form.images.push(reader.result)
+  // 统一走上传接口，数据库中只保存返回的文件 URL，不再写入 base64
+  try {
+    const res = await uploadImage(file)
+    if (res.data?.url) {
+      form.images.push(res.data.url)
+      ElMessage.success('图片上传成功')
+    }
+  } catch (err) {
+    ElMessage.error(err?.message || '图片上传失败')
+  } finally {
+    e.target.value = ''
   }
-  reader.readAsDataURL(file)
-  e.target.value = ''
 }
 
 function validate() {

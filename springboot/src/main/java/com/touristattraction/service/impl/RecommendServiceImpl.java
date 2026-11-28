@@ -9,6 +9,7 @@ import com.touristattraction.entity.dto.SpotQueryDTO;
 import com.touristattraction.entity.vo.SpotVO;
 import com.touristattraction.entity.ChatConversation;
 import com.touristattraction.entity.ChatMessage;
+import com.touristattraction.entity.Favorite;
 import com.touristattraction.mapper.AiLogMapper;
 import com.touristattraction.mapper.FavoriteMapper;
 import com.touristattraction.mapper.SpotMapper;
@@ -118,7 +119,7 @@ public class RecommendServiceImpl implements RecommendService {
                 messages.add(Map.of("role", "system", "content", systemPrompt));
 
                 // 从数据库加载历史对话（最近N条）
-                List<ChatMessage> dbMessages = sessionService.getMessages(activeConvId);
+                List<ChatMessage> dbMessages = sessionService.getMessages(userId, activeConvId);
                 int start = Math.max(0, dbMessages.size() - MAX_HISTORY_MESSAGES);
                 for (int i = start; i < dbMessages.size(); i++) {
                     ChatMessage dbMsg = dbMessages.get(i);
@@ -129,14 +130,14 @@ public class RecommendServiceImpl implements RecommendService {
                 messages.add(Map.of("role", "user", "content", dto.getMessage()));
 
                 // 保存用户消息到数据库
-                sessionService.addMessage(activeConvId, "user", dto.getMessage(), null);
+                sessionService.addMessage(userId, activeConvId, "user", dto.getMessage(), null);
 
                 // 5. 调用 DeepSeek 流式接口，流结束后保存 AI 回复
                 Long savedConvId = activeConvId;
                 deepSeekService.streamChat(messages, emitter, null, fullResponse -> {
                     // 流结束后保存 AI 回复到数据库
                     if (fullResponse != null && !fullResponse.isEmpty()) {
-                        sessionService.addMessage(savedConvId, "assistant", fullResponse, null);
+                        sessionService.addMessage(userId, savedConvId, "assistant", fullResponse, null);
                     }
                     // 自动更新会话标题（从首条用户消息提取）
                     sessionService.updateSessionTitle(savedConvId);
@@ -313,11 +314,20 @@ public class RecommendServiceImpl implements RecommendService {
     }
 
     private List<Spot> getUserFavoriteSpots(Long userId) {
+        if (userId == null) return Collections.emptyList();
         try {
-            // 通过 Redis 或直接查询获取用户收藏
-            // 简化实现：返回热门景点作为参考
-            return spotMapper.findHotSpots(10);
+            // 真实读取用户收藏的景点；无收藏时返回空列表，由调用方给出兜底文案
+            List<Spot> spots = new ArrayList<>();
+            for (Favorite fav : favoriteMapper.findByUserId(userId)) {
+                if (!"spot".equals(fav.getItemType()) && fav.getItemType() != null) continue;
+                Long spotId = fav.getItemId() != null ? fav.getItemId() : fav.getSpotId();
+                if (spotId == null) continue;
+                Spot spot = spotMapper.findById(spotId);
+                if (spot != null) spots.add(spot);
+            }
+            return spots;
         } catch (Exception e) {
+            log.warn("读取用户收藏景点失败, userId={}", userId, e);
             return Collections.emptyList();
         }
     }

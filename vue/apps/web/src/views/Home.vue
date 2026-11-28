@@ -311,15 +311,15 @@
       <div class="highlights-inner">
         <span class="highlight-item">
           <span class="highlight-icon">✨</span>
-          已收录 <strong>50+</strong> 城市
+          已收录 <strong>{{ cityCount }}</strong> 城市
         </span>
         <span class="highlight-dot">·</span>
         <span class="highlight-item">
-          <strong>200+</strong> AI智能推荐
+          <strong>{{ spotCount }}</strong> 精选景点
         </span>
         <span class="highlight-dot">·</span>
         <span class="highlight-item">
-          <strong>1000+</strong> 用户分享
+          <strong>{{ shareCount }}</strong> 用户分享
         </span>
       </div>
     </section>
@@ -365,6 +365,7 @@ import { getFoodsByCity } from '@tourist/api/food'
 import { getCulturesByCategory } from '@tourist/api/culture'
 import { getPublishedTravelogues } from '@tourist/api/travelogue'
 import { getProfileRecommendation, getRecommendReasons, submitRecommendFeedback } from '@tourist/api/recommend'
+import { getPublicStats } from '@tourist/api/stats'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 
@@ -421,6 +422,11 @@ const cultureItems = ref([])
 
 const loadingTravelogues = ref(true)
 const travelogueItems = ref([])
+
+// 平台公开统计（首页展示数字，来自接口而非写死）
+const shareCount = ref(0)
+const spotCount = ref(0)
+const cityCount = ref(0)
 
 // 滚动容器引用
 const spotsScroll = ref(null)
@@ -511,6 +517,14 @@ onMounted(async () => {
     travelogueItems.value = pageData.rows || pageData.records || []
   } catch (e) { console.error('Travelogues load error:', e) }
   finally { loadingTravelogues.value = false }
+
+  // 加载平台统计
+  try {
+    const res = await getPublicStats()
+    shareCount.value = res.data?.travelogues || 0
+    spotCount.value = res.data?.spots || 0
+    cityCount.value = res.data?.cities || 0
+  } catch (e) { console.error('Stats load error:', e) }
 
   // 加载猜你喜欢（仅登录用户）
   if (userStore.isLoggedIn) {

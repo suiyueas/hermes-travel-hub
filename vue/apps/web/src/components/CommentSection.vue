@@ -367,8 +367,7 @@ onMounted(() => {
 
 <style scoped>
 .comment-section {
-  padding: 32px;
-  border-top: 8px solid var(--c-bg);
+  padding: 0;
 }
 
 .comment-title {
@@ -484,9 +483,9 @@ onMounted(() => {
 }
 
 .sort-btn.active {
-  background: var(--c-text);
+  background: var(--c-accent);
   color: #fff;
-  border-color: var(--c-text);
+  border-color: var(--c-accent);
 }
 
 .comment-list {
@@ -557,7 +556,7 @@ onMounted(() => {
   transition: color 0.2s;
 }
 
-.comment-like.liked { color: #E87461; }
+.comment-like.liked { color: var(--c-accent); }
 
 .comment-reply-btn, .comment-delete-btn {
   font-family: var(--font-body);
@@ -570,7 +569,7 @@ onMounted(() => {
 }
 
 .comment-reply-btn:hover { color: var(--c-accent2); }
-.comment-delete-btn:hover { color: #E87461; }
+.comment-delete-btn:hover { color: var(--c-accent); }
 
 /* 子评论 */
 .child-comments {
@@ -592,8 +591,8 @@ onMounted(() => {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #e0d8d0, #c8bfb5);
-  color: var(--c-text);
+  background: linear-gradient(135deg, var(--c-accent), var(--c-accent2));
+  color: #fff;
   font-family: var(--font-display);
   font-size: 12px;
   font-weight: 600;
@@ -680,7 +679,7 @@ onMounted(() => {
 }
 
 .load-more-btn:hover {
-  background: rgba(232,168,124,0.06);
+  background: var(--c-accent-light);
   border-color: var(--c-accent);
 }
 </style>

@@ -49,7 +49,9 @@ tourist-attraction/
 
 ```bash
 cp .env.example .env
-# 编辑 .env：必填 MYSQL_ROOT_PASSWORD、DB_PASSWORD、REDIS_PASSWORD、JWT_SECRET（至少32位）
+# 编辑 .env：必填 MYSQL_ROOT_PASSWORD、DB_PASSWORD、REDIS_PASSWORD、
+#            JWT_SECRET 与 JWT_ADMIN_SECRET（均至少32位，不要提交到仓库）
+# 生产环境请设置 CORS_ALLOWED_ORIGINS 为真实前端域名（逗号分隔）
 docker compose up -d --build
 ```
 
@@ -71,7 +73,8 @@ MySQL 容器首次启动会自动执行 `springboot/src/main/resources/db/` 目�
 mysql -u root -p --default-character-set=utf8mb4 -e "CREATE DATABASE tourist_attraction DEFAULT CHARSET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < springboot/src/main/resources/db/all.sql
 
-# 2. 启动后端（需本地 MySQL/Redis，配置见 application.yml 与 springboot/.env.example）
+# 2. 本地开发使用 local profile（application-local.yml 已被 git 忽略，需自行填写）
+#    必须设置环境变量 JWT_SECRET / JWT_ADMIN_SECRET（各至少 32 位），否则启动失败并提示
 cd springboot && mvn spring-boot:run
 
 # 3. 启动前端（两个端一起起）
@@ -94,12 +97,16 @@ cd vue && npm install && npm run dev
 | --- | --- | --- |
 | `MYSQL_ROOT_PASSWORD` / `DB_PASSWORD` | 是 | MySQL root 与业务账号密码 |
 | `REDIS_PASSWORD` | 是 | Redis 访问密码 |
-| `JWT_SECRET` | 是 | JWT 签名密钥（至少 32 位随机串） |
+| `JWT_SECRET` | 是 | 用户端 JWT 签名密钥（至少 32 位随机串） |
+| `JWT_ADMIN_SECRET` | 是 | 管理端 JWT 签名密钥（至少 32 位，与上面不同） |
+| `CORS_ALLOWED_ORIGINS` | 否 | 允许的跨域来源，逗号分隔；默认仅 localhost |
 | `DEEPSEEK_API_KEY` | 否 | 不填则 AI 功能不可用 |
 | `WEATHER_API_KEY` | 否 | 高德天气 API |
 | `SEARCH_ENABLED` / `SEARCH_API_KEY` | 否 | Tavily 网络搜索 |
 | `VECTOR_ENABLED` | 否 | `true` 时启用 ES 向量检索（`production` profile） |
-| `SPRING_PROFILES_ACTIVE` | 否 | 默认 `prod` |
+| `SPRING_PROFILES_ACTIVE` | 否 | 默认 `prod`；非敏感默认配置见 `application-prod.yml`，其余全部走环境变量 |
+
+> 仓库中不存在任何明文密钥：`application-local.yml` 与 `.env` 均被 `.gitignore` 忽略，请勿提交。
 
 ## 前端设计规范
 

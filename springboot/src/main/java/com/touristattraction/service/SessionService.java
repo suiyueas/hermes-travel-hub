@@ -21,7 +21,7 @@ public interface SessionService {
     /**
      * 获取会话详情（含消息列表或行程版本链）
      */
-    SessionDetailVO getSessionDetail(Long id);
+    SessionDetailVO getSessionDetail(Long userId, Long id);
 
     /**
      * 创建新会话
@@ -31,22 +31,22 @@ public interface SessionService {
     /**
      * 重命名会话
      */
-    void renameSession(Long id, String title);
+    void renameSession(Long userId, Long id, String title);
 
     /**
      * 删除会话
      */
-    void deleteSession(Long id);
+    void deleteSession(Long userId, Long id);
 
     /**
      * 向会话追加消息
      */
-    ChatMessage addMessage(Long conversationId, String role, String content, String metadata);
+    ChatMessage addMessage(Long userId, Long conversationId, String role, String content, String metadata);
 
     /**
      * 获取会话的消息列表
      */
-    List<ChatMessage> getMessages(Long conversationId);
+    List<ChatMessage> getMessages(Long userId, Long conversationId);
 
     /**
      * 更新会话的标题（自动从首条用户消息提取）

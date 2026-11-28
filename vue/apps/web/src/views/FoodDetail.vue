@@ -270,7 +270,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { getFoodDetail } from '@tourist/api/food'
 import { getSpotDetail } from '@tourist/api/spot'
 import { checkFavoriteItem, addFavoriteItem, removeFavoriteItem } from '@tourist/api/favorite'
-import { getReviews, addReview } from '@tourist/api/review'
+import { getContentReviews, addContentReview } from '@tourist/api/review'
+import { getContentStats } from '@tourist/api/stats'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 
@@ -379,17 +380,17 @@ function getStars(rating) {
 }
 
 async function submitReview() {
-  if (!reviewForm.value.content.trim() || reviewForm.value.content.trim().length < 2) {
-    ElMessage.warning('请输入点评内容')
+  if (!reviewForm.value.content.trim() || reviewForm.value.content.trim().length < 10) {
+    ElMessage.warning('点评内容至少 10 个字')
     return
   }
   submitting.value = true
   try {
-    await addReview(foodId, { rating: 5, content: reviewForm.value.content })
-    ElMessage.success('点评已提交')
+    await addContentReview('food', foodId, { rating: 5, content: reviewForm.value.content })
+    ElMessage.success('点评已提交（审核通过后展示）')
     showWriteForm.value = false
     reviewForm.value.content = ''
-    const reviewRes = await getReviews(foodId, { pageNum: 1, pageSize: 20 })
+    const reviewRes = await getContentReviews('food', foodId, { pageNum: 1, pageSize: 20 })
     reviews.value = reviewRes.data?.rows || []
   } catch { ElMessage.error('提交失败') }
   finally { submitting.value = false }
@@ -403,9 +404,15 @@ onMounted(async () => {
     food.value = res.data
     startSlideshow()
 
-    // 设置收藏/想去计数（模拟数据）
-    favoritesCount.value = food.value?.favoritesCount || Math.floor(Math.random() * 5000) + 1000
-    wantGoCount.value = food.value?.wantGoCount || Math.floor(Math.random() * 20000) + 5000
+    // 收藏/想去计数来自后端真实统计（无数据时为 0，不再用随机数伪造）
+    try {
+      const statsRes = await getContentStats('food', foodId)
+      favoritesCount.value = statsRes.data?.favoriteCount || 0
+      wantGoCount.value = statsRes.data?.wantGoCount || 0
+    } catch {
+      favoritesCount.value = 0
+      wantGoCount.value = 0
+    }
 
     // 加载关联景点
     if (food.value?.relatedSpots) {
@@ -426,7 +433,7 @@ onMounted(async () => {
 
     // 加载点评
     try {
-      const reviewRes = await getReviews(foodId, { pageNum: 1, pageSize: 20, sort: 'hot' })
+      const reviewRes = await getContentReviews('food', foodId, { pageNum: 1, pageSize: 20, sort: 'hot' })
       reviews.value = reviewRes.data?.rows || []
     } catch {
       // 忽略
@@ -511,21 +518,7 @@ async function handleReviewLike(review) {
 .breadcrumb-current { color: #1A1614; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
 /* ========== 变量（地域色调） ========== */
 .food-detail {
-  --c-bg: #FAF9F7;
-  --c-surface: #FFFFFF;
-  --c-text: #1A1614;
-  --c-text2: #6B6560;
-  --c-text3: #A8A29E;
-  --c-accent: #C8553D;
-  --c-accent2: #E87461;
-  --c-accent-light: rgba(200, 85, 61, 0.08);
-  --c-border: rgba(26, 22, 20, 0.06);
-  --c-border2: rgba(26, 22, 20, 0.12);
-  --radius: 16px;
-  --radius-sm: 10px;
-  --font-display: 'DM Serif Display', 'Noto Serif SC', Georgia, serif;
-  --font-body: 'Crimson Pro', 'Noto Serif SC', Georgia, serif;
-
+  /* 设计令牌统一由 Layout.vue 的 :root 提供 */
   background: var(--c-bg);
   min-height: 100vh;
   padding-bottom: 80px;
@@ -929,7 +922,7 @@ async function handleReviewLike(review) {
   gap: 16px;
   padding: 12px;
   background: var(--c-bg);
-  border-radius: var(--radius-sm);
+  border-radius: var(--detail-radius-sm, 10px);
   text-decoration: none;
   transition: all 0.2s;
 }
@@ -1175,8 +1168,8 @@ async function handleReviewLike(review) {
 .form-group textarea:focus { border-color: var(--c-accent); }
 .char-count { display: block; text-align: right; font-size: 12px; color: #999; margin-top: 4px; }
 .btn-cancel { padding: 10px 22px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.12); background: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-submit:hover { background: #2a2520; }
+.btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: var(--c-accent); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
+.btn-submit:hover { background: var(--c-accent2); }
 .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* ========== 响应式 ========== */

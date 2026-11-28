@@ -84,4 +84,13 @@ public interface ReviewService {
      * 用户端：获取景点评价统计（平均分+分布）
      */
     ReviewStatsVO getSpotStats(Long spotId);
+
+    /* ===== 通用内容评价（spot / food / culture） ===== */
+
+    PageResult<Review> getReviewsByContent(String contentType, Long contentId, Integer pageNum, Integer pageSize,
+                                           String sort, Integer rating, Boolean hasImage);
+
+    Review addContentReview(Long userId, String contentType, Long contentId, ReviewDTO dto);
+
+    ReviewStatsVO getContentStats(String contentType, Long contentId);
 }

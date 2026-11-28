@@ -24,6 +24,14 @@ public interface UserMapper {
 
     List<User> findByKeyword(@Param("keyword") String keyword);
 
+    /**
+     * 按条件筛选目标用户（用于定向通知），条件全为空时返回全部用户
+     */
+    List<User> findByCondition(@Param("role") String role,
+                               @Param("memberLevelId") Integer memberLevelId,
+                               @Param("minPoints") Integer minPoints,
+                               @Param("registeredDays") Integer registeredDays);
+
     int insert(User user);
 
     int update(User user);

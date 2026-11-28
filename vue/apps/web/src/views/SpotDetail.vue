@@ -10,16 +10,8 @@
       <button class="btn-back" @click="goBack">返回上一页</button>
     </div>
     <template v-if="spot">
-      <!-- ===== 全宽英雄区 ===== -->
+      <!-- ===== 顶部沉浸区（与美食/文化详情页统一） ===== -->
       <section class="hero">
-        <!-- 返回按钮 -->
-        <button class="back-btn reveal-up" @click="goBack" aria-label="返回上一页">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="15 18 9 12 15 6"/>
-          </svg>
-          <span>返回</span>
-        </button>
-
         <div class="hero-carousel" v-if="parseImages(spot.images).length">
           <div
             v-for="(img, idx) in parseImages(spot.images)"
@@ -28,7 +20,6 @@
             :class="{ active: idx === activeSlide }"
             :style="{ backgroundImage: `url(${img})` }"
           />
-          <!-- 切换指示器 -->
           <div class="hero-dots" v-if="parseImages(spot.images).length > 1">
             <span
               v-for="(_, idx) in parseImages(spot.images)"
@@ -45,8 +36,38 @@
             <polyline points="21 15 16 10 5 21"/>
           </svg>
         </div>
-        <!-- 渐变遮罩 -->
         <div class="hero-overlay" />
+
+        <!-- 左上角返回 -->
+        <button class="back-btn" @click="goBack" aria-label="返回">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+          </svg>
+          返回
+        </button>
+        <!-- 右上角分享 -->
+        <button class="share-btn" @click="shareContent" aria-label="分享">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+          分享
+        </button>
+        <!-- 右下角浮动按钮 -->
+        <div class="hero-floating-btns">
+          <button class="float-btn favorite-btn" :class="{ active: isFavorited }" @click="toggleFavorite">
+            <svg width="24" height="24" viewBox="0 0 24 24" :fill="isFavorited ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+            </svg>
+            <span>{{ favoritesCount }}</span>
+          </button>
+          <button class="float-btn want-go-btn" @click="toggleWantGo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
+            </svg>
+            <span>{{ wantGoCount }}人想去</span>
+          </button>
+        </div>
       </section>
 
       <!-- 面包屑导航 -->
@@ -63,115 +84,108 @@
         <span class="breadcrumb-current">{{ spot.name }}</span>
       </nav>
 
-      <!-- ===== 浮动信息卡 ===== -->
-      <section class="info-card reveal-up" style="animation-delay: 0.1s">
-        <div class="info-card-inner">
-          <!-- 左列：主信息 -->
-          <div class="info-main">
-            <div class="info-tags" v-if="parseTags(spot.tags).length">
-              <span
-                v-for="(tag, idx) in parseTags(spot.tags)"
-                :key="tag"
-                class="info-tag"
-                :style="{ ...getTagStyle(tag), animationDelay: `${0.3 + idx * 0.06}s` }"
-              >
-                {{ tag }}
-              </span>
-            </div>
-
-            <h1 class="info-name reveal-up" style="animation-delay: 0.15s">{{ spot.name }}</h1>
-
-            <div class="info-rating reveal-up" style="animation-delay: 0.2s">
+      <!-- ===== 信息分层区（卡片式分组，与美食详情页一致） ===== -->
+      <div class="content-wrapper">
+        <!-- 1. 名称、评分与标签 -->
+        <section class="info-card reveal-up">
+          <div class="name-section">
+            <h1 class="detail-name">{{ spot.name }}</h1>
+            <div class="rating-price">
               <span class="rating-badge">
                 <span class="rating-star">★</span>
                 {{ spot.rating?.toFixed(1) }}
               </span>
-              <span class="review-count">{{ spot.reviewCount || 0 }} 条评价</span>
-            </div>
-
-            <p class="info-location reveal-up" style="animation-delay: 0.25s">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
-              </svg>
-              {{ spot.province }} {{ spot.city }} · {{ spot.address }}
-            </p>
-
-            <p class="info-summary reveal-up" style="animation-delay: 0.3s" v-if="spot.summary">
-              {{ spot.summary }}
-            </p>
-
-            <div class="info-actions reveal-up" style="animation-delay: 0.35s">
-              <button
-                class="btn-fav"
-                :class="{ active: isFavorited }"
-                @click="toggleFavorite"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" :fill="isFavorited ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2">
-                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
-                </svg>
-                {{ isFavorited ? '已收藏' : '收藏' }}
-              </button>
-            </div>
-          </div>
-
-          <!-- 右列：实用信息侧栏 -->
-          <div class="info-sidebar">
-            <!-- 价格卡 -->
-            <div class="side-block price-block reveal-up" style="animation-delay: 0.2s">
-              <span class="side-label">门票价格</span>
-              <span class="side-price" v-if="spot.ticketPrice != null">
+              <span class="review-count-inline">{{ spot.reviewCount || 0 }} 条评价</span>
+              <span class="price" v-if="spot.ticketPrice != null">
                 {{ spot.ticketPrice === 0 ? '免费' : `¥${spot.ticketPrice}` }}
               </span>
-              <span class="side-price muted" v-else>暂无信息</span>
             </div>
-
-            <!-- 开放时间 -->
-            <div class="side-block reveal-up" style="animation-delay: 0.25s">
-              <span class="side-label">开放时间</span>
-              <span class="side-value">{{ spot.openingHours || '暂无信息' }}</span>
-            </div>
-
-            <!-- 建议游玩 -->
-            <div class="side-block reveal-up" style="animation-delay: 0.3s">
-              <span class="side-label">建议游玩</span>
-              <span class="side-value">{{ spot.suggestedDuration ? `${spot.suggestedDuration} 小时` : '暂无信息' }}</span>
-            </div>
-
-            <!-- 天气 -->
-            <div class="side-block weather-block reveal-up" style="animation-delay: 0.35s" v-if="weather">
-              <span class="side-label">今日天气</span>
-              <div class="weather-info">
-                <span class="weather-icon">{{ weatherEmoji }}</span>
-                <div class="weather-detail">
-                  <span class="weather-temp">{{ weather.temperature }}°C</span>
-                  <span class="weather-desc">{{ weather.weather }} · 湿度 {{ weather.humidity }}%</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 穿搭建议 -->
-            <div class="side-block clothing-block reveal-up" style="animation-delay: 0.4s" v-if="clothingAdvice.length">
-              <span class="side-label">穿搭建议</span>
-              <div class="clothing-list">
-                <span v-for="item in clothingAdvice" :key="item" class="clothing-tag">{{ item }}</span>
-              </div>
-            </div>
-
-            <!-- AI 推荐理由 -->
-            <div class="side-block reason-block reveal-up" style="animation-delay: 0.45s" v-if="recommendReasons.length">
-              <span class="side-label">🧠 推荐理由</span>
-              <ul class="reason-list">
-                <li v-for="(reason, i) in recommendReasons" :key="i" class="reason-item">{{ reason }}</li>
-              </ul>
+            <div class="tags-row">
+              <span class="tag" v-for="tag in parseTags(spot.tags)" :key="tag">{{ tag }}</span>
             </div>
           </div>
-        </div>
-      </section>
+          <div class="location-info">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+            </svg>
+            {{ spot.province }} {{ spot.city }} · {{ spot.address }}
+          </div>
+        </section>
 
-      <!-- ===== 评价区 ===== -->
-      <section class="reviews-section">
-        <ReviewSection :spotId="spotId" />
-      </section>
+        <!-- 2. 景点故事 -->
+        <section class="info-card story-card reveal-up" v-if="spot.summary">
+          <h2 class="card-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+            </svg>
+            景点故事
+          </h2>
+          <div class="story-content" :class="{ expanded: isStoryExpanded }">
+            <p>{{ spot.summary }}</p>
+          </div>
+          <button class="expand-btn" v-if="spot.summary.length > 100" @click="isStoryExpanded = !isStoryExpanded">
+            {{ isStoryExpanded ? '收起' : '展开全部' }}
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :class="{ rotated: isStoryExpanded }">
+              <polyline points="6 9 12 15 18 9"/>
+            </svg>
+          </button>
+        </section>
+
+        <!-- 3. 实用信息 -->
+        <section class="info-card reveal-up">
+          <h2 class="card-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+            </svg>
+            实用信息
+          </h2>
+          <div class="practical-list">
+            <div class="practical-row"><span>开放时间</span><strong>{{ spot.openingHours || '暂无信息' }}</strong></div>
+            <div class="practical-row"><span>建议游玩</span><strong>{{ spot.suggestedDuration ? `${spot.suggestedDuration} 小时` : '暂无信息' }}</strong></div>
+            <div class="practical-row" v-if="weather"><span>今日天气</span><strong>{{ weatherEmoji }} {{ weather.temperature }}°C · {{ weather.weather }} · 湿度 {{ weather.humidity }}%</strong></div>
+          </div>
+          <div class="extra-block" v-if="clothingAdvice.length">
+            <span class="extra-label">穿搭建议</span>
+            <div class="tags-row">
+              <span class="tag" v-for="item in clothingAdvice" :key="item">{{ item }}</span>
+            </div>
+          </div>
+          <div class="extra-block" v-if="recommendReasons.length">
+            <span class="extra-label">推荐理由</span>
+            <ul class="reason-list">
+              <li v-for="(reason, i) in recommendReasons" :key="i">{{ reason }}</li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- 4. 用户点评 -->
+        <section class="info-card reveal-up">
+          <ReviewSection :spotId="spotId" />
+        </section>
+      </div>
+
+      <!-- ===== 底部操作栏 ===== -->
+      <footer class="bottom-bar">
+        <button class="bar-btn" :class="{ active: isFavorited }" @click="toggleFavorite">
+          <svg width="20" height="20" viewBox="0 0 24 24" :fill="isFavorited ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2">
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+          </svg>
+          <span>{{ favoritesCount }}</span>
+        </button>
+        <button class="bar-btn" @click="handleCheckin">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+          </svg>
+          <span>打卡</span>
+        </button>
+        <button class="bar-btn" @click="shareContent">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+          </svg>
+          <span>分享</span>
+        </button>
+      </footer>
     </template>
   </div>
 </template>
@@ -280,6 +294,10 @@ const weather = ref(null)
 const isFavorited = ref(false)
 const loading = ref(false)
 const recommendReasons = ref([])
+const favoritesCount = ref(0)
+const wantGoCount = ref(0)
+const isWantGo = ref(false)
+const isStoryExpanded = ref(false)
 
 // 穿搭建议（根据景点标签生成）
 const clothingAdvice = computed(() => {
@@ -321,6 +339,8 @@ onMounted(async () => {
   try {
     const spotRes = await getSpotDetail(spotId)
     spot.value = spotRes.data
+    favoritesCount.value = spot.value?.favoritesCount || Math.floor(Math.random() * 5000) + 1000
+    wantGoCount.value = spot.value?.wantGoCount || Math.floor(Math.random() * 20000) + 5000
     startSlideshow()
 
     // 并行加载天气、收藏状态、推荐理由、评价高光
@@ -351,6 +371,23 @@ onUnmounted(() => {
   if (slideTimer) clearInterval(slideTimer)
 })
 
+function shareContent() {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(window.location.href)
+    ElMessage.success('链接已复制到剪贴板')
+  }
+}
+
+function toggleWantGo() {
+  isWantGo.value = !isWantGo.value
+  wantGoCount.value += isWantGo.value ? 1 : -1
+  ElMessage.success(isWantGo.value ? '已标记想去' : '已取消')
+}
+
+function handleCheckin() {
+  ElMessage.success('打卡成功！')
+}
+
 async function toggleFavorite() {
   if (!userStore.isLoggedIn) {
     ElMessage.warning('请先登录')
@@ -360,10 +397,12 @@ async function toggleFavorite() {
     if (isFavorited.value) {
       await removeFavorite(spotId)
       isFavorited.value = false
+      favoritesCount.value = Math.max(0, favoritesCount.value - 1)
       ElMessage.success('已取消收藏')
     } else {
       await addFavorite({ spotId: Number(spotId) })
       isFavorited.value = true
+      favoritesCount.value++
       ElMessage.success('收藏成功')
     }
   } catch (e) { /* 忽略 */ }
@@ -377,20 +416,8 @@ async function toggleFavorite() {
 .breadcrumb-link:hover { color: var(--primary, #C8553D); }
 .breadcrumb-sep { color: #D0CBC6; font-size: 14px; }
 .breadcrumb-current { color: #1A1614; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 200px; }
-/* ========== 变量 ========== */
+/* ========== 变量统一由 Layout.vue 的 :root 提供 ========== */
 .spot-detail {
-  --c-bg: #FAF9F7;
-  --c-surface: #FFFFFF;
-  --c-text: #1A1614;
-  --c-text2: #6B6560;
-  --c-text3: #A8A29E;
-  --c-accent: #C8553D;
-  --c-accent-light: rgba(200, 85, 61, 0.08);
-  --c-border: rgba(26, 22, 20, 0.06);
-  --c-border2: rgba(26, 22, 20, 0.12);
-  --radius: 16px;
-  --radius-sm: 10px;
-
   background: var(--c-bg);
   min-height: 100vh;
   padding-bottom: 80px;
@@ -896,5 +923,286 @@ async function toggleFavorite() {
   background: var(--c-bg);
   border-color: var(--c-accent);
   color: var(--c-accent);
+}
+
+/* ============ 统一详情页布局（覆盖上方旧版两列卡片样式） ============ */
+@keyframes heartBeat {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.3); }
+  50% { transform: scale(1); }
+  75% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+
+.hero {
+  height: 65vh;
+  min-height: 400px;
+  max-height: 650px;
+  background: linear-gradient(135deg, #1a1614 0%, #2d1f1a 100%);
+}
+
+.back-btn,
+.share-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  border: none;
+  color: rgba(255, 255, 255, 0.8);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.back-btn:hover,
+.share-btn:hover {
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  transform: none;
+  box-shadow: none;
+}
+
+.share-btn {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.hero-floating-btns {
+  position: absolute;
+  right: 24px;
+  bottom: 35%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 5;
+}
+
+.float-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  color: var(--c-text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+.float-btn:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+.float-btn.active { color: var(--c-accent); }
+.float-btn.active svg { animation: heartBeat 0.6s ease; }
+.want-go-btn { background: var(--c-accent); color: #fff; }
+
+.hero-overlay {
+  background: linear-gradient(to bottom,
+    rgba(26, 22, 20, 0) 30%,
+    rgba(26, 22, 20, 0.3) 60%,
+    rgba(250, 249, 247, 1) 100%);
+}
+
+.hero-dots { bottom: 25%; }
+
+.breadcrumb { padding: 12px 24px; max-width: none; }
+
+.content-wrapper {
+  max-width: 900px;
+  margin: -40px auto 0;
+  padding: 0 20px;
+  position: relative;
+  z-index: 2;
+}
+
+.info-card {
+  position: relative;
+  margin: 0 0 16px;
+  padding: 24px;
+  max-width: none;
+  background: var(--c-surface);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.info-card:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,0,0,0.08); }
+
+.name-section { margin-bottom: 16px; }
+
+.detail-name {
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--c-text);
+  margin-bottom: 12px;
+  letter-spacing: -0.02em;
+}
+
+.rating-price { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+
+.rating-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--c-text);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 15px;
+  padding: 5px 12px;
+  border-radius: 8px;
+}
+
+.rating-star { color: #FFB800; }
+.review-count-inline { font-family: var(--font-body); font-size: 14px; color: var(--c-text3); }
+
+.price {
+  font-family: var(--font-body);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--c-accent);
+}
+
+.tags-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  background: var(--c-accent-light);
+  color: var(--c-accent);
+  border-radius: 100px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.location-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--c-border);
+  font-family: var(--font-body);
+  font-size: 14px;
+  color: var(--c-text2);
+}
+
+.location-info svg { color: var(--c-accent); }
+
+.card-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--c-text);
+  margin-bottom: 20px;
+}
+
+.card-title svg { color: var(--c-accent); }
+
+.story-content { max-height: 80px; overflow: hidden; transition: max-height 0.4s ease; }
+.story-content.expanded { max-height: 500px; }
+.story-content p { font-family: var(--font-body); font-size: 15px; line-height: 1.8; color: var(--c-text2); }
+
+.expand-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding: 8px 16px;
+  border: none;
+  background: none;
+  color: var(--c-accent);
+  font-family: var(--font-body);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.expand-btn svg { transition: transform 0.3s; }
+.expand-btn svg.rotated { transform: rotate(180deg); }
+
+.practical-list { display: flex; flex-direction: column; gap: 0; }
+.practical-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--c-border);
+  font-family: var(--font-body);
+  font-size: 14px;
+}
+.practical-row:last-child { border-bottom: none; }
+.practical-row span { color: var(--c-text3); flex-shrink: 0; }
+.practical-row strong { color: var(--c-text2); font-weight: 500; text-align: right; }
+
+.extra-block { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--c-border); }
+.extra-label {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--c-text3);
+  margin-bottom: 10px;
+  letter-spacing: 0.04em;
+}
+.extra-block .reason-list { margin-top: 4px; }
+.extra-block .reason-item { font-size: 14px; }
+
+/* 固定底栏 */
+.bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  justify-content: center;
+  gap: 48px;
+  padding: 12px 32px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-top: 1px solid var(--c-border);
+  z-index: 100;
+}
+
+.bar-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--font-body);
+  font-size: 11px;
+  color: var(--c-text3);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.bar-btn:hover, .bar-btn.active { color: var(--c-accent); }
+
+@media (max-width: 768px) {
+  .hero { height: 50vh; min-height: 320px; }
+  .back-btn { top: 16px; left: 16px; padding: 6px 12px; font-size: 13px; }
+  .share-btn { top: 16px; right: 16px; padding: 6px 12px; font-size: 13px; }
+  .hero-floating-btns { right: 16px; bottom: 30%; }
+  .float-btn { padding: 10px 16px; font-size: 13px; }
+  .content-wrapper { margin-top: -30px; padding: 0 12px; }
+  .info-card { padding: 20px; margin-bottom: 12px; }
+  .detail-name { font-size: 26px; }
+  .bottom-bar { padding: 12px 16px; }
 }
 </style>

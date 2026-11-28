@@ -16,6 +16,12 @@ public class ReviewDTO {
     // spotId 由路径变量注入，不需要 @NotNull 验证
     private Long spotId;
 
+    /** 内容类型：spot / food / culture */
+    private String contentType;
+
+    /** 通用内容ID */
+    private Long contentId;
+
     @NotNull(message = "评分不能为空")
     @Min(value = 1, message = "评分最低 1 星")
     @Max(value = 5, message = "评分最高 5 星")

@@ -122,7 +122,7 @@ public class WebSearchServiceImpl implements WebSearchService {
         if (city != null && !city.isEmpty()) {
             sb.append(" ").append(city);
         }
-        sb.append(" 旅游 景点 攻略 2024");
+        sb.append(" 旅游 景点 攻略 ").append(java.time.Year.now().getValue());
         return sb.toString();
     }
 

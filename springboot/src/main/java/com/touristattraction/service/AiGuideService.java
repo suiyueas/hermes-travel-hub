@@ -19,12 +19,12 @@ public interface AiGuideService {
     /**
      * 获取会话消息列表
      */
-    List<Map<String, Object>> getMessages(Long sessionId);
+    List<Map<String, Object>> getMessages(Long userId, Long sessionId);
 
     /**
      * 删除会话
      */
-    void deleteSession(Long sessionId);
+    void deleteSession(Long userId, Long sessionId);
 
     /**
      * AI 导游对话（流式响应）

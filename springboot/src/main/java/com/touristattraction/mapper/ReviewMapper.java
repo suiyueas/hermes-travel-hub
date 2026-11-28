@@ -89,4 +89,35 @@ public interface ReviewMapper {
      * 查询某景点评价评分分布统计
      */
     ReviewStatsVO getSpotStats(@Param("spotId") Long spotId);
+
+    /* ===== 通用内容评价（spot / food / culture） ===== */
+
+    List<Review> findByContentId(@Param("contentType") String contentType,
+                                 @Param("contentId") Long contentId,
+                                 @Param("offset") Integer offset,
+                                 @Param("limit") Integer limit,
+                                 @Param("sort") String sort);
+
+    long countByContentId(@Param("contentType") String contentType, @Param("contentId") Long contentId);
+
+    List<Review> findByContentIdAndRating(@Param("contentType") String contentType,
+                                          @Param("contentId") Long contentId,
+                                          @Param("rating") Integer rating,
+                                          @Param("offset") Integer offset,
+                                          @Param("limit") Integer limit,
+                                          @Param("sort") String sort);
+
+    List<Review> findWithImagesByContent(@Param("contentType") String contentType,
+                                         @Param("contentId") Long contentId,
+                                         @Param("offset") Integer offset,
+                                         @Param("limit") Integer limit,
+                                         @Param("sort") String sort);
+
+    long countWithImagesByContent(@Param("contentType") String contentType, @Param("contentId") Long contentId);
+
+    ReviewStatsVO getContentStats(@Param("contentType") String contentType, @Param("contentId") Long contentId);
+
+    Double calcAvgRatingByContent(@Param("contentType") String contentType, @Param("contentId") Long contentId);
+
+    long countApprovedByContent(@Param("contentType") String contentType, @Param("contentId") Long contentId);
 }

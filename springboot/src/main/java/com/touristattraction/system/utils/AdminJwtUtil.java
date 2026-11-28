@@ -20,7 +20,7 @@ import java.util.Map;
 @Component
 public class AdminJwtUtil {
 
-    @Value("${jwt.admin-secret:dd3ae4c0ad1a7d3399ecdbb8c61a3da6a5382ba5ab7b28f040e3218437583f3d177b30f3902437ecb987bd8b69312a16}")
+    @Value("${jwt.admin-secret}")
     private String secret;
 
     @Value("${jwt.admin-expiration:86400000}")
@@ -33,6 +33,10 @@ public class AdminJwtUtil {
 
     @PostConstruct
     public void init() {
+        if (secret == null || secret.length() < 32) {
+            throw new IllegalStateException(
+                    "JWT_ADMIN_SECRET 未配置或长度不足 32 位，请在环境变量中设置（参考 .env.example）");
+        }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 

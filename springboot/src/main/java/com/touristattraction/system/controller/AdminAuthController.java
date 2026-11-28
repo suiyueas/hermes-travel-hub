@@ -5,6 +5,7 @@ import com.touristattraction.system.domain.Result;
 import com.touristattraction.system.domain.dto.AdminLoginDTO;
 import com.touristattraction.system.domain.vo.AdminLoginVO;
 import com.touristattraction.system.mapper.AdminUserMapper;
+import com.touristattraction.system.service.impl.AdminUserDetailsServiceImpl;
 import com.touristattraction.system.utils.AdminJwtUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -14,6 +15,7 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -29,14 +31,19 @@ public class AdminAuthController {
 
     private final AdminJwtUtil adminJwtUtil;
     private final AdminUserMapper adminUserMapper;
-    private final DaoAuthenticationProvider adminAuthenticationProvider;
+    private final AdminUserDetailsServiceImpl adminUserDetailsService;
+    private final PasswordEncoder passwordEncoder;
 
     @PostMapping("/login")
     public Result<AdminLoginVO> login(@Valid @RequestBody AdminLoginDTO dto, HttpServletRequest request) {
         try {
             UsernamePasswordAuthenticationToken authToken =
                     new UsernamePasswordAuthenticationToken(dto.getUsername(), dto.getPassword());
-            Authentication authentication = adminAuthenticationProvider.authenticate(authToken);
+            // 本地构造管理端认证器，不注册为 Spring Bean，
+            // 避免它被全局 AuthenticationManager 用作用户端登录的认证器
+            DaoAuthenticationProvider provider = new DaoAuthenticationProvider(adminUserDetailsService);
+            provider.setPasswordEncoder(passwordEncoder);
+            Authentication authentication = provider.authenticate(authToken);
 
             AdminLoginUser loginUser = (AdminLoginUser) authentication.getPrincipal();
             String ip = getClientIp(request);

@@ -6,6 +6,8 @@
         <id property="id" column="id"/>
         <result property="userId" column="user_id"/>
         <result property="spotId" column="spot_id"/>
+        <result property="contentType" column="content_type"/>
+        <result property="contentId" column="content_id"/>
         <result property="rating" column="rating"/>
         <result property="title" column="title"/>
         <result property="content" column="content"/>
@@ -53,8 +55,8 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO reviews (user_id, spot_id, rating, title, content, images, is_approved, likes)
-        VALUES (#{userId}, #{spotId}, #{rating}, #{title}, #{content}, #{images}, 0, 0)
+        INSERT INTO reviews (user_id, spot_id, content_type, content_id, rating, title, content, images, is_approved, likes)
+        VALUES (#{userId}, #{spotId}, #{contentType}, #{contentId}, #{rating}, #{title}, #{content}, #{images}, 0, 0)
     </insert>
 
     <update id="updateStatus">
@@ -193,6 +195,89 @@
             SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END) as rating1Count
         FROM reviews
         WHERE spot_id = #{spotId} AND is_approved = 1 AND is_deleted = 0
+    </select>
+
+    <!-- ===== 通用内容评价（spot / food / culture） ===== -->
+    <select id="findByContentId" resultMap="BaseResultMap">
+        SELECT r.*, u.username
+        FROM reviews r
+        LEFT JOIN users u ON r.user_id = u.id
+        WHERE r.content_type = #{contentType} AND r.content_id = #{contentId}
+          AND r.is_approved = 1 AND r.is_deleted = 0
+        <choose>
+            <when test="sort == 'highest'">ORDER BY r.rating DESC, r.likes DESC</when>
+            <otherwise>ORDER BY r.created_at DESC</otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countByContentId" resultType="long">
+        SELECT COUNT(*) FROM reviews
+        WHERE content_type = #{contentType} AND content_id = #{contentId}
+          AND is_approved = 1 AND is_deleted = 0
+    </select>
+
+    <select id="findByContentIdAndRating" resultMap="BaseResultMap">
+        SELECT r.*, u.username
+        FROM reviews r
+        LEFT JOIN users u ON r.user_id = u.id
+        WHERE r.content_type = #{contentType} AND r.content_id = #{contentId}
+          AND r.rating = #{rating} AND r.is_approved = 1 AND r.is_deleted = 0
+        <choose>
+            <when test="sort == 'highest'">ORDER BY r.rating DESC, r.likes DESC</when>
+            <otherwise>ORDER BY r.created_at DESC</otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="findWithImagesByContent" resultMap="BaseResultMap">
+        SELECT r.*, u.username
+        FROM reviews r
+        LEFT JOIN users u ON r.user_id = u.id
+        WHERE r.content_type = #{contentType} AND r.content_id = #{contentId}
+          AND r.is_approved = 1 AND r.is_deleted = 0
+          AND r.images IS NOT NULL AND r.images != '[]' AND r.images != ''
+        <choose>
+            <when test="sort == 'highest'">ORDER BY r.rating DESC, r.likes DESC</when>
+            <otherwise>ORDER BY r.created_at DESC</otherwise>
+        </choose>
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countWithImagesByContent" resultType="long">
+        SELECT COUNT(*) FROM reviews
+        WHERE content_type = #{contentType} AND content_id = #{contentId}
+          AND is_approved = 1 AND is_deleted = 0
+          AND images IS NOT NULL AND images != '[]' AND images != ''
+    </select>
+
+    <select id="getContentStats" resultType="com.touristattraction.entity.vo.ReviewStatsVO">
+        SELECT
+            COUNT(*) as totalCount,
+            0 as todayCount,
+            0 as pendingCount,
+            AVG(rating) as avgRating,
+            ROUND(SUM(CASE WHEN images IS NOT NULL AND images != '[]' AND images != '' THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) as imageRate,
+            SUM(CASE WHEN rating = 5 THEN 1 ELSE 0 END) as rating5Count,
+            SUM(CASE WHEN rating = 4 THEN 1 ELSE 0 END) as rating4Count,
+            SUM(CASE WHEN rating = 3 THEN 1 ELSE 0 END) as rating3Count,
+            SUM(CASE WHEN rating = 2 THEN 1 ELSE 0 END) as rating2Count,
+            SUM(CASE WHEN rating = 1 THEN 1 ELSE 0 END) as rating1Count
+        FROM reviews
+        WHERE content_type = #{contentType} AND content_id = #{contentId}
+          AND is_approved = 1 AND is_deleted = 0
+    </select>
+
+    <select id="calcAvgRatingByContent" resultType="java.lang.Double">
+        SELECT AVG(rating) FROM reviews
+        WHERE content_type = #{contentType} AND content_id = #{contentId}
+          AND is_approved = 1 AND is_deleted = 0
+    </select>
+
+    <select id="countApprovedByContent" resultType="long">
+        SELECT COUNT(*) FROM reviews
+        WHERE content_type = #{contentType} AND content_id = #{contentId}
+          AND is_approved = 1 AND is_deleted = 0
     </select>
 
 </mapper>

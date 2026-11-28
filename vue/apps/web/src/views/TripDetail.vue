@@ -652,6 +652,14 @@
       </Teleport>
     </template>
 
+    <template v-else-if="!loading">
+      <div class="detail-empty">
+        <h2>行程不存在或已被删除</h2>
+        <p>这条行程可能已经失效，去行程列表看看吧。</p>
+        <button class="empty-back-btn" @click="router.push('/trips')">返回行程列表</button>
+      </div>
+    </template>
+
     <!-- 位置感知通知 -->
     <LocationNotification :nearby-spots="nearbySpots" />
   </div>
@@ -3281,4 +3289,22 @@ function formatVersionTime(dateStr) {
     padding: 14px 18px;
   }
 }
+
+.detail-empty {
+  min-height: 50vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--c-text, #0D0B09);
+}
+.detail-empty h2 { margin: 0; font-size: 22px; }
+.detail-empty p { margin: 0; color: var(--c-text-sub, #8A817B); font-size: 14px; }
+.empty-back-btn {
+  margin-top: 10px; padding: 10px 22px; border-radius: 100px; border: 1px solid var(--c-accent, #C8553D);
+  background: transparent; color: var(--c-accent, #C8553D); cursor: pointer; font-size: 14px;
+}
+.empty-back-btn:hover { background: var(--c-accent, #C8553D); color: #fff; }
 </style>

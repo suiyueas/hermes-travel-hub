@@ -4,6 +4,7 @@ import com.touristattraction.entity.Merchant;
 import com.touristattraction.service.MerchantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -72,6 +73,7 @@ public class MerchantController {
     }
 
     @Operation(summary = "审核商户")
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/{id}/audit")
     public ResponseEntity<Map<String, Object>> auditMerchant(
             @PathVariable Long id,

@@ -66,5 +66,11 @@ export * from './weather'
 // 消费相关
 export * from './expense'
 
+// 公开统计
+export * from './stats'
+
+// 文件上传
+export * from './upload'
+
 // 管理端评价相关（包含冲突的函数）
 export * from './adminReview'

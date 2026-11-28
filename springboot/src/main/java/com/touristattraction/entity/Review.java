@@ -13,6 +13,10 @@ public class Review {
     private Long id;
     private Long userId;
     private Long spotId;
+    /** 内容类型：spot / food / culture */
+    private String contentType;
+    /** 通用内容ID（spot 类型与 spotId 一致） */
+    private Long contentId;
     private Integer rating;       // 1-5
     private String title;         // 评价标题（可选）
     private String content;

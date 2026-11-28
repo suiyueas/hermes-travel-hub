@@ -124,12 +124,16 @@ public class MerchantServiceImpl implements MerchantService {
     public Map<String, Object> getMerchantStatistics(Long merchantId) {
         Map<String, Object> stats = new HashMap<>();
         try {
-            // 这里应该关联订单表、评价表等进行统计
-            // 简化实现
-            stats.put("totalOrders", 0);
-            stats.put("totalRevenue", 0);
-            stats.put("averageRating", 0);
-            stats.put("totalViews", 0);
+            Long totalOrders = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM orders WHERE merchant_id = ?", Long.class, merchantId);
+            Double totalRevenue = jdbcTemplate.queryForObject(
+                    "SELECT COALESCE(SUM(amount), 0) FROM orders WHERE merchant_id = ? " +
+                    "AND status IN ('paid', 'completed')", Double.class, merchantId);
+            stats.put("totalOrders", totalOrders == null ? 0 : totalOrders);
+            stats.put("totalRevenue", totalRevenue == null ? 0 : totalRevenue);
+            // 当前数据模型未把评价/浏览记录关联到商户，留空由前端显示"暂无数据"，不再写死 0
+            stats.put("averageRating", null);
+            stats.put("totalViews", null);
         } catch (Exception e) {
             log.error("获取商户统计失败: merchantId={}", merchantId, e);
         }

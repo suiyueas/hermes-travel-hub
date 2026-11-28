@@ -116,8 +116,8 @@
       </router-view>
     </main>
 
-    <!-- 全局页脚 -->
-    <footer class="layout-footer">
+    <!-- 全局页脚（沉浸式详情页使用独立底栏，隐藏全局页脚避免遮挡） -->
+    <footer v-if="!route.meta.hideFooter" class="layout-footer">
       <div class="footer-links">
         <a href="javascript:void(0)" class="footer-link">关于我们</a>
         <span class="footer-divider">|</span>
@@ -270,6 +270,21 @@ onUnmounted(() => {
   --radius-pill: 100px;
   --font-display: 'DM Serif Display', 'Noto Serif SC', Georgia, serif;
   --font-body: 'Crimson Pro', 'Noto Serif SC', Georgia, serif;
+
+  /* 详情页统一设计令牌（所有内容详情页共享同一套，避免各页自定义色板不一致） */
+  --c-bg: #FAF9F7;
+  --c-surface: #FFFFFF;
+  --c-text: #1A1614;
+  --c-text2: #6B6560;
+  --c-text3: #A8A29E;
+  --c-accent: #C8553D;
+  --c-accent2: #E87461;
+  --c-accent-light: rgba(200, 85, 61, 0.08);
+  --c-border: rgba(26, 22, 20, 0.06);
+  --c-border2: rgba(26, 22, 20, 0.12);
+  --radius: 16px;
+  --detail-radius-sm: 10px;
+  --radius-pill: 100px;
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }

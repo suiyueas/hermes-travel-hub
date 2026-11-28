@@ -17,6 +17,7 @@ import com.touristattraction.service.AiGuideService;
 import com.touristattraction.service.AiPersonaService;
 import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.service.search.WebSearchService;
+import com.touristattraction.system.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -94,7 +95,8 @@ public class AiGuideServiceImpl implements AiGuideService {
     }
 
     @Override
-    public List<Map<String, Object>> getMessages(Long sessionId) {
+    public List<Map<String, Object>> getMessages(Long userId, Long sessionId) {
+        checkSessionOwner(userId, sessionId);
         List<ChatMessage> messages = messageMapper.findByConversationId(sessionId);
         List<Map<String, Object>> result = new ArrayList<>();
         for (ChatMessage msg : messages) {
@@ -108,9 +110,21 @@ public class AiGuideServiceImpl implements AiGuideService {
     }
 
     @Override
-    public void deleteSession(Long sessionId) {
+    public void deleteSession(Long userId, Long sessionId) {
+        checkSessionOwner(userId, sessionId);
         messageMapper.deleteByConversationId(sessionId);
         conversationMapper.deleteById(sessionId);
+    }
+
+    /** 校验会话归属，防止越权读取/删除他人对话 */
+    private void checkSessionOwner(Long userId, Long sessionId) {
+        ChatConversation conversation = conversationMapper.findById(sessionId);
+        if (conversation == null) {
+            throw new BusinessException(404, "会话不存在");
+        }
+        if (userId == null || !conversation.getUserId().equals(userId)) {
+            throw new BusinessException(403, "无权访问该会话");
+        }
     }
 
     @Override

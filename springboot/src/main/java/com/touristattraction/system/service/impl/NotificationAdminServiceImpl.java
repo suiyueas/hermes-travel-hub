@@ -1,5 +1,6 @@
 package com.touristattraction.system.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.touristattraction.system.domain.*;
 import com.touristattraction.system.domain.vo.AdminNotificationVO;
 import com.touristattraction.system.mapper.*;
@@ -25,6 +26,7 @@ public class NotificationAdminServiceImpl implements NotificationAdminService {
     private final UserMapper userMapper;
     private final NotificationMapper notificationMapper;
     private final NotificationActionLogMapper actionLogMapper;
+    private final ObjectMapper objectMapper;
 
     @Override public NotificationTask createTask(NotificationTask task, Long creatorId) {
         task.setCreatedBy(creatorId);
@@ -57,9 +59,15 @@ public class NotificationAdminServiceImpl implements NotificationAdminService {
             if (users.isEmpty()) { taskMapper.updateStatus(id, 3); return; }
             task.setTargetCount(users.size());
             List<NotificationSendLog> logs = new ArrayList<>();
+            int sent = 0;
             for (User user : users) {
                 Long notifId = notificationService.sendNotification(user.getId(), task.getNotificationType(),
                     task.getTitle(), task.getContent(), task.getJumpUrl(), task.getJumpType(), null, null);
+                if (notifId == null) {
+                    // 用户关闭了该类通知，不产生发送日志
+                    continue;
+                }
+                sent++;
                 NotificationSendLog log = new NotificationSendLog();
                 log.setTaskId(task.getId());
                 log.setUserId(user.getId());
@@ -70,7 +78,7 @@ public class NotificationAdminServiceImpl implements NotificationAdminService {
                 if (logs.size() >= 100) { sendLogMapper.batchInsert(logs); logs.clear(); }
             }
             if (!logs.isEmpty()) sendLogMapper.batchInsert(logs);
-            taskMapper.incrementSentCount(id, users.size());
+            taskMapper.incrementSentCount(id, sent);
             taskMapper.updateStatus(id, 3);
         } catch (Exception e) {
             log.error("任务{}发送失败", id, e);
@@ -79,8 +87,67 @@ public class NotificationAdminServiceImpl implements NotificationAdminService {
     }
 
     private List<User> getTargetUsers(NotificationTask task) {
-        if ("all".equals(task.getTargetType())) return userMapper.findAll();
-        return userMapper.findAll();
+        String targetType = task.getTargetType();
+        String condition = task.getTargetCondition();
+
+        if (targetType == null || targetType.isBlank() || "all".equals(targetType)) {
+            return userMapper.findAll();
+        }
+
+        // 用户组：真正的筛选条件来自用户组配置的 condition_config
+        if ("group".equals(targetType)) {
+            String groupCode = condition;
+            NotificationUserGroup group = userGroupMapper.findAll().stream()
+                    .filter(g -> Objects.equals(g.getGroupCode(), groupCode))
+                    .findFirst().orElse(null);
+            if (group == null) {
+                log.warn("任务{}指定的用户组不存在: {}", task.getId(), groupCode);
+                return Collections.emptyList();
+            }
+            condition = group.getConditionConfig();
+        }
+
+        Map<String, Object> cfg = parseCondition(condition);
+        String role = asString(cfg.get("role"));
+        Integer memberLevelId = asInt(cfg.get("memberLevelId"));
+        Integer minPoints = asInt(cfg.get("minPoints"));
+        Integer registeredDays = asInt(cfg.get("registeredDays"));
+
+        // 简写：条件只有一个数字时，按目标类型解释（如 member -> 会员等级ID）
+        if (cfg.isEmpty() && condition != null && !condition.isBlank()) {
+            Integer value = asInt(condition);
+            if (value != null) {
+                switch (targetType) {
+                    case "member" -> memberLevelId = value;
+                    case "points" -> minPoints = value;
+                    case "new" -> registeredDays = value;
+                    case "role" -> role = condition;
+                    default -> log.warn("任务{}使用了未知的目标类型: {}", task.getId(), targetType);
+                }
+            }
+        }
+
+        return userMapper.findByCondition(role, memberLevelId, minPoints, registeredDays);
+    }
+
+    private Map<String, Object> parseCondition(String condition) {
+        if (condition == null || condition.isBlank()) return Collections.emptyMap();
+        try {
+            return objectMapper.readValue(condition, Map.class);
+        } catch (Exception e) {
+            // 非 JSON 的纯数字/字符串按简写处理
+            return Collections.emptyMap();
+        }
+    }
+
+    private Integer asInt(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number) return ((Number) value).intValue();
+        try { return Integer.valueOf(value.toString().trim()); } catch (Exception e) { return null; }
+    }
+
+    private String asString(Object value) {
+        return value == null ? null : value.toString().trim();
     }
 
     @Override public List<NotificationUserGroup> getUserGroups() { return userGroupMapper.findAll(); }

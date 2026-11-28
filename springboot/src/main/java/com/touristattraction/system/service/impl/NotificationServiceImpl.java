@@ -130,7 +130,8 @@ public class NotificationServiceImpl implements NotificationService {
         if (notification == null || !notification.getUserId().equals(userId)) {
             throw new BusinessException(404, "通知不存在");
         }
-        if (notification.getIsRead() == 0) {
+        // 用 equals 比较，避免 is_read 为 NULL 时拆箱抛出 NPE 导致标记失败
+        if (Integer.valueOf(0).equals(notification.getIsRead())) {
             notificationMapper.markAsRead(notificationId);
         }
     }

@@ -39,3 +39,16 @@ export function getReplies(spotId, reviewId, params) {
 export function getReviewStats(spotId) {
   return request.get(`/spots/${spotId}/reviews/stats`)
 }
+
+// ===== 通用内容评价（spot / food / culture） =====
+export function getContentReviews(contentType, contentId, params) {
+  return request.get('/reviews', { params: { contentType, contentId, ...params } })
+}
+
+export function addContentReview(contentType, contentId, data) {
+  return request.post('/reviews', data, { params: { contentType, contentId } })
+}
+
+export function getContentReviewStats(contentType, contentId) {
+  return request.get('/reviews/stats', { params: { contentType, contentId } })
+}

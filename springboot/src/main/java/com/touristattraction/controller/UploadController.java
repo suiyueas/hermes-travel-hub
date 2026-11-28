@@ -44,20 +44,20 @@ public class UploadController {
     public Result<Map<String, String>> uploadImage(@RequestParam("file") MultipartFile file) {
         String contentType = file.getContentType();
         if (contentType == null || !contentType.startsWith("image/")) {
-            return Result.error(400, "鍙兘涓婁紶鍥剧墖鏂囦欢");
+            return Result.error(400, "只能上传图片文件");
         }
         if (file.getSize() > 5 * 1024 * 1024) {
-            return Result.error(400, "鍥剧墖澶у皬涓嶈兘瓒呰繃5MB");
+            return Result.error(400, "图片大小不能超过5MB");
         }
 
         String originalName = file.getOriginalFilename();
         if (originalName == null || !originalName.contains(".")) {
-            return Result.error(400, "鏃犳晥鐨勬枃浠跺悕");
+            return Result.error(400, "无效的文件名");
         }
 
         String ext = originalName.substring(originalName.lastIndexOf(".")).toLowerCase();
         if (!".jpg".equals(ext) && !".jpeg".equals(ext) && !".png".equals(ext) && !".webp".equals(ext)) {
-            return Result.error(400, "鍙敮鎸?jpg/png/webp 鏍煎紡");
+            return Result.error(400, "只支持 jpg/png/webp 格式");
         }
 
         try {
@@ -78,7 +78,7 @@ public class UploadController {
             return Result.success(result);
         } catch (IOException e) {
             log.error("Upload failed", e);
-            return Result.error(500, "鏂囦欢涓婁紶澶辫触");
+            return Result.error(500, "文件上传失败");
         }
     }
 }

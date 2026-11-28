@@ -90,7 +90,7 @@ jwt:
   refresh-expiration: 604800000
   header: Authorization
   prefix: "Bearer "
-  admin-secret: ${JWT_ADMIN_SECRET:dd3ae4c0ad1a7d3399ecdbb8c61a3da6a5382ba5ab7b28f040e3218437583f3d177b30f3902437ecb987bd8b69312a16}
+  admin-secret: ${JWT_ADMIN_SECRET:}
   admin-expiration: 86400000
   admin-refresh-expiration: 604800000
 
@@ -126,6 +126,9 @@ rate-limit:
 
 # 向量检索配置（ES）
 app:
+  # 跨域白名单（逗号分隔，生产环境务必覆盖为真实前端域名）
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:8080,http://localhost}
   vector:
     enabled: ${VECTOR_ENABLED:false}  # 核心开关：false=本地模式（跳过ES），true=生产模式（启用ES向量检索）
     elasticsearch:

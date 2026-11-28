@@ -4,12 +4,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.touristattraction.system.domain.Result;
 import com.touristattraction.system.filter.AdminJwtAuthenticationFilter;
 import com.touristattraction.system.filter.JwtAuthenticationFilter;
+import com.touristattraction.system.service.impl.UserDetailsServiceImpl;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -40,6 +43,11 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final AdminJwtAuthenticationFilter adminJwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
+    private final UserDetailsServiceImpl userDetailsService;
+
+    /** 允许跨域的前端来源，逗号分隔；生产环境通过 CORS_ALLOWED_ORIGINS 覆盖 */
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:8080,http://localhost}")
+    private String allowedOrigins;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -61,6 +69,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/foods", "/api/foods/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/cultures", "/api/cultures/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/travelogues", "/api/travelogues/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/reviews", "/api/reviews/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/stats/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/travelogue/published", "/api/travelogue/published/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/travelogue/my").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/travelogue/*").permitAll()
@@ -102,6 +112,18 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * 用户端认证提供器：注册为 Bean 供全局 AuthenticationManager 使用。
+     * 管理端的 DaoAuthenticationProvider 不注册为 Bean（见 AdminAuthController），
+     * 否则会劫持全局认证，导致用户端登录错误地查询 admin_users 表。
+     */
+    @Bean
+    public DaoAuthenticationProvider userAuthenticationProvider() {
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
+        provider.setPasswordEncoder(passwordEncoder());
+        return provider;
+    }
+
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
@@ -115,7 +137,11 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("*"));
+        List<String> origins = java.util.Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        config.setAllowedOrigins(origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

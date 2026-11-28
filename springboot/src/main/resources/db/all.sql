@@ -10,6 +10,217 @@
 SET NAMES utf8mb4;
 
 -- ============================================================================
+-- 零、基础表（空库初始化必须先建，否则后面的 ALTER TABLE 会失败）
+-- 说明：这里只放"ALTER 之前"的原始列；后续章节的 ALTER 会补齐其余字段。
+-- 所有 ALTER 的 AFTER 锚点列（images / views / rating / summary / content /
+-- category / member_level / travelogue_id 等）均已在本节定义。
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS users (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(100) NOT NULL UNIQUE COMMENT '用户名',
+    email VARCHAR(120) DEFAULT NULL COMMENT '邮箱',
+    phone VARCHAR(30) DEFAULT NULL COMMENT '手机号',
+    password_hash VARCHAR(255) NOT NULL COMMENT '密码哈希',
+    role VARCHAR(20) NOT NULL DEFAULT 'USER' COMMENT 'USER / ADMIN',
+    member_level INT DEFAULT 0 COMMENT '会员等级(兼容旧数据)',
+    preferences VARCHAR(1000) DEFAULT NULL COMMENT '用户偏好JSON',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户表';
+
+CREATE TABLE IF NOT EXISTS spots (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(200) NOT NULL COMMENT '景点名称',
+    province VARCHAR(100) DEFAULT NULL COMMENT '省份',
+    city VARCHAR(100) DEFAULT NULL COMMENT '城市',
+    address VARCHAR(500) DEFAULT NULL COMMENT '详细地址',
+    longitude DECIMAL(10,7) DEFAULT NULL COMMENT '经度',
+    latitude DECIMAL(10,7) DEFAULT NULL COMMENT '纬度',
+    tags VARCHAR(1000) DEFAULT NULL COMMENT '标签JSON',
+    rating DECIMAL(3,2) DEFAULT 0.00 COMMENT '评分',
+    opening_hours VARCHAR(200) DEFAULT NULL COMMENT '开放时间',
+    ticket_price DECIMAL(10,2) DEFAULT NULL COMMENT '门票价格',
+    images VARCHAR(2000) DEFAULT NULL COMMENT '图片JSON',
+    summary TEXT DEFAULT NULL COMMENT '简介',
+    suggested_duration INT DEFAULT NULL COMMENT '建议游玩时长(小时)',
+    seasonal_weight INT DEFAULT 0 COMMENT '季节推荐权重',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_spots_city (city),
+    INDEX idx_spots_rating (rating)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='景点表';
+
+CREATE TABLE IF NOT EXISTS foods (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(200) NOT NULL COMMENT '美食名称',
+    city VARCHAR(100) DEFAULT NULL COMMENT '城市',
+    summary TEXT DEFAULT NULL COMMENT '简介',
+    images VARCHAR(2000) DEFAULT NULL COMMENT '图片JSON',
+    related_spots VARCHAR(1000) DEFAULT NULL COMMENT '关联景点ID JSON',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_foods_city (city)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='美食表';
+
+CREATE TABLE IF NOT EXISTS cultures (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    title VARCHAR(200) NOT NULL COMMENT '文化内容标题',
+    category VARCHAR(100) DEFAULT NULL COMMENT '分类',
+    content TEXT DEFAULT NULL COMMENT '图文内容',
+    images VARCHAR(2000) DEFAULT NULL COMMENT '图片JSON',
+    related_spots VARCHAR(1000) DEFAULT NULL COMMENT '关联景点ID JSON',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_cultures_category (category)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文化体验表';
+
+CREATE TABLE IF NOT EXISTS travelogues (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    trip_id BIGINT DEFAULT NULL COMMENT '关联行程ID',
+    title VARCHAR(300) NOT NULL COMMENT '标题',
+    content LONGTEXT DEFAULT NULL COMMENT '正文(富文本)',
+    style VARCHAR(100) DEFAULT NULL COMMENT '写作风格',
+    images VARCHAR(4000) DEFAULT NULL COMMENT '图片JSON',
+    is_ai_generated TINYINT(1) DEFAULT 0 COMMENT '是否AI生成',
+    status VARCHAR(20) DEFAULT 'DRAFT' COMMENT 'DRAFT/PUBLISHED',
+    reject_reason VARCHAR(500) DEFAULT NULL COMMENT '驳回原因',
+    views INT DEFAULT 0 COMMENT '浏览量',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_travelogues_user (user_id),
+    INDEX idx_travelogues_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='游记表';
+
+CREATE TABLE IF NOT EXISTS reviews (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    spot_id BIGINT NOT NULL COMMENT '景点ID',
+    rating INT NOT NULL COMMENT '评分1-5',
+    content TEXT DEFAULT NULL COMMENT '评价内容',
+    images VARCHAR(2000) DEFAULT NULL COMMENT '图片JSON',
+    is_approved INT DEFAULT 0 COMMENT '0待审核 1通过 2驳回',
+    likes INT DEFAULT 0 COMMENT '点赞数',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_reviews_spot (spot_id),
+    INDEX idx_reviews_approved (is_approved)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='景点评价表';
+
+CREATE TABLE IF NOT EXISTS trips (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    title VARCHAR(300) DEFAULT NULL COMMENT '行程标题',
+    start_date DATE DEFAULT NULL COMMENT '出发日期',
+    days INT DEFAULT NULL COMMENT '行程天数',
+    plan_data LONGTEXT DEFAULT NULL COMMENT '每日行程JSON',
+    budget_total DECIMAL(12,2) DEFAULT NULL COMMENT '总预算',
+    budget_detail TEXT DEFAULT NULL COMMENT '预算分配JSON',
+    weather_data TEXT DEFAULT NULL COMMENT '天气JSON',
+    status VARCHAR(20) DEFAULT 'DRAFT' COMMENT 'DRAFT/PUBLISHED',
+    parent_trip_id BIGINT DEFAULT NULL COMMENT '父行程ID(版本链)',
+    conversation_id BIGINT DEFAULT NULL COMMENT '关联会话ID',
+    adjust_instruction VARCHAR(1000) DEFAULT NULL COMMENT '微调指令',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_trips_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='行程表';
+
+CREATE TABLE IF NOT EXISTS favorites (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    spot_id BIGINT DEFAULT NULL COMMENT '景点ID(兼容旧数据)',
+    item_type VARCHAR(20) DEFAULT 'spot' COMMENT 'spot/food/culture',
+    item_id BIGINT DEFAULT NULL COMMENT '收藏项目ID',
+    list_name VARCHAR(100) DEFAULT '默认' COMMENT '收藏夹名称',
+    note VARCHAR(500) DEFAULT NULL COMMENT '备注',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_favorites_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='收藏表';
+
+CREATE TABLE IF NOT EXISTS expenses (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    trip_id BIGINT NOT NULL COMMENT '行程ID',
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    day_index INT DEFAULT NULL COMMENT '第几天',
+    category VARCHAR(50) DEFAULT NULL COMMENT '类别',
+    amount DECIMAL(10,2) DEFAULT NULL COMMENT '金额',
+    description VARCHAR(500) DEFAULT NULL COMMENT '说明',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_expenses_trip (trip_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='行程记账表';
+
+CREATE TABLE IF NOT EXISTS chat_conversations (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    type VARCHAR(20) DEFAULT 'RECOMMEND' COMMENT 'RECOMMEND/TRIP',
+    title VARCHAR(300) DEFAULT NULL COMMENT '会话标题',
+    trip_id BIGINT DEFAULT NULL COMMENT '关联行程ID',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_conversations_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话表';
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    conversation_id BIGINT NOT NULL COMMENT '会话ID',
+    role VARCHAR(20) NOT NULL COMMENT 'user/assistant/system',
+    content LONGTEXT DEFAULT NULL COMMENT '消息内容',
+    metadata TEXT DEFAULT NULL COMMENT '附加元数据JSON',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_messages_conversation (conversation_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='会话消息表';
+
+CREATE TABLE IF NOT EXISTS ai_logs (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT DEFAULT NULL COMMENT '用户ID',
+    `function` VARCHAR(100) DEFAULT NULL COMMENT '功能模块',
+    model VARCHAR(100) DEFAULT NULL COMMENT '模型名',
+    prompt_tokens INT DEFAULT 0 COMMENT '提示词token',
+    completion_tokens INT DEFAULT 0 COMMENT '回答token',
+    latency_ms INT DEFAULT 0 COMMENT '延迟毫秒',
+    success TINYINT(1) DEFAULT 1 COMMENT '是否成功',
+    request_summary TEXT DEFAULT NULL COMMENT '请求摘要',
+    response_summary TEXT DEFAULT NULL COMMENT '响应摘要',
+    user_feedback INT DEFAULT 0 COMMENT '-1踩 0无 1赞',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_ai_logs_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI调用日志表';
+
+CREATE TABLE IF NOT EXISTS search_keywords (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    keyword VARCHAR(200) NOT NULL COMMENT '关键词',
+    synonyms VARCHAR(1000) DEFAULT NULL COMMENT '同义词JSON',
+    category VARCHAR(50) DEFAULT NULL COMMENT '类别',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_keyword (keyword)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='搜索关键词表';
+
+-- ============================================================================
+-- 通用评价支持：spot / food / culture 共用 reviews 表
+-- 幂等迁移：新库与已有库都能安全执行
+-- ============================================================================
+DROP PROCEDURE IF EXISTS migrate_review_content_columns;
+DELIMITER $$
+CREATE PROCEDURE migrate_review_content_columns()
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'content_type') THEN
+        ALTER TABLE reviews ADD COLUMN content_type VARCHAR(20) DEFAULT 'spot' COMMENT '内容类型 spot/food/culture' AFTER spot_id;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'content_id') THEN
+        ALTER TABLE reviews ADD COLUMN content_id BIGINT DEFAULT NULL COMMENT '内容ID' AFTER content_type;
+    END IF;
+    UPDATE reviews SET content_type = 'spot', content_id = spot_id WHERE content_type IS NULL OR content_id IS NULL;
+    UPDATE reviews SET content_id = spot_id WHERE content_id IS NULL;
+END$$
+DELIMITER ;
+CALL migrate_review_content_columns();
+DROP PROCEDURE migrate_review_content_columns;
+
+-- ============================================================================
 -- 一、内容与互动模块
 -- ============================================================================
 
@@ -725,7 +936,7 @@ CREATE TABLE IF NOT EXISTS rag_synonyms (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='RAG同义词词典表';
 
 -- 插入常见旅游同义词
-INSERT INTO rag_synonyms (word, synonym, category, weight) VALUES
+INSERT IGNORE INTO rag_synonyms (word, synonym, category, weight) VALUES
 -- 景点类型
 ('古镇', '水乡', '景点类型', 0.9),
 ('古镇', '古村', '景点类型', 0.8),

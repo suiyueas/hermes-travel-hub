@@ -13,8 +13,8 @@
 }
 
 body {
-  font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB',
-    'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
-  background-color: #f5f7fa;
+  /* 与 Layout.vue 保持同一套全局基调，避免不同路由下 body 底色/字体跳变 */
+  font-family: 'Crimson Pro', 'Noto Serif SC', Georgia, serif;
+  background-color: #FAF9F7;
 }
 </style>

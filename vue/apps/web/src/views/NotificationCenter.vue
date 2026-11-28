@@ -80,6 +80,7 @@ import { useRouter } from 'vue-router'
 import { useNotificationStore } from '../stores/notification'
 import { useUserStore } from '../stores/user'
 import NotificationItem from '../components/NotificationItem.vue'
+import { normalizeNotificationJumpUrl, isExternalUrl } from '../utils/notificationJump'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
@@ -154,16 +155,29 @@ function loadMore() {
 }
 
 // 点击通知
-function handleNotificationClick(notification) {
+async function handleNotificationClick(notification) {
   if (notification.isRead === 0) {
-    notificationStore.markNotificationAsRead(notification.id)
+    await notificationStore.markNotificationAsRead(notification.id)
   }
-  if (notification.jumpUrl) {
-    if (notification.jumpTarget === '_blank') {
-      window.open(notification.jumpUrl, '_blank')
-    } else {
-      router.push(notification.jumpUrl)
+  if (!notification.jumpUrl) return
+
+  const target = normalizeNotificationJumpUrl(notification.jumpUrl)
+  if (!target) return
+
+  // 外链直接打开；内部地址先确认路由存在，避免被兜底路由重定向到首页
+  const external = isExternalUrl(target)
+  if (!external) {
+    const resolved = router.resolve(target)
+    if (!resolved.name) {
+      ElMessage.warning('该通知的跳转地址暂不可用')
+      return
     }
+  }
+
+  if (notification.jumpTarget === '_blank' || external) {
+    window.open(target, '_blank')
+  } else {
+    router.push(target)
   }
 }
 
@@ -180,10 +194,9 @@ async function handleDelete(id) {
 async function handleMarkAllRead() {
   const success = await notificationStore.markAllNotificationsAsRead()
   if (success) {
-    notifications.value.forEach(n => {
-      n.isRead = 1
-      n.readAt = new Date().toISOString()
-    })
+    // 重新拉取服务端数据，确保列表里的 isRead 状态不被本地旧状态覆盖
+    await loadNotifications()
+    await notificationStore.fetchUnreadCount()
     ElMessage.success('已全部标记为已读')
   }
 }

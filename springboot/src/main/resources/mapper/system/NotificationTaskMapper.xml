@@ -38,6 +38,14 @@
         SELECT * FROM notification_tasks WHERE id = #{id}
     </select>
 
+    <!-- 定时发布：待发送(1)且已到发送时间的任务 -->
+    <select id="findPending" resultMap="BaseResultMap">
+        SELECT * FROM notification_tasks
+        WHERE status = 1 AND scheduled_at IS NOT NULL AND scheduled_at &lt;= #{now}
+        ORDER BY scheduled_at ASC
+        LIMIT 100
+    </select>
+
     <select id="findAll" resultMap="BaseResultMap">
         SELECT * FROM notification_tasks WHERE 1=1
         <if test="status != null">AND status = #{status}</if>

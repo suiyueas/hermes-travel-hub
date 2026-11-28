@@ -32,7 +32,15 @@
       <el-form-item label="目标类型">
         <el-select v-model="form.targetType">
           <el-option label="全部用户" value="all" />
+          <el-option label="指定会员等级" value="member" />
+          <el-option label="积分达到" value="points" />
+          <el-option label="最近注册用户" value="new" />
+          <el-option label="指定用户组" value="group" />
         </el-select>
+      </el-form-item>
+      <el-form-item v-if="form.targetType !== 'all'" label="目标条件">
+        <el-input v-model="form.targetCondition" :placeholder="conditionPlaceholder" />
+        <div class="form-tip">{{ conditionTip }}</div>
       </el-form-item>
       <el-form-item label="定时发送">
         <el-date-picker v-model="form.scheduledAt" type="datetime" placeholder="不选则立即发送" />
@@ -71,9 +79,24 @@ const types = [
   { label: '运营', value: 'operate' }, { label: 'AI', value: 'ai' }
 ]
 
+const conditionPlaceholder = computed(() => {
+  const map = {
+    member: '如：3（会员等级ID）',
+    points: '如：100（最低积分）',
+    new: '如：7（最近7天注册）',
+    group: '如：vip_group（用户组编码）'
+  }
+  return map[form.value.targetType] || '选填'
+})
+
+const conditionTip = computed(() => {
+  if (form.value.targetType === 'group') return '也可填写 JSON：{"memberLevelId":3,"minPoints":100,"registeredDays":7}'
+  return '支持单个数值，或 JSON 条件：{"role":"USER","memberLevelId":3}'
+})
+
 const form = ref({
   taskName: '', notificationType: 'operate', priority: 'P2',
-  title: '', content: '', jumpUrl: '', targetType: 'all', scheduledAt: null,
+  title: '', content: '', jumpUrl: '', targetType: 'all', targetCondition: '', scheduledAt: null,
   status: 0
 })
 
@@ -92,6 +115,7 @@ onMounted(async () => {
           content: t.content || '',
           jumpUrl: t.jumpUrl || '',
           targetType: t.targetType || 'all',
+          targetCondition: t.targetCondition || '',
           scheduledAt: t.scheduledAt || null,
           status: t.status
         }
@@ -115,6 +139,7 @@ async function handleSave() {
     content: f.content,
     jumpUrl: f.jumpUrl,
     targetType: f.targetType,
+    targetCondition: f.targetCondition || null,
     scheduledAt: f.scheduledAt ? new Date(f.scheduledAt).toISOString() : null
   }
 
@@ -133,14 +158,16 @@ async function handleExecute() {
     // 编辑模式：先更新再执行
     await updateTask(route.params.id, {
       taskName: f.taskName, notificationType: f.notificationType, priority: f.priority,
-      title: f.title, content: f.content, jumpUrl: f.jumpUrl, targetType: f.targetType
+      title: f.title, content: f.content, jumpUrl: f.jumpUrl,
+      targetType: f.targetType, targetCondition: f.targetCondition || null
     })
     await executeTask(route.params.id)
     ElMessage.success('发送成功')
   } else {
     const res = await createTask({
       taskName: f.taskName, notificationType: f.notificationType, priority: f.priority,
-      title: f.title, content: f.content, jumpUrl: f.jumpUrl, targetType: f.targetType,
+      title: f.title, content: f.content, jumpUrl: f.jumpUrl,
+      targetType: f.targetType, targetCondition: f.targetCondition || null,
       scheduledAt: null, status: 0
     })
     if (res.data) {
@@ -156,4 +183,5 @@ async function handleExecute() {
 .admin-notif-form { padding: 20px; }
 .page-toolbar { margin-bottom: 20px; }
 .page-toolbar h2 { margin: 0; font-size: 20px; }
+.form-tip { margin-top: 6px; font-size: 12px; color: #909399; line-height: 1.5; }
 </style>

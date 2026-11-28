@@ -3,8 +3,10 @@ package com.touristattraction.controller;
 import com.touristattraction.entity.Trip;
 import com.touristattraction.entity.dto.TripAdjustDTO;
 import com.touristattraction.entity.dto.TripGenerateDTO;
+import com.touristattraction.service.SubscriptionService;
 import com.touristattraction.service.TripService;
 import com.touristattraction.system.domain.Result;
+import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.utils.SecurityUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,10 +24,21 @@ import java.util.List;
 public class TripController {
 
     private final TripService tripService;
+    private final SubscriptionService subscriptionService;
 
     @PostMapping("/generate")
     public Result<Trip> generateTrip(@Valid @RequestBody TripGenerateDTO dto) {
-        return Result.success(tripService.generateTrip(SecurityUtil.getCurrentUserId(), dto));
+        Long userId = SecurityUtil.getCurrentUserId();
+        // 订阅配额拦截：免费用户每天 3 次行程生成
+        if (userId != null && !subscriptionService.checkFeatureAccess(userId, "trip_generate")) {
+            throw new BusinessException(429,
+                    "今日行程生成次数已用完（免费版每天 3 次），升级会员后可继续使用。");
+        }
+        if (userId != null) {
+            subscriptionService.incrementUsage(userId, "trip", 1);
+            subscriptionService.recordUsage(userId, "行程生成");
+        }
+        return Result.success(tripService.generateTrip(userId, dto));
     }
 
     @GetMapping("/{id}")

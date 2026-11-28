@@ -1,6 +1,7 @@
 package com.touristattraction.system.exception;
 
 import com.touristattraction.system.domain.Result;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -20,8 +21,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
-    public Result<Void> handleBusinessException(BusinessException e) {
+    public Result<Void> handleBusinessException(BusinessException e, HttpServletResponse response) {
         log.warn("业务异常: {}", e.getMessage());
+        // 让 403/404 等业务错误同时体现在 HTTP 状态码上，前端与接口测试都能正确识别
+        Integer code = e.getCode();
+        if (code != null && (code == 400 || code == 401 || code == 403 || code == 404 || code == 429)) {
+            response.setStatus(code);
+        }
         return Result.error(e.getCode(), e.getMessage());
     }
 

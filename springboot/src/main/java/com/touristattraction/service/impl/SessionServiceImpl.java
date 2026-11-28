@@ -65,11 +65,8 @@ public class SessionServiceImpl implements SessionService {
     }
 
     @Override
-    public SessionDetailVO getSessionDetail(Long id) {
-        ChatConversation conv = conversationMapper.findById(id);
-        if (conv == null) {
-            throw new BusinessException(404, "会话不存在");
-        }
+    public SessionDetailVO getSessionDetail(Long userId, Long id) {
+        ChatConversation conv = getOwnedConversation(userId, id);
 
         SessionDetailVO vo = new SessionDetailVO();
         vo.setId(conv.getId());
@@ -120,29 +117,24 @@ public class SessionServiceImpl implements SessionService {
 
     @Override
     @Transactional
-    public void renameSession(Long id, String title) {
-        ChatConversation conv = conversationMapper.findById(id);
-        if (conv == null) {
-            throw new BusinessException(404, "会话不存在");
-        }
+    public void renameSession(Long userId, Long id, String title) {
+        ChatConversation conv = getOwnedConversation(userId, id);
         conv.setTitle(title);
         conversationMapper.update(conv);
     }
 
     @Override
     @Transactional
-    public void deleteSession(Long id) {
-        ChatConversation conv = conversationMapper.findById(id);
-        if (conv == null) {
-            throw new BusinessException(404, "会话不存在");
-        }
+    public void deleteSession(Long userId, Long id) {
+        getOwnedConversation(userId, id);
         // 级联删除消息（通过外键 ON DELETE CASCADE）
         conversationMapper.deleteById(id);
     }
 
     @Override
     @Transactional
-    public ChatMessage addMessage(Long conversationId, String role, String content, String metadata) {
+    public ChatMessage addMessage(Long userId, Long conversationId, String role, String content, String metadata) {
+        getOwnedConversation(userId, conversationId);
         ChatMessage msg = new ChatMessage();
         msg.setConversationId(conversationId);
         msg.setRole(role);
@@ -153,8 +145,24 @@ public class SessionServiceImpl implements SessionService {
     }
 
     @Override
-    public List<ChatMessage> getMessages(Long conversationId) {
+    public List<ChatMessage> getMessages(Long userId, Long conversationId) {
+        getOwnedConversation(userId, conversationId);
         return messageMapper.findByConversationId(conversationId);
+    }
+
+    /**
+     * 校验会话归属，防止越权读取/修改/删除他人会话。
+     * 与 AiGuideServiceImpl 的 checkSessionOwner 保持一致。
+     */
+    private ChatConversation getOwnedConversation(Long userId, Long sessionId) {
+        ChatConversation conv = conversationMapper.findById(sessionId);
+        if (conv == null) {
+            throw new BusinessException(404, "会话不存在");
+        }
+        if (userId == null || !java.util.Objects.equals(conv.getUserId(), userId)) {
+            throw new BusinessException(403, "无权访问该会话");
+        }
+        return conv;
     }
 
     @Override

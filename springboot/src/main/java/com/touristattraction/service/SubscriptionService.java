@@ -38,6 +38,12 @@ public interface SubscriptionService {
     void incrementUsage(Long userId, String featureType, int amount);
 
     /**
+     * 记录一次功能调用到 ai_logs，便于统计与审计。
+     * @param functionName 日志中的功能模块名，如 "AI导游"、"行程生成"
+     */
+    void recordUsage(Long userId, String functionName);
+
+    /**
      * 创建订阅
      */
     UserSubscription createSubscription(Long userId, String planCode, String paymentMethod);

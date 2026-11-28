@@ -294,6 +294,14 @@
         </Transition>
       </Teleport>
     </template>
+
+    <template v-else-if="!loading">
+      <div class="detail-empty">
+        <h2>内容不存在或已被删除</h2>
+        <p>这条游记可能已经下架，去社区看看吧。</p>
+        <button class="empty-back-btn" @click="router.push('/travelogues')">返回游记列表</button>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -1688,4 +1696,22 @@ onUnmounted(() => {
 
   .guess-grid { grid-template-columns: 1fr 1fr; }
 }
+
+.detail-empty {
+  min-height: 50vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  color: var(--c-text, #0D0B09);
+}
+.detail-empty h2 { margin: 0; font-size: 22px; }
+.detail-empty p { margin: 0; color: var(--c-text-sub, #8A817B); font-size: 14px; }
+.empty-back-btn {
+  margin-top: 10px; padding: 10px 22px; border-radius: 100px; border: 1px solid var(--c-accent, #C8553D);
+  background: transparent; color: var(--c-accent, #C8553D); cursor: pointer; font-size: 14px;
+}
+.empty-back-btn:hover { background: var(--c-accent, #C8553D); color: #fff; }
 </style>

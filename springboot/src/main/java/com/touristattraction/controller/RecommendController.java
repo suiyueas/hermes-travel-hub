@@ -4,7 +4,9 @@ import com.touristattraction.entity.dto.RecommendChatDTO;
 import com.touristattraction.entity.dto.SpotQueryDTO;
 import com.touristattraction.entity.vo.SpotVO;
 import com.touristattraction.service.RecommendService;
+import com.touristattraction.service.SubscriptionService;
 import com.touristattraction.system.domain.Result;
+import com.touristattraction.system.utils.QuotaUtil;
 import com.touristattraction.system.utils.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -22,6 +24,7 @@ import java.util.Map;
 public class RecommendController {
 
     private final RecommendService recommendService;
+    private final SubscriptionService subscriptionService;
 
     /**
      * 对话式推荐（SSE 流式）
@@ -29,6 +32,13 @@ public class RecommendController {
     @PostMapping("/chat")
     public SseEmitter chatRecommend(@RequestBody RecommendChatDTO dto) {
         Long userId = SecurityUtil.getCurrentUserId();
+        // 订阅配额拦截：与 AI 导游共用每日 AI 次数
+        if (userId != null && !subscriptionService.checkFeatureAccess(userId, "ai_chat")) {
+            return QuotaUtil.quotaDeniedSse("AI 推荐对话", 10);
+        }
+        if (userId != null) {
+            subscriptionService.incrementUsage(userId, "ai", 1);
+        }
         return recommendService.chatRecommend(dto, userId);
     }
 

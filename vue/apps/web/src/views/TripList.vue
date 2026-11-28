@@ -377,6 +377,29 @@
               </div>
 
               <div class="form-group">
+                <label>旅行偏好（可多选）</label>
+                <div class="preference-chips">
+                  <button
+                    v-for="tag in preferenceOptions"
+                    :key="tag"
+                    type="button"
+                    class="preference-chip"
+                    :class="{ active: selectedPreferences.includes(tag) }"
+                    @click="togglePreference(tag)"
+                  >{{ tag }}</button>
+                </div>
+              </div>
+
+              <div v-if="showPreferenceConfirm" class="preference-confirm">
+                <div class="confirm-title">小理确认一下你的需求</div>
+                <p>{{ preferenceSummary() }}</p>
+                <div class="confirm-actions">
+                  <button class="confirm-edit" @click="showPreferenceConfirm = false; preferenceConfirmed = false">修改</button>
+                  <button class="confirm-ok" @click="preferenceConfirmed = true; showPreferenceConfirm = false; doGenerate()">就按这个生成</button>
+                </div>
+              </div>
+
+              <div class="form-group">
                 <label>偏好描述</label>
                 <textarea
                   v-model="generateForm.preferences"
@@ -409,7 +432,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getTrips, generateTrip, deleteTrip as apiDeleteTrip } from '@tourist/api/trip'
 import { ElMessage } from 'element-plus'
@@ -459,6 +482,51 @@ const generateForm = reactive({
   preferences: '',
   style: 'compact'
 })
+
+// 需求澄清：可多选的旅行偏好标签（借鉴马蜂窝 AI 路书 / 去哪儿偏好标签）
+const preferenceOptions = [
+  '自然风光', '历史人文', '美食探店', '亲子友好',
+  '避人潮', '拍照打卡', '轻松慢游', '深度体验'
+]
+const selectedPreferences = ref([])
+const preferenceConfirmed = ref(false)
+const showPreferenceConfirm = ref(false)
+
+function togglePreference(tag) {
+  const idx = selectedPreferences.value.indexOf(tag)
+  if (idx >= 0) selectedPreferences.value.splice(idx, 1)
+  else selectedPreferences.value.push(tag)
+}
+
+function resetGenerateState() {
+  selectedPreferences.value = []
+  preferenceConfirmed.value = false
+  showPreferenceConfirm.value = false
+  generateForm.preferences = ''
+}
+
+const quickDestination = ref('')
+watch(showGenerateDialog, (open) => {
+  if (open) {
+    resetGenerateState()
+    if (quickDestination.value) {
+      generateForm.preferences = `我想去${quickDestination.value}旅游`
+      quickDestination.value = ''
+    }
+  }
+})
+
+function preferenceSummary() {
+  const parts = [
+    `${generateForm.days}天`,
+    `${generateForm.peopleCount}人`,
+    `预算¥${generateForm.totalBudget.toLocaleString()}`,
+    generateForm.style === 'compact' ? '紧凑节奏' : '悠闲节奏'
+  ]
+  if (selectedPreferences.value.length) parts.push(selectedPreferences.value.join('、'))
+  if (generateForm.preferences.trim()) parts.push(generateForm.preferences.trim())
+  return parts.join(' · ')
+}
 
 // 今天日期（用于日期选择器最小值）
 const today = new Date().toISOString().split('T')[0]
@@ -696,7 +764,7 @@ async function handleDelete() {
 
 // 快速创建（热门目的地）
 function quickCreate(destination) {
-  generateForm.preferences = `我想去${destination}旅游`
+  quickDestination.value = destination
   showGenerateDialog.value = true
 }
 
@@ -713,8 +781,20 @@ onMounted(async () => {
 })
 
 async function handleGenerate() {
+  // 第一步：需求澄清。先复述偏好让用户确认，避免 AI 误解意图
+  if (!preferenceConfirmed.value) {
+    showPreferenceConfirm.value = true
+    return
+  }
+  await doGenerate()
+}
+
+async function doGenerate() {
   generating.value = true
   try {
+    // 把选中的标签并入偏好描述，作为 AI 生成的显式约束
+    const tagText = selectedPreferences.value.join('，')
+    generateForm.preferences = [tagText, generateForm.preferences].filter(Boolean).join('，')
     const res = await generateTrip(generateForm)
     ElMessage.success('行程生成成功')
     showGenerateDialog.value = false
@@ -1724,6 +1804,68 @@ async function handleGenerate() {
 .form-group textarea::placeholder {
   color: var(--c-text3);
 }
+
+/* 需求澄清：偏好标签与确认卡 */
+.preference-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preference-chip {
+  padding: 7px 14px;
+  border: 1px solid var(--c-border2, rgba(13, 11, 9, 0.15));
+  border-radius: 100px;
+  background: none;
+  color: var(--c-text2, #5A5550);
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.preference-chip:hover { border-color: var(--c-accent); color: var(--c-accent); }
+.preference-chip.active {
+  background: var(--c-accent);
+  border-color: var(--c-accent);
+  color: #fff;
+}
+
+.preference-confirm {
+  margin: 4px 0 18px;
+  padding: 16px 18px;
+  border: 1px solid rgba(212, 133, 106, 0.35);
+  border-radius: var(--radius-sm);
+  background: rgba(212, 133, 106, 0.06);
+}
+
+.confirm-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--c-text);
+  margin-bottom: 6px;
+}
+
+.preference-confirm p {
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--c-text2, #5A5550);
+  margin-bottom: 12px;
+}
+
+.confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
+.confirm-edit, .confirm-ok {
+  padding: 7px 18px;
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+}
+.confirm-edit { border: 1px solid var(--c-border2, rgba(13, 11, 9, 0.15)); background: #fff; color: var(--c-text2); }
+.confirm-ok { border: none; background: var(--c-accent); color: #fff; }
+.confirm-ok:hover { background: var(--c-accent2, #E8A87C); }
 
 .style-cards {
   display: flex;

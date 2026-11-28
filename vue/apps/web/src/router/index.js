@@ -21,26 +21,30 @@ const routes = [
     children: [
       { path: '', name: 'Home', component: () => import('../views/Home.vue'), meta: { public: true } },
       { path: 'spots', name: 'SpotList', component: () => import('../views/SpotList.vue'), meta: { public: true } },
-      { path: 'spots/:id', name: 'SpotDetail', component: () => import('../views/SpotDetail.vue'), meta: { public: true } },
+      { path: 'spots/:id', name: 'SpotDetail', component: () => import('../views/SpotDetail.vue'), meta: { public: true, hideFooter: true } },
       { path: 'trips', name: 'TripList', component: () => import('../views/TripList.vue') },
       { path: 'trips/:id', name: 'TripDetail', component: () => import('../views/TripDetail.vue') },
       { path: 'travelogues', name: 'TravelogueList', component: () => import('../views/TravelogueList.vue'), meta: { public: true } },
       { path: 'travelogues/create', name: 'TravelogueCreate', component: () => import('../views/TravelogueForm.vue') },
       { path: 'travelogues/edit/:id', name: 'TravelogueEdit', component: () => import('../views/TravelogueForm.vue') },
-      { path: 'travelogues/:id', name: 'TravelogueDetail', component: () => import('../views/TravelogueDetail.vue'), meta: { public: true } },
+      { path: 'travelogues/:id', name: 'TravelogueDetail', component: () => import('../views/TravelogueDetail.vue'), meta: { public: true, hideFooter: true } },
       { path: 'my-travelogues', name: 'MyTravelogues', component: () => import('../views/MyTravelogues.vue') },
       { path: 'favorites', name: 'FavoriteList', component: () => import('../views/FavoriteList.vue') },
       { path: 'profile', name: 'Profile', component: () => import('../views/Profile.vue') },
       { path: 'member-center', name: 'MemberCenter', component: () => import('../views/MemberCenter.vue') },
       { path: 'ai-chat', name: 'AiChat', component: () => import('../views/AiChat.vue'), meta: { public: true } },
-      { path: 'ai-guide', name: 'AiGuide', component: () => import('../views/AiGuide.vue'), meta: { public: true } },
+      { path: 'ai-guide', name: 'AiGuide', component: () => import('../views/AiGuide.vue') },
       { path: 'foods', name: 'FoodList', component: () => import('../views/FoodList.vue'), meta: { public: true } },
-      { path: 'foods/:id', name: 'FoodDetail', component: () => import('../views/FoodDetail.vue'), meta: { public: true } },
+      { path: 'foods/:id', name: 'FoodDetail', component: () => import('../views/FoodDetail.vue'), meta: { public: true, hideFooter: true } },
       { path: 'cultures', name: 'CultureList', component: () => import('../views/CultureList.vue'), meta: { public: true } },
-      { path: 'cultures/:id', name: 'CultureDetail', component: () => import('../views/CultureDetail.vue'), meta: { public: true } },
+      { path: 'cultures/:id', name: 'CultureDetail', component: () => import('../views/CultureDetail.vue'), meta: { public: true, hideFooter: true } },
       { path: 'search', name: 'SearchResult', component: () => import('../views/SearchResult.vue'), meta: { public: true } },
       { path: 'notifications', name: 'NotificationCenter', component: () => import('../views/NotificationCenter.vue') },
-      { path: 'notifications/settings', name: 'NotificationSetting', component: () => import('../views/NotificationSetting.vue') }
+      { path: 'notifications/settings', name: 'NotificationSetting', component: () => import('../views/NotificationSetting.vue') },
+      // 通知跳转落地页：历史数据里的 /orders、/promotion、/travel-notes 地址
+      { path: 'orders/:orderNo', name: 'OrderDetail', component: () => import('../views/OrderDetail.vue') },
+      { path: 'promotion/:id', name: 'PromotionDetail', component: () => import('../views/PromotionDetail.vue') },
+      { path: 'travel-notes/:id', redirect: (to) => ({ name: 'TravelogueDetail', params: { id: to.params.id } }) }
     ]
   },
   { path: '/:pathMatch(.*)*', redirect: '/' }

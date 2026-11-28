@@ -41,7 +41,7 @@ public class SessionController {
      */
     @GetMapping("/{id}")
     public Result<SessionDetailVO> getSessionDetail(@PathVariable Long id) {
-        return Result.success(sessionService.getSessionDetail(id));
+        return Result.success(sessionService.getSessionDetail(SecurityUtil.getCurrentUserId(), id));
     }
 
     /**
@@ -61,7 +61,7 @@ public class SessionController {
      */
     @PutMapping("/{id}")
     public Result<Void> renameSession(@PathVariable Long id, @RequestBody Map<String, String> body) {
-        sessionService.renameSession(id, body.get("title"));
+        sessionService.renameSession(SecurityUtil.getCurrentUserId(), id, body.get("title"));
         return Result.success();
     }
 
@@ -70,7 +70,7 @@ public class SessionController {
      */
     @DeleteMapping("/{id}")
     public Result<Void> deleteSession(@PathVariable Long id) {
-        sessionService.deleteSession(id);
+        sessionService.deleteSession(SecurityUtil.getCurrentUserId(), id);
         return Result.success();
     }
 
@@ -79,7 +79,7 @@ public class SessionController {
      */
     @GetMapping("/{id}/messages")
     public Result<List<ChatMessage>> getMessages(@PathVariable Long id) {
-        return Result.success(sessionService.getMessages(id));
+        return Result.success(sessionService.getMessages(SecurityUtil.getCurrentUserId(), id));
     }
 
     /**
@@ -90,6 +90,6 @@ public class SessionController {
         String role = body.get("role");
         String content = body.get("content");
         String metadata = body.get("metadata");
-        return Result.success(sessionService.addMessage(id, role, content, metadata));
+        return Result.success(sessionService.addMessage(SecurityUtil.getCurrentUserId(), id, role, content, metadata));
     }
 }
