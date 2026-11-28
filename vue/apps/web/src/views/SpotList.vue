@@ -98,55 +98,102 @@
       </div>
     </nav>
 
-    <!-- 排序栏 -->
+    <!-- 排序栏 + 视图切换 -->
     <div v-if="!searchQuery" class="filter-bar">
       <div class="sort-tabs">
         <button v-for="sort in sortOptions" :key="sort.value" class="sort-btn" :class="{ active: activeSort === sort.value }" @click="activeSort = sort.value">{{ sort.label }}</button>
+      </div>
+      <div class="view-switch" role="group" aria-label="视图切换">
+        <button class="view-btn" :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+          列表
+        </button>
+        <button class="view-btn" :class="{ active: viewMode === 'map' }" @click="viewMode = 'map'">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+          地图
+        </button>
       </div>
     </div>
 
     <!-- 内容列表 -->
     <section v-if="!searchQuery" class="content-section">
-      <div class="content-grid">
-        <template v-if="loading">
-          <div v-for="i in 6" :key="i" class="card skeleton-card"><div class="card-img shimmer"></div><div class="card-body"><div class="skeleton-line shimmer"></div></div></div>
-        </template>
-
-        <template v-else-if="activeModule === 'spots'">
-          <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goSpotDetail(item.id)">
-            <div class="card-img"><img :src="getImage(item)" :alt="item.name" loading="lazy" /><span class="card-badge spot-badge">{{ getSpotBadge(item) }}</span><span v-if="item.ticketPrice !== undefined" class="card-price" :class="{ free: item.ticketPrice === 0 }">{{ item.ticketPrice === 0 ? '免费' : '¥' + item.ticketPrice }}</span></div>
-            <div class="card-body">
-              <h3 class="card-name">{{ item.name }}</h3>
-              <p class="card-location">{{ item.city }}</p>
-              <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.visitCount || 0 }}人去过</span></div>
+      <!-- 地图视图：与列表共用同一份筛选结果，筛选条件实时同步 -->
+      <template v-if="viewMode === 'map'">
+        <div class="map-filter-bar">
+          <span class="map-filter-text">当前：{{ moduleLabel }} · {{ activeTag === '全部' ? '全部分类' : activeTag }} · {{ sortLabel }}</span>
+          <button class="map-filter-reset" @click="resetFilters">清除筛选</button>
+        </div>
+        <div class="map-layout">
+          <PoiMap
+            :points="mapPoints"
+            :active-id="activePoiId"
+            height="520px"
+            :empty-text="mapLoading ? '正在解析坐标...' : '当前筛选结果暂无坐标数据'"
+            @select="onMapSelect"
+          />
+          <div class="map-side-list">
+            <div
+              v-for="item in currentItems"
+              :key="item.id"
+              class="map-list-item"
+              :class="{ active: activePoiId === poiKey(activeModule, item.id) }"
+              :data-poi-id="poiKey(activeModule, item.id)"
+              @click="onListItemSelect(item)"
+            >
+              <img :src="getImage(item)" :alt="item.name || item.title" loading="lazy" />
+              <div class="map-list-info">
+                <span class="map-list-name">{{ item.name || item.title }}</span>
+                <span class="map-list-meta">{{ item.city || item.region || item.category || '—' }}<template v-if="item.rating"> · ★ {{ item.rating.toFixed(1) }}</template></span>
+              </div>
+              <button class="map-list-go" @click.stop="goModuleDetail(item)">查看</button>
             </div>
+            <div v-if="!loading && currentItems.length === 0" class="map-list-empty">暂无匹配结果</div>
           </div>
-        </template>
+        </div>
+      </template>
 
-        <template v-else-if="activeModule === 'foods'">
-          <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goFoodDetail(item.id)">
-            <div class="card-img"><img :src="getImage(item)" :alt="item.name" loading="lazy" /><span class="card-badge food-badge">{{ item.city || '特色' }}</span></div>
-            <div class="card-body">
-              <h3 class="card-name">{{ item.name }}</h3>
-              <p class="card-location">{{ item.city }} · {{ item.flavor || '地方特色' }}</p>
-              <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.eatCount || 0 }}人吃过</span></div>
+      <template v-else>
+        <div class="content-grid">
+          <template v-if="loading">
+            <div v-for="i in 6" :key="i" class="card skeleton-card"><div class="card-img shimmer"></div><div class="card-body"><div class="skeleton-line shimmer"></div></div></div>
+          </template>
+
+          <template v-else-if="activeModule === 'spots'">
+            <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goSpotDetail(item.id)">
+              <div class="card-img"><img :src="getImage(item)" :alt="item.name" loading="lazy" /><span class="card-badge spot-badge">{{ getSpotBadge(item) }}</span><span v-if="item.ticketPrice !== undefined" class="card-price" :class="{ free: item.ticketPrice === 0 }">{{ item.ticketPrice === 0 ? '免费' : '¥' + item.ticketPrice }}</span></div>
+              <div class="card-body">
+                <h3 class="card-name">{{ item.name }}</h3>
+                <p class="card-location">{{ item.city }}</p>
+                <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.visitCount || 0 }}人去过</span></div>
+              </div>
             </div>
-          </div>
-        </template>
+          </template>
 
-        <template v-else-if="activeModule === 'cultures'">
-          <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goCultureDetail(item.id)">
-            <div class="card-img"><img :src="getImage(item)" :alt="item.title" loading="lazy" /><span class="card-badge culture-badge">{{ item.category || '非遗' }}</span></div>
-            <div class="card-body">
-              <h3 class="card-name">{{ item.title }}</h3>
-              <p class="card-location">{{ item.category }} · {{ item.region || '中国' }}</p>
-              <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.views || 0 }}人体验</span></div>
+          <template v-else-if="activeModule === 'foods'">
+            <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goFoodDetail(item.id)">
+              <div class="card-img"><img :src="getImage(item)" :alt="item.name" loading="lazy" /><span class="card-badge food-badge">{{ item.city || '特色' }}</span></div>
+              <div class="card-body">
+                <h3 class="card-name">{{ item.name }}</h3>
+                <p class="card-location">{{ item.city }} · {{ item.flavor || '地方特色' }}</p>
+                <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.eatCount || 0 }}人吃过</span></div>
+              </div>
             </div>
-          </div>
-        </template>
+          </template>
 
-        <div v-if="!loading && currentItems.length === 0" class="empty-state"><p>暂无相关数据</p></div>
-      </div>
+          <template v-else-if="activeModule === 'cultures'">
+            <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goCultureDetail(item.id)">
+              <div class="card-img"><img :src="getImage(item)" :alt="item.title" loading="lazy" /><span class="card-badge culture-badge">{{ item.category || '非遗' }}</span></div>
+              <div class="card-body">
+                <h3 class="card-name">{{ item.title }}</h3>
+                <p class="card-location">{{ item.category }} · {{ item.region || '中国' }}</p>
+                <div class="card-meta"><span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span><span class="card-count">{{ item.views || 0 }}人体验</span></div>
+              </div>
+            </div>
+          </template>
+
+          <div v-if="!loading && currentItems.length === 0" class="empty-state"><p>暂无相关数据</p></div>
+        </div>
+      </template>
 
       <div class="load-more" v-if="currentItems.length > 0">
         <div v-if="loading" class="loading-spinner"><div class="spinner"></div><span>加载中...</span></div>
@@ -158,11 +205,13 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { searchSpots } from '@tourist/api/spot'
 import { searchFoods } from '@tourist/api/food'
 import { searchCultures } from '@tourist/api/culture'
+import PoiMap from '../components/PoiMap.vue'
+import { buildPoiPoints, poiKey } from '../utils/poi'
 
 const router = useRouter()
 
@@ -220,13 +269,22 @@ const currentItems = ref([])
 const pageNum = ref(1)
 const total = ref(0)
 
+const viewMode = ref('list')
+const activePoiId = ref(null)
+const mapPoints = ref([])
+const mapLoading = ref(false)
+let mapRefreshSeq = 0
+
 const currentTags = computed(() => moduleTags[activeModule.value] || [])
+const moduleLabel = computed(() => modules.find(m => m.key === activeModule.value)?.name || '')
+const sortLabel = computed(() => sortOptions.find(s => s.value === activeSort.value)?.label || '综合')
 const hasSearchResults = computed(() => searchResults.value.spots.length > 0 || searchResults.value.foods.length > 0 || searchResults.value.cultures.length > 0)
 const totalResults = computed(() => searchResults.value.spots.length + searchResults.value.foods.length + searchResults.value.cultures.length)
 
 function switchModule(key) {
   activeModule.value = key
   activeTag.value = '全部'
+  activePoiId.value = null
   pageNum.value = 1
   currentItems.value = []
   noMore.value = false
@@ -235,6 +293,7 @@ function switchModule(key) {
 
 function selectTag(tag) {
   activeTag.value = tag
+  activePoiId.value = null
   pageNum.value = 1
   currentItems.value = []
   noMore.value = false
@@ -279,6 +338,58 @@ function loadMore() {
   if (loading.value || noMore.value) return
   pageNum.value++
   loadModuleData(true)
+}
+
+// 地图点位由当前筛选结果派生，筛选/分页变化后自动刷新
+async function refreshMapPoints() {
+  if (viewMode.value !== 'map') return
+  const seq = ++mapRefreshSeq
+  mapLoading.value = true
+  try {
+    const points = await buildPoiPoints(currentItems.value, activeModule.value)
+    if (seq === mapRefreshSeq) mapPoints.value = points
+  } catch (e) {
+    console.error('Map points error:', e)
+    if (seq === mapRefreshSeq) mapPoints.value = []
+  } finally {
+    if (seq === mapRefreshSeq) mapLoading.value = false
+  }
+}
+watch([viewMode, currentItems, activeModule, activeSort], refreshMapPoints)
+
+function scrollSideListTo(rawId) {
+  nextTick(() => {
+    const key = poiKey(activeModule.value, rawId)
+    const el = document.querySelector(`[data-poi-id="${key}"]`)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  })
+}
+
+// 地图 → 列表：点击 marker 高亮并滚动到对应的卡片
+function onMapSelect(point) {
+  activePoiId.value = point.id
+  scrollSideListTo(point.rawId)
+}
+
+// 列表 → 地图：点击卡片定位并高亮对应 marker
+function onListItemSelect(item) {
+  activePoiId.value = poiKey(activeModule.value, item.id)
+}
+
+function goModuleDetail(item) {
+  if (activeModule.value === 'spots') goSpotDetail(item.id)
+  else if (activeModule.value === 'foods') goFoodDetail(item.id)
+  else goCultureDetail(item.id)
+}
+
+function resetFilters() {
+  activeTag.value = '全部'
+  activeSort.value = 'default'
+  activePoiId.value = null
+  pageNum.value = 1
+  currentItems.value = []
+  noMore.value = false
+  loadModuleData()
 }
 
 function handleSearch() {
@@ -415,11 +526,32 @@ onUnmounted(() => { window.removeEventListener('scroll', onScroll) })
 .tab-item:hover { border-color: var(--primary); color: var(--primary); }
 .tab-item.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 
-.filter-bar { margin-bottom: 20px; }
+.filter-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
 .sort-tabs { display: inline-flex; gap: 4px; background: #fff; border-radius: 100px; padding: 4px; border: 1px solid rgba(0,0,0,0.06); }
 .sort-btn { font-size: 13px; color: #9A9590; background: none; border: none; border-radius: 100px; padding: 6px 16px; cursor: pointer; }
 .sort-btn:hover { color: #1A1614; }
 .sort-btn.active { background: var(--primary); color: #fff; }
+
+.view-switch { display: inline-flex; gap: 2px; background: #fff; border-radius: 100px; padding: 4px; border: 1px solid rgba(0,0,0,0.06); }
+.view-btn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #9A9590; background: none; border: none; border-radius: 100px; padding: 6px 14px; cursor: pointer; transition: all .2s; }
+.view-btn:hover { color: #1A1614; }
+.view-btn.active { background: var(--primary); color: #fff; }
+
+.map-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.map-filter-text { font-size: 13px; color: #9A9590; }
+.map-filter-reset { font-size: 13px; color: var(--primary); background: none; border: none; cursor: pointer; }
+.map-filter-reset:hover { text-decoration: underline; }
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.map-side-list { max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; scrollbar-width: thin; }
+.map-list-item { display: flex; align-items: center; gap: 10px; padding: 10px; background: #fff; border: 1px solid rgba(0,0,0,.05); border-radius: 14px; cursor: pointer; transition: all .2s; }
+.map-list-item:hover { box-shadow: 0 4px 14px rgba(0,0,0,.07); }
+.map-list-item.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(200,85,61,.12); }
+.map-list-item img { width: 48px; height: 48px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.map-list-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.map-list-name { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-list-meta { font-size: 12px; color: #9A9590; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-list-go { font-size: 12px; color: var(--primary); background: none; border: none; cursor: pointer; flex-shrink: 0; }
+.map-list-empty { text-align: center; padding: 60px 0; color: #9A9590; font-size: 14px; }
 
 .content-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .card { background: #fff; border-radius: 20px; overflow: hidden; cursor: pointer; transition: all 0.35s; border: 1px solid rgba(0,0,0,0.04); }
@@ -453,7 +585,11 @@ onUnmounted(() => { window.removeEventListener('scroll', onScroll) })
 .load-more-btn { padding: 10px 32px; border-radius: 100px; border: 1px solid rgba(0,0,0,0.1); background: #fff; cursor: pointer; }
 .load-more-btn:hover { border-color: var(--primary); color: var(--primary); }
 
-@media (max-width: 900px) { .content-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 900px) {
+  .content-grid { grid-template-columns: repeat(2, 1fr); }
+  .map-layout { grid-template-columns: 1fr; }
+  .map-side-list { max-height: 300px; }
+}
 @media (max-width: 640px) {
   .explore-page { padding: 0 16px 60px; }
   .modules-grid { gap: 10px; }

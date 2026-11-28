@@ -58,10 +58,66 @@
           </button>
         </div>
       </div>
+
+      <!-- 列表 / 地图切换 -->
+      <div class="view-switch-row">
+        <div class="view-switch" role="group" aria-label="视图切换">
+          <button class="view-btn" :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            列表
+          </button>
+          <button class="view-btn" :class="{ active: viewMode === 'map' }" @click="viewMode = 'map'">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+            地图
+          </button>
+        </div>
+        <span class="view-hint" v-if="viewMode === 'map'">美食按首个关联景点定位</span>
+      </div>
+    </div>
+
+    <!-- 地图视图：与瀑布流共用同一份筛选结果 -->
+    <div v-if="viewMode === 'map'" class="map-view">
+      <div class="map-filter-bar">
+        <span class="map-filter-text">当前：{{ query.city || '全部城市' }} · {{ activeFilter ? filterLabel : '全部发现' }}<template v-if="query.keyword"> · {{ query.keyword }}</template></span>
+        <button class="map-filter-reset" @click="resetFilters">清除筛选</button>
+      </div>
+      <div class="map-layout">
+        <PoiMap
+          :points="mapPoints"
+          :active-id="activePoiId"
+          height="520px"
+          :empty-text="mapLoading ? '正在解析坐标...' : '当前筛选结果暂无坐标数据'"
+          @select="onMapSelect"
+        />
+        <div class="map-side-list">
+          <div
+            v-for="food in foods"
+            :key="food.id"
+            class="map-list-item"
+            :class="{ active: activePoiId === poiKey('food', food.id) }"
+            :data-poi-id="poiKey('food', food.id)"
+            @click="onListItemSelect(food)"
+          >
+            <img :src="getImage(food)" :alt="food.name" loading="lazy" />
+            <div class="map-list-info">
+              <span class="map-list-name">{{ food.name }}</span>
+              <span class="map-list-meta">{{ food.city || '特色美食' }}</span>
+            </div>
+            <button
+              class="map-list-fav"
+              :class="{ active: favSet.has(`food_${food.id}`) }"
+              @click.stop="toggleFav(food)"
+              aria-label="收藏"
+            >♥</button>
+            <button class="map-list-go" @click.stop="goDetail(food.id)">查看</button>
+          </div>
+          <div v-if="!loading && foods.length === 0" class="map-list-empty">暂无匹配结果</div>
+        </div>
+      </div>
     </div>
 
     <!-- 双列瀑布流 -->
-    <div class="masonry-container" ref="masonryRef">
+    <div class="masonry-container" ref="masonryRef" v-else>
       <div class="masonry-col" v-for="col in 2" :key="col">
         <div
           v-for="(food, idx) in getColumnFoods(col - 1)"
@@ -141,7 +197,7 @@
     </div>
 
     <!-- 空状态 -->
-    <div v-if="!loading && foods.length === 0" class="empty-state">
+    <div v-if="viewMode === 'list' && !loading && foods.length === 0" class="empty-state">
       <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
         <path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/>
       </svg>
@@ -152,11 +208,13 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { searchFoods } from '@tourist/api/food'
 import { addFavoriteItem, removeFavoriteItem, checkFavoriteItem } from '@tourist/api/favorite'
 import { useUserStore } from '../stores/user'
+import PoiMap from '../components/PoiMap.vue'
+import { buildPoiPoints, poiKey } from '../utils/poi'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
@@ -168,6 +226,12 @@ const loading = ref(false)
 const noMore = ref(false)
 const favSet = ref(new Set())
 const activeFilter = ref('')
+
+const viewMode = ref('list')
+const activePoiId = ref(null)
+const mapPoints = ref([])
+const mapLoading = ref(false)
+let mapRefreshSeq = 0
 
 const hotCities = ['北京', '杭州', '成都', '重庆', '西安', '三亚', '丽江', '厦门']
 
@@ -184,6 +248,8 @@ const query = reactive({
   pageNum: 1,
   pageSize: 20
 })
+
+const filterLabel = computed(() => quickFilters.find(f => f.value === activeFilter.value)?.label || '')
 
 // 双列分配
 function getColumnFoods(colIdx) {
@@ -238,7 +304,50 @@ function loadMore() {
 function doSearch() {
   query.pageNum = 1
   noMore.value = false
+  activePoiId.value = null
   fetchFoods()
+}
+
+// 地图点位由当前筛选结果派生，筛选/分页变化后自动刷新
+async function refreshMapPoints() {
+  if (viewMode.value !== 'map') return
+  const seq = ++mapRefreshSeq
+  mapLoading.value = true
+  try {
+    const points = await buildPoiPoints(foods.value, 'food')
+    if (seq === mapRefreshSeq) mapPoints.value = points
+  } catch (e) {
+    console.error('Map points error:', e)
+    if (seq === mapRefreshSeq) mapPoints.value = []
+  } finally {
+    if (seq === mapRefreshSeq) mapLoading.value = false
+  }
+}
+watch([viewMode, foods], refreshMapPoints)
+
+function scrollSideListTo(foodId) {
+  nextTick(() => {
+    const el = document.querySelector(`[data-poi-id="${poiKey('food', foodId)}"]`)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  })
+}
+
+// 地图 → 列表：点击 marker 高亮并滚动到对应卡片
+function onMapSelect(point) {
+  activePoiId.value = point.id
+  scrollSideListTo(point.rawId)
+}
+
+// 列表 → 地图：点击卡片定位并高亮对应 marker
+function onListItemSelect(food) {
+  activePoiId.value = poiKey('food', food.id)
+}
+
+function resetFilters() {
+  query.keyword = ''
+  query.city = ''
+  activeFilter.value = ''
+  doSearch()
 }
 
 function toggleCity(city) {
@@ -370,6 +479,42 @@ onUnmounted(() => {
 .filter-tag.accent.active { background: #1A1614; border-color: #1A1614; }
 .tag-emoji { font-size: 14px; }
 
+/* ===== 视图切换 / 地图 ===== */
+.view-switch-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.view-switch { display: inline-flex; gap: 2px; background: #fff; border-radius: 100px; padding: 4px; border: 1px solid rgba(0,0,0,0.08); }
+.view-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-body); font-size: 13px; font-weight: 500;
+  color: #9A9590; background: none; border: none; border-radius: 100px;
+  padding: 6px 14px; cursor: pointer; transition: all .2s;
+}
+.view-btn:hover { color: #1A1614; }
+.view-btn.active { background: var(--primary); color: #fff; }
+.view-hint { font-family: var(--font-body); font-size: 12px; color: #B0A8A0; }
+
+.map-view { animation: revealUp 0.5s 0.1s both; }
+.map-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.map-filter-text { font-family: var(--font-body); font-size: 13px; color: #9A9590; }
+.map-filter-reset { font-family: var(--font-body); font-size: 13px; color: var(--primary); background: none; border: none; cursor: pointer; }
+.map-filter-reset:hover { text-decoration: underline; }
+.map-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+.map-side-list { max-height: 520px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 4px; scrollbar-width: thin; }
+.map-list-item {
+  display: flex; align-items: center; gap: 8px; padding: 8px;
+  background: #fff; border: 1px solid rgba(0,0,0,.05); border-radius: 14px;
+  cursor: pointer; transition: all .2s;
+}
+.map-list-item:hover { box-shadow: 0 4px 14px rgba(0,0,0,.07); }
+.map-list-item.active { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(200,85,61,.12); }
+.map-list-item img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+.map-list-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.map-list-name { font-family: var(--font-display); font-size: 14px; color: #1A1614; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-list-meta { font-family: var(--font-body); font-size: 12px; color: #9A9590; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-list-fav { font-size: 16px; color: #D8D2CB; background: none; border: none; cursor: pointer; flex-shrink: 0; }
+.map-list-fav.active { color: #E63946; }
+.map-list-go { font-family: var(--font-body); font-size: 12px; color: var(--primary); background: none; border: none; cursor: pointer; flex-shrink: 0; }
+.map-list-empty { text-align: center; padding: 60px 0; color: #9A9590; font-family: var(--font-body); font-size: 14px; }
+
 /* ===== 瀑布流 ===== */
 .masonry-container {
   display: flex; gap: 16px; animation: revealUp 0.5s 0.1s both;
@@ -485,6 +630,8 @@ onUnmounted(() => {
 /* ===== 响应式 ===== */
 @media (max-width: 640px) {
   .food-list-page { padding: 0 16px 60px; }
+  .map-layout { grid-template-columns: 1fr; }
+  .map-side-list { max-height: 300px; }
   .masonry-container { gap: 12px; }
   .card-body { padding: 10px 12px; }
   .card-name { font-size: 14px; }
