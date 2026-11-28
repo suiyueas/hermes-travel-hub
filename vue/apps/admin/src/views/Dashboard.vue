@@ -17,6 +17,57 @@
       </div>
     </div>
 
+    <!-- 图表化数据 -->
+    <div class="charts-row">
+      <div class="section-block chart-card">
+        <h3 class="section-title">近 7 天趋势</h3>
+        <div class="bar-chart">
+          <div v-for="point in trend" :key="point.day" class="bar-group">
+            <div class="bars">
+              <div class="bar user" :style="{ height: barHeight(point.users) }" :title="`新增用户 ${point.users}`" />
+              <div class="bar trip" :style="{ height: barHeight(point.trips) }" :title="`新建行程 ${point.trips}`" />
+            </div>
+            <span class="bar-label">{{ point.day }}</span>
+          </div>
+          <div v-if="!trend.length" class="empty-state">暂无趋势数据</div>
+        </div>
+        <div class="chart-legend">
+          <span><i class="legend-dot user" /> 新增用户</span>
+          <span><i class="legend-dot trip" /> 新建行程</span>
+        </div>
+      </div>
+
+      <div class="section-block chart-card">
+        <h3 class="section-title">留存与转化</h3>
+        <div class="metric-block">
+          <div class="metric-head"><span>新用户 7 日留存（估算）</span><strong>{{ retention.rate }}%</strong></div>
+          <div class="metric-bar"><div :style="{ width: retention.rate + '%' }" /></div>
+          <small>{{ retention.activeNewUsers }} / {{ retention.newUsers }} 人 · {{ retention.note }}</small>
+        </div>
+        <div class="metric-block">
+          <div class="metric-head"><span>收藏→行程转化（估算）</span><strong>{{ conversion.rate }}%</strong></div>
+          <div class="metric-bar conversion"><div :style="{ width: conversion.rate + '%' }" /></div>
+          <small>{{ conversion.convertedUsers }} / {{ conversion.favoriteUsers }} 位收藏用户创建过行程</small>
+        </div>
+      </div>
+
+      <div class="section-block chart-card">
+        <h3 class="section-title">AI 调用量</h3>
+        <div class="ai-metrics">
+          <div><span>今日</span><strong>{{ aiStats.today || 0 }}</strong></div>
+          <div><span>累计</span><strong>{{ aiStats.total || 0 }}</strong></div>
+        </div>
+        <div class="ai-daily">
+          <div v-for="d in aiStats.daily || []" :key="d.day" class="ai-daily-row">
+            <span>{{ d.day }}</span>
+            <div class="metric-bar"><div :style="{ width: aiBarWidth(d.count) }" /></div>
+            <strong>{{ d.count }}</strong>
+          </div>
+          <div v-if="!(aiStats.daily || []).length" class="empty-state">暂无调用记录</div>
+        </div>
+      </div>
+    </div>
+
     <!-- 快捷操作 -->
     <div class="section-block">
       <h3 class="section-title">
@@ -66,10 +117,9 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import request from '@tourist/api/request'
-import { getReviewStats } from '@tourist/api/adminReview'
+import { getAdminStats } from '@tourist/api/stats'
 
 const router = useRouter()
 
@@ -93,31 +143,34 @@ const quickLinks = [
 
 const todoItems = ref([])
 const activityLogs = ref([])
+const trend = ref([])
+const retention = ref({ rate: 0, activeNewUsers: 0, newUsers: 0, note: '' })
+const conversion = ref({ rate: 0, convertedUsers: 0, favoriteUsers: 0 })
+const aiStats = ref({ today: 0, total: 0, daily: [] })
+
+const maxTrend = computed(() => Math.max(1, ...trend.value.flatMap(p => [p.users || 0, p.trips || 0])))
+const maxAiDaily = computed(() => Math.max(1, ...(aiStats.value.daily || []).map(d => Number(d.count) || 0)))
+
+const barHeight = (value) => `${Math.max(3, (Number(value) || 0) / maxTrend.value * 100)}%`
+const aiBarWidth = (value) => `${Math.max(3, (Number(value) || 0) / maxAiDaily.value * 100)}%`
 
 onMounted(async () => {
   try {
-    const [foodsRes, spotsRes, culturesRes, traveloguesRes, reviewRes, usersRes] = await Promise.allSettled([
-      request.get('/foods', { params: { pageSize: 1 } }),
-      request.get('/spots', { params: { pageSize: 1 } }),
-      request.get('/cultures', { params: { pageSize: 1 } }),
-      request.get('/travelogue/published', { params: { pageSize: 1 } }),
-      getReviewStats().catch(() => ({ data: null })),
-      request.get('/admin/users', { params: { pageSize: 1 } }).catch(() => ({ data: null }))
-    ])
+    // 看板所有数据来自单一聚合接口，替换原先 6 个分散请求
+    const res = await getAdminStats()
+    const data = res.data || {}
+    const values = [data.spotCount, data.foodCount, data.cultureCount, data.reviewCount, data.travelogueCount, data.userCount]
+    values.forEach((value, idx) => { stats.value[idx].value = value || 0 })
 
-    if (spotsRes.status === 'fulfilled' && spotsRes.value?.data) stats.value[0].value = spotsRes.value.data.total || 0
-    if (foodsRes.status === 'fulfilled' && foodsRes.value?.data) stats.value[1].value = foodsRes.value.data.total || 0
-    if (culturesRes.status === 'fulfilled' && culturesRes.value?.data) stats.value[2].value = culturesRes.value.data.total || 0
-    if (reviewRes.status === 'fulfilled' && reviewRes.value?.data) stats.value[3].value = reviewRes.value.data.totalCount || 0
-    if (traveloguesRes.status === 'fulfilled' && traveloguesRes.value?.data) stats.value[4].value = traveloguesRes.value.data.total || 0
-    if (usersRes.status === 'fulfilled' && usersRes.value?.data) stats.value[5].value = usersRes.value.data.total || 0
+    trend.value = data.trend || []
+    retention.value = data.retention || retention.value
+    conversion.value = data.conversion || conversion.value
+    aiStats.value = data.ai || aiStats.value
 
-    // 待办：评价审核
-    if (reviewRes.status === 'fulfilled' && reviewRes.value?.data) {
-      const pending = reviewRes.value.data.pendingCount || 0
-      if (pending > 0) todoItems.value.push({ id: 1, text: `${pending} 条评价待审核`, time: '请及时处理', type: 'warning', path: '/reviews' })
+    const pending = data.pendingReviewCount || 0
+    if (pending > 0) {
+      todoItems.value.push({ id: 1, text: `${pending} 条评价待审核`, time: '请及时处理', type: 'warning', path: '/reviews' })
     }
-    // 动态
     activityLogs.value = [
       { text: `景点总数: ${stats.value[0].value} 个`, time: '实时', color: '#2A9D8F', path: '/spots' },
       { text: `美食总数: ${stats.value[1].value} 条`, time: '实时', color: '#C8553D', path: '/foods' },
@@ -182,6 +235,33 @@ onMounted(async () => {
 .timeline-time { font-family: var(--font-body); font-size: 12px; color: #8A8580; }
 .empty-state { text-align: center; padding: 32px; font-family: var(--font-body); font-size: 14px; color: #8A8580; }
 
-@media (max-width: 1200px) { .stat-grid { grid-template-columns: repeat(3, 1fr); } .quick-grid { grid-template-columns: repeat(3, 1fr); } .content-row { grid-template-columns: 1fr; } }
+.charts-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 20px; }
+.chart-card { margin-bottom: 24px; }
+.bar-chart { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 10px; }
+.bar-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; }
+.bars { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 4px; }
+.bar { width: 16px; min-height: 3px; border-radius: 4px 4px 0 0; transition: height .5s; }
+.bar.user { background: #2A9D8F; }
+.bar.trip { background: #C8553D; }
+.bar-label { font-family: var(--font-body); font-size: 11px; color: #8A8580; }
+.chart-legend { display: flex; gap: 16px; margin-top: 12px; font-size: 12px; color: #5A5550; }
+.legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.legend-dot.user { background: #2A9D8F; }
+.legend-dot.trip { background: #C8553D; }
+.metric-block { margin-bottom: 18px; }
+.metric-head { display: flex; justify-content: space-between; font-size: 13px; color: #5A5550; margin-bottom: 8px; }
+.metric-head strong { color: #1A1614; font-size: 16px; }
+.metric-bar { height: 8px; background: #F0EFED; border-radius: 8px; overflow: hidden; }
+.metric-bar > div { height: 100%; background: #2A9D8F; border-radius: 8px; transition: width .5s; }
+.metric-bar.conversion > div { background: #7B68EE; }
+.metric-block small { display: block; margin-top: 6px; font-size: 11px; color: #9A9590; }
+.ai-metrics { display: flex; gap: 24px; margin-bottom: 16px; }
+.ai-metrics div { display: flex; flex-direction: column; }
+.ai-metrics span { font-size: 12px; color: #9A9590; }
+.ai-metrics strong { font-size: 24px; color: #1A1614; }
+.ai-daily { display: flex; flex-direction: column; gap: 8px; }
+.ai-daily-row { display: grid; grid-template-columns: 42px 1fr 30px; align-items: center; gap: 8px; font-size: 12px; color: #5A5550; }
+.ai-daily-row strong { text-align: right; color: #1A1614; }
+@media (max-width: 1200px) { .stat-grid { grid-template-columns: repeat(3, 1fr); } .quick-grid { grid-template-columns: repeat(3, 1fr); } .content-row { grid-template-columns: 1fr; } .charts-row { grid-template-columns: 1fr; } }
 @media (max-width: 768px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } .quick-grid { grid-template-columns: repeat(3, 1fr); } .page-title { font-size: 24px; } .stat-num { font-size: 22px; } }
 </style>
