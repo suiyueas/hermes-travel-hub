@@ -107,6 +107,14 @@
         </span>
         <span class="quick-entry-arrow">→</span>
       </button>
+      <button class="quick-entry" @click="router.push({ path: '/spots', query: { nearby: '1' } })">
+        <span class="quick-entry-icon">📍</span>
+        <span class="quick-entry-text">
+          <strong>附近推荐</strong>
+          <small>授权后查看 3km 内的景点 · 位置仅用于本次筛选</small>
+        </span>
+        <span class="quick-entry-arrow">→</span>
+      </button>
       <button class="quick-entry knowledge-entry" @click="router.push('/knowledge')">
         <span class="quick-entry-icon">📚</span>
         <span class="quick-entry-text">

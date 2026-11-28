@@ -118,8 +118,14 @@
         <input type="checkbox" v-model="avoidCrowd" @change="applyCrowdFilter" />
         避开人潮（指数 ≤ 40）
       </label>
+      <label class="nearby-filter" title="位置仅用于本次筛选，不会上传或保存">
+        <input type="checkbox" :checked="nearbyMode" :disabled="locationLoading" @change="toggleNearby" />
+        {{ locationLoading ? '定位中...' : '附近 3km' }}
+      </label>
     </div>
     <p v-if="avoidCrowd" class="crowd-notice">拥挤指数为规则估算，不代表实时人流；数据来自近 30 天点评与游记时间戳。</p>
+    <p v-if="nearbyMode" class="nearby-notice">🌍 位置仅用于本次筛选，不会上传或保存；拒绝授权则展示全部结果。</p>
+    <p v-if="locationError" class="nearby-error">{{ locationError }}</p>
 
     <!-- 内容列表 -->
     <section v-if="!searchQuery" class="content-section">
@@ -139,7 +145,7 @@
           />
           <div class="map-side-list">
             <div
-              v-for="item in currentItems"
+              v-for="item in displayItems"
               :key="item.id"
               class="map-list-item"
               :class="{ active: activePoiId === poiKey(activeModule, item.id) }"
@@ -153,7 +159,7 @@
               </div>
               <button class="map-list-go" @click.stop="goModuleDetail(item)">查看</button>
             </div>
-            <div v-if="!loading && currentItems.length === 0" class="map-list-empty">暂无匹配结果</div>
+            <div v-if="!loading && displayItems.length === 0" class="map-list-empty">暂无匹配结果</div>
           </div>
         </div>
       </template>
@@ -169,7 +175,7 @@
           </template>
 
           <template v-else-if="activeModule === 'spots'">
-            <div v-for="(item, idx) in currentItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goSpotDetail(item.id)">
+            <div v-for="(item, idx) in displayItems" :key="item.id" class="card" :style="{ '--ci': idx }" @click="goSpotDetail(item.id)">
               <div class="card-img"><img :src="getImage(item)" :alt="item.name" loading="lazy" /><span class="card-badge spot-badge">{{ getSpotBadge(item) }}</span><span v-if="item.ticketPrice !== undefined" class="card-price" :class="{ free: item.ticketPrice === 0 }">{{ item.ticketPrice === 0 ? '免费' : '¥' + item.ticketPrice }}</span></div>
               <div class="card-body">
                 <h3 class="card-name">{{ item.name }}</h3>
@@ -178,6 +184,7 @@
                   <span v-if="item.rating" class="card-rating">★ {{ item.rating.toFixed(1) }}</span>
                   <span class="card-count">{{ item.visitCount || 0 }}人去过</span>
                   <span v-if="item.crowdIndex !== undefined" class="crowd-chip" :class="crowdClass(item.crowdIndex)" :title="crowdHint(item)">预测拥挤 {{ item.crowdIndex }} · {{ item.crowdLabel }}</span>
+                  <span v-if="item._distance !== undefined" class="distance-chip">距你 {{ (item._distance / 1000).toFixed(1) }} km</span>
                 </div>
               </div>
             </div>
@@ -205,7 +212,7 @@
             </div>
           </template>
 
-          <div v-if="!loading && currentItems.length === 0" class="empty-state"><p>暂无相关数据</p></div>
+          <div v-if="!loading && displayItems.length === 0" class="empty-state"><p>暂无相关数据</p></div>
         </div>
       </template>
 
@@ -227,6 +234,7 @@ import { searchCultures } from '@tourist/api/culture'
 import PoiMap from '../components/PoiMap.vue'
 import LeaderboardPanel from '../components/LeaderboardPanel.vue'
 import { buildPoiPoints, poiKey } from '../utils/poi'
+import { getCurrentPosition, haversine } from '../utils/location'
 
 const router = useRouter()
 const route = useRoute()
@@ -282,6 +290,10 @@ const activeModule = ref('spots')
 const activeTag = ref('全部')
 const activeSort = ref('default')
 const avoidCrowd = ref(false)
+const nearbyMode = ref(false)
+const userLocation = ref(null)
+const locationLoading = ref(false)
+const locationError = ref('')
 const loading = ref(false)
 const noMore = ref(false)
 const currentItems = ref([])
@@ -293,6 +305,19 @@ const activePoiId = ref(null)
 const mapPoints = ref([])
 const mapLoading = ref(false)
 let mapRefreshSeq = 0
+
+const displayItems = computed(() => {
+  if (!nearbyMode.value || !userLocation.value) return currentItems.value
+  return currentItems.value
+    .map(item => {
+      const lat = Number(item.latitude ?? item.lat)
+      const lng = Number(item.longitude ?? item.lng)
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { ...item, _distance: Infinity }
+      return { ...item, _distance: haversine(userLocation.value.lat, userLocation.value.lng, lat, lng) }
+    })
+    .filter(item => item._distance <= 3000)
+    .sort((a, b) => a._distance - b._distance)
+})
 
 const currentTags = computed(() => moduleTags[activeModule.value] || [])
 const moduleLabel = computed(() => modules.find(m => m.key === activeModule.value)?.name || '')
@@ -334,6 +359,30 @@ function applyCrowdFilter() {
   currentItems.value = []
   noMore.value = false
   loadModuleData()
+}
+
+async function toggleNearby() {
+  if (nearbyMode.value) {
+    nearbyMode.value = false
+    userLocation.value = null
+    locationError.value = ''
+    return
+  }
+  locationError.value = ''
+  locationLoading.value = true
+  try {
+    userLocation.value = await getCurrentPosition()
+    nearbyMode.value = true
+  } catch (e) {
+    // 拒绝授权 / 超时：保留全部结果作为兜底
+    nearbyMode.value = false
+    userLocation.value = null
+    locationError.value = (e && e.code === 1)
+      ? '你拒绝了位置授权，已展示全部景点；可在浏览器设置中重新开启。'
+      : '定位失败，已展示全部景点。'
+  } finally {
+    locationLoading.value = false
+  }
 }
 
 function crowdClass(index) {
@@ -517,6 +566,7 @@ onMounted(() => {
     activeSort.value = 'crowd'
   }
   loadModuleData()
+  if (route.query.nearby === '1') toggleNearby()
   window.addEventListener('scroll', onScroll)
 })
 onUnmounted(() => { window.removeEventListener('scroll', onScroll) })
@@ -599,6 +649,11 @@ onUnmounted(() => { window.removeEventListener('scroll', onScroll) })
 .crowd-chip.quiet { background: rgba(42,157,143,.12); color: #2A9D8F; }
 .crowd-chip.moderate { background: rgba(242,143,59,.14); color: #C97B27; }
 .crowd-chip.busy { background: rgba(200,85,61,.12); color: var(--primary); }
+.nearby-filter { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #2A9D8F; cursor: pointer; white-space: nowrap; }
+.nearby-filter input { accent-color: #2A9D8F; cursor: pointer; }
+.nearby-notice { margin: -8px 0 16px; font-size: 12px; color: #2A9D8F; }
+.nearby-error { margin: -8px 0 16px; font-size: 12px; color: #C8553D; }
+.distance-chip { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 100px; background: rgba(42,157,143,.12); color: #2A9D8F; white-space: nowrap; }
 
 .map-filter-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .map-filter-text { font-size: 13px; color: #9A9590; }

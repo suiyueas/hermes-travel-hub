@@ -1,5 +1,30 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 
+/** 两点距离（米），Haversine 公式 */
+export function haversine(lat1, lng1, lat2, lng2) {
+  const R = 6371000
+  const toRad = deg => deg * (Math.PI / 180)
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
+/** 一次性定位（用于「附近」筛选，不持续监听） */
+export function getCurrentPosition(options = {}) {
+  return new Promise((resolve, reject) => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      reject(new Error('当前浏览器不支持定位'))
+      return
+    }
+    navigator.geolocation.getCurrentPosition(
+      position => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
+      error => reject(error),
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000, ...options }
+    )
+  })
+}
+
 /**
  * 位置感知服务 - 检测用户是否靠近景点
  * 用于旅途中的即时帮助推送
@@ -71,18 +96,7 @@ export function useLocation() {
    * 使用 Haversine 公式
    */
   function calculateDistance(lat1, lng1, lat2, lng2) {
-    const R = 6371000 // 地球半径（米）
-    const dLat = toRad(lat2 - lat1)
-    const dLng = toRad(lng2 - lng1)
-    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-              Math.sin(dLng / 2) * Math.sin(dLng / 2)
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-    return R * c
-  }
-
-  function toRad(deg) {
-    return deg * (Math.PI / 180)
+    return haversine(lat1, lng1, lat2, lng2)
   }
 
   /**
