@@ -1369,3 +1369,43 @@ SELECT id, username, display_name, is_active, created_at FROM admin_users;
 
 -- 更安全的做法是：要求用户下次登录时重置密码
 -- 可以添加一个标记字段来标识需要重置密码的用户
+
+-- ============================================================================
+-- 十、A-7 积分任务与勋章：签到表、连签字段与幂等迁移
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS user_checkin (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    checkin_date DATE NOT NULL COMMENT '签到日期',
+    streak INT NOT NULL DEFAULT 1 COMMENT '当日连续签到天数',
+    points INT NOT NULL DEFAULT 0 COMMENT '本次签到获得积分',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_user_checkin_date (user_id, checkin_date),
+    INDEX idx_user_checkin_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户每日签到记录';
+
+-- users 表新增连签字段（仅当 last_checkin_date 不存在时执行，保证幂等）
+SET @add_checkin_columns = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users
+          ADD COLUMN last_checkin_date DATE DEFAULT NULL COMMENT ''最近签到日期'' AFTER member_level_id,
+          ADD COLUMN checkin_streak INT DEFAULT 0 COMMENT ''当前连续签到天数'' AFTER last_checkin_date,
+          ADD COLUMN max_checkin_streak INT DEFAULT 0 COMMENT ''最长连续签到天数'' AFTER checkin_streak')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'last_checkin_date'
+);
+PREPARE add_checkin_stmt FROM @add_checkin_columns;
+EXECUTE add_checkin_stmt;
+DEALLOCATE PREPARE add_checkin_stmt;
+
+-- 积分日志补充任务去重索引（已存在同名索引时跳过）
+SET @add_task_log_index = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_points_task_source ON user_points_log (user_id, source_type, source_id)')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_points_log' AND INDEX_NAME = 'idx_points_task_source'
+);
+PREPARE add_task_log_stmt FROM @add_task_log_index;
+EXECUTE add_task_log_stmt;
+DEALLOCATE PREPARE add_task_log_stmt;

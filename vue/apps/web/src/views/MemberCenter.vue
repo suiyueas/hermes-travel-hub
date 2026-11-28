@@ -45,6 +45,28 @@
       </div>
     </div>
 
+    <!-- ═══ 每日签到 ═══ -->
+    <div class="section checkin-section">
+      <div class="checkin-head">
+        <div>
+          <h3 class="section-title">每日签到</h3>
+          <p class="checkin-desc">连续签到积分递增，断签后重新从第 1 天计算</p>
+        </div>
+        <button
+          class="checkin-btn"
+          :disabled="checkinState.checkedInToday || checking"
+          @click="handleCheckin"
+        >
+          {{ checking ? '签到中...' : checkinState.checkedInToday ? '今日已签到' : '签到 +10' }}
+        </button>
+      </div>
+      <div class="streak-row">
+        <span>当前连签 <strong>{{ checkinState.streak }}</strong> 天</span>
+        <span>最长连签 <strong>{{ checkinState.maxStreak }}</strong> 天</span>
+        <span v-if="lastCheckinPoints">本次 +{{ lastCheckinPoints }} 积分</span>
+      </div>
+    </div>
+
     <!-- ═══ 等级说明 ═══ -->
     <div class="section">
       <h3 class="section-title">
@@ -70,6 +92,28 @@
           <div class="level-item-multiplier">
             {{ level.pointMultiplier }}x
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ 等级勋章 ═══ -->
+    <div class="section">
+      <h3 class="section-title">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="8" r="6"/><path d="M8.5 13L7 22l5-3 5 3-1.5-9"/>
+        </svg>
+        等级勋章
+      </h3>
+      <div class="badges-grid">
+        <div
+          v-for="level in allLevels"
+          :key="level.id"
+          class="badge-item"
+          :class="{ unlocked: (memberInfo?.currentPoints || 0) >= level.minPoints, current: level.id === currentLevel?.id }"
+        >
+          <span class="badge-icon" :style="{ background: level.color + '20', color: level.color }">{{ level.icon }}</span>
+          <span class="badge-name">{{ level.levelName }}</span>
+          <span class="badge-tag">{{ (memberInfo?.currentPoints || 0) >= level.minPoints ? '已解锁' : level.minPoints + '分解锁' }}</span>
         </div>
       </div>
     </div>
@@ -132,6 +176,12 @@
         />
       </div>
     </div>
+
+    <UpgradeCelebration
+      :visible="showCelebration"
+      :level="celebrationLevel"
+      @close="showCelebration = false"
+    />
   </div>
 </template>
 
@@ -139,6 +189,9 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMemberInfo, getMemberLevels, getUserBenefits, getPointsLog } from '@tourist/api/member'
+import { getCheckinStatus, checkin as apiCheckin } from '@tourist/api/user'
+import UpgradeCelebration from '../components/UpgradeCelebration.vue'
+import { ElMessage } from 'element-plus'
 
 const router = useRouter()
 const loading = ref(false)
@@ -150,6 +203,12 @@ const pointsLog = ref([])
 const currentPage = ref(1)
 const pageSize = ref(10)
 const logTotal = ref(0)
+
+const checkinState = ref({ checkedInToday: false, streak: 0, maxStreak: 0 })
+const checking = ref(false)
+const lastCheckinPoints = ref(0)
+const showCelebration = ref(false)
+const celebrationLevel = ref(null)
 
 const currentLevel = computed(() => memberInfo.value?.currentLevel)
 const nextLevel = computed(() => memberInfo.value?.nextLevel)
@@ -213,6 +272,44 @@ async function loadPointsLog() {
   }
 }
 
+async function loadCheckinStatus() {
+  try {
+    const res = await getCheckinStatus()
+    checkinState.value = res.data || checkinState.value
+  } catch (e) {
+    console.error('获取签到状态失败', e)
+  }
+}
+
+async function handleCheckin() {
+  if (checking.value || checkinState.value.checkedInToday) return
+  checking.value = true
+  try {
+    const res = await apiCheckin()
+    const data = res.data || {}
+    if (data.alreadyCheckedIn) {
+      ElMessage.info('今天已经签到过啦')
+      return
+    }
+    lastCheckinPoints.value = data.points || 0
+    checkinState.value = {
+      checkedInToday: true,
+      streak: data.streak || 0,
+      maxStreak: data.maxStreak || 0
+    }
+    ElMessage.success(`签到成功，+${data.points || 0} 积分`)
+    if (data.levelUp) {
+      celebrationLevel.value = data.level || currentLevel.value
+      showCelebration.value = true
+    }
+    await Promise.all([loadMemberInfo(), loadPointsLog()])
+  } catch (e) {
+    console.error('签到失败', e)
+  } finally {
+    checking.value = false
+  }
+}
+
 onMounted(async () => {
   loading.value = true
   try {
@@ -220,7 +317,8 @@ onMounted(async () => {
       loadMemberInfo(),
       loadLevels(),
       loadBenefits(),
-      loadPointsLog()
+      loadPointsLog(),
+      loadCheckinStatus()
     ])
   } finally {
     loading.value = false
@@ -418,6 +516,26 @@ onMounted(async () => {
 .section-title svg {
   color: var(--primary);
 }
+
+/* ═══ 每日签到 / 勋章 ═══ */
+.checkin-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; background: linear-gradient(135deg, #fff7f4, #fff); border: 1px solid rgba(200,85,61,.12); border-radius: 16px; }
+.checkin-head .section-title { margin-bottom: 4px; }
+.checkin-desc { margin: 0; font-size: 13px; color: #9A9590; }
+.checkin-btn { padding: 10px 24px; border: none; border-radius: 100px; background: var(--primary); color: #fff; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.checkin-btn:hover:not(:disabled) { background: var(--primary-light); }
+.checkin-btn:disabled { background: #E8E2DD; color: #9A9590; cursor: default; }
+.streak-row { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 12px; padding: 0 4px; font-size: 13px; color: #5A5550; }
+.streak-row strong { color: var(--primary); font-size: 15px; }
+
+.badges-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.badge-item { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 16px 8px; background: #fff; border: 1px solid rgba(0,0,0,.06); border-radius: 16px; opacity: .55; filter: grayscale(.7); transition: all .2s; }
+.badge-item.unlocked { opacity: 1; filter: none; }
+.badge-item.current { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(200,85,61,.1); }
+.badge-icon { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; font-size: 28px; }
+.badge-name { font-size: 13px; font-weight: 600; color: var(--text-dark); }
+.badge-tag { font-size: 11px; color: #9A9590; }
+@media (max-width: 900px) { .badges-grid { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 640px) { .badges-grid { grid-template-columns: repeat(2, 1fr); } .checkin-head { flex-direction: column; align-items: flex-start; } }
 
 /* ═══ 等级说明 ═══ */
 .levels-grid {

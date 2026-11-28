@@ -5,13 +5,18 @@ import com.touristattraction.entity.UserSegment;
 import com.touristattraction.entity.UserLifecycleEvent;
 import com.touristattraction.service.UserLifecycleService;
 import com.touristattraction.system.domain.User;
+import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.mapper.UserMapper;
+import com.touristattraction.system.service.MemberService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Date;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
@@ -28,6 +33,7 @@ public class UserLifecycleServiceImpl implements UserLifecycleService {
     private final JdbcTemplate jdbcTemplate;
     private final UserMapper userMapper;
     private final ObjectMapper objectMapper;
+    private final MemberService memberService;
 
     // 预定义的用户分群
     private static final List<UserSegment> DEFAULT_SEGMENTS = Arrays.asList(
@@ -184,6 +190,88 @@ public class UserLifecycleServiceImpl implements UserLifecycleService {
             log.error("检测可激活用户失败", e);
             return Collections.emptyList();
         }
+    }
+
+    @Override
+    public Map<String, Object> getCheckinStatus(Long userId) {
+        Map<String, Object> status = new HashMap<>();
+        if (userId == null) return status;
+        status.put("checkedInToday", false);
+        status.put("streak", 0);
+        status.put("maxStreak", 0);
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT last_checkin_date, checkin_streak, max_checkin_streak FROM users WHERE id = ?", userId);
+            if (rows.isEmpty()) return status;
+            Map<String, Object> row = rows.get(0);
+            Date last = (Date) row.get("last_checkin_date");
+            int streak = toInt(row.get("checkin_streak"));
+            // 断签一天以上则当前连签视为 0
+            if (last != null && last.toLocalDate().isBefore(LocalDate.now().minusDays(1))) streak = 0;
+            status.put("checkedInToday", last != null && last.toLocalDate().equals(LocalDate.now()));
+            status.put("streak", streak);
+            status.put("maxStreak", toInt(row.get("max_checkin_streak")));
+        } catch (Exception e) {
+            log.debug("查询签到状态失败", e);
+        }
+        return status;
+    }
+
+    @Override
+    @Transactional
+    public Map<String, Object> checkin(Long userId) {
+        if (userId == null) throw new BusinessException(401, "请先登录后再签到");
+        LocalDate today = LocalDate.now();
+        Map<String, Object> result = new HashMap<>();
+
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                "SELECT last_checkin_date, checkin_streak, max_checkin_streak, member_level_id FROM users WHERE id = ?", userId);
+        if (rows.isEmpty()) throw new BusinessException(404, "用户不存在");
+        Map<String, Object> row = rows.get(0);
+        Date last = (Date) row.get("last_checkin_date");
+        if (last != null && last.toLocalDate().equals(today)) {
+            result.put("alreadyCheckedIn", true);
+            result.put("streak", toInt(row.get("checkin_streak")));
+            result.put("points", 0);
+            result.put("totalPoints", memberService.getUserMemberInfo(userId).get("currentPoints"));
+            return result;
+        }
+
+        int previousStreak = toInt(row.get("checkin_streak"));
+        int streak = (last != null && last.toLocalDate().equals(today.minusDays(1))) ? previousStreak + 1 : 1;
+        int maxStreak = Math.max(toInt(row.get("max_checkin_streak")), streak);
+        int points = 10 + Math.min(streak - 1, 7) * 2; // 连签奖励，最高 +24
+
+        jdbcTemplate.update(
+                "UPDATE users SET last_checkin_date = ?, checkin_streak = ?, max_checkin_streak = ? WHERE id = ?",
+                Date.valueOf(today), streak, maxStreak, userId);
+        jdbcTemplate.update(
+                "INSERT INTO user_checkin (user_id, checkin_date, streak, points) VALUES (?, ?, ?, ?)",
+                userId, Date.valueOf(today), streak, points);
+
+        Long levelBefore = row.get("member_level_id") == null ? 1L : ((Number) row.get("member_level_id")).longValue();
+        memberService.addPoints(userId, points, "TASK", "CHECKIN-" + today, "每日签到 +" + points + "（连签 " + streak + " 天）");
+        recordEvent(userId, "checkin", Map.of("streak", streak, "points", points));
+
+        Map<String, Object> info = memberService.getUserMemberInfo(userId);
+        Object currentLevel = info.get("currentLevel");
+        Long levelAfter = currentLevel instanceof Map ? toLong(((Map<?, ?>) currentLevel).get("id")) : null;
+        result.put("alreadyCheckedIn", false);
+        result.put("points", points);
+        result.put("streak", streak);
+        result.put("maxStreak", maxStreak);
+        result.put("totalPoints", info.get("currentPoints"));
+        result.put("levelUp", levelAfter != null && !levelAfter.equals(levelBefore));
+        result.put("level", info.get("currentLevel"));
+        return result;
+    }
+
+    private int toInt(Object value) {
+        return value instanceof Number ? ((Number) value).intValue() : 0;
+    }
+
+    private Long toLong(Object value) {
+        return value instanceof Number ? ((Number) value).longValue() : null;
     }
 
     @Override

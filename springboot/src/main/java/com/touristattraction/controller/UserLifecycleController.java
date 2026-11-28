@@ -3,6 +3,7 @@ package com.touristattraction.controller;
 import com.touristattraction.entity.UserSegment;
 import com.touristattraction.entity.UserLifecycleEvent;
 import com.touristattraction.service.UserLifecycleService;
+import com.touristattraction.system.domain.Result;
 import com.touristattraction.system.utils.SecurityUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -66,6 +67,20 @@ public class UserLifecycleController {
             @RequestParam(defaultValue = "20") int limit) {
         Long userId = SecurityUtil.getCurrentUserId();
         return ResponseEntity.ok(userLifecycleService.getUserEvents(userId, limit));
+    }
+
+    @Operation(summary = "查询今日签到状态")
+    @GetMapping("/checkin/status")
+    public Result<Map<String, Object>> getCheckinStatus() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return Result.success(userLifecycleService.getCheckinStatus(userId));
+    }
+
+    @Operation(summary = "每日签到（发放连签积分）")
+    @PostMapping("/checkin")
+    public Result<Map<String, Object>> checkin() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return Result.success(userLifecycleService.checkin(userId));
     }
 
     @Operation(summary = "获取分群统计")

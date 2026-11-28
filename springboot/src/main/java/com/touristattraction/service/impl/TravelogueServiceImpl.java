@@ -10,6 +10,7 @@ import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.service.TravelogueService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.exception.BusinessException;
+import com.touristattraction.system.service.MemberService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -31,6 +32,7 @@ public class TravelogueServiceImpl implements TravelogueService {
 
     private final TravelogueMapper travelogueMapper;
     private final DeepSeekService deepSeekService;
+    private final MemberService memberService;
     private static final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -112,6 +114,7 @@ public class TravelogueServiceImpl implements TravelogueService {
             throw new BusinessException(400, "只有草稿或已拒绝的游记才能提交审核");
         }
         travelogueMapper.updateStatus(id, "PENDING");
+        memberService.awardTaskOnce(userId, 30, "travelogue:" + id, "发布游记 +30 积分");
     }
 
     @Override

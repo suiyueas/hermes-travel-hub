@@ -15,6 +15,16 @@ export function updatePreferences(preferences) {
   return request.put('/user/profile', { preferences })
 }
 
+// 今日签到状态（连签天数）
+export function getCheckinStatus() {
+  return request.get('/lifecycle/checkin/status')
+}
+
+// 每日签到，返回本次积分与升级信息
+export function checkin() {
+  return request.post('/lifecycle/checkin')
+}
+
 // 关注/取消关注用户
 export function toggleFollow(userId) {
   return request.post(`/comment/follow/${userId}`)

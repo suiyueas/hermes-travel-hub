@@ -6,6 +6,7 @@ import com.touristattraction.system.mapper.*;
 import com.touristattraction.system.service.MemberService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ public class MemberServiceImpl implements MemberService {
     private final MemberBenefitMapper memberBenefitMapper;
     private final LevelBenefitMapper levelBenefitMapper;
     private final UserPointsLogMapper userPointsLogMapper;
+    private final JdbcTemplate jdbcTemplate;
 
     @Override
     public Map<String, Object> getUserMemberInfo(Long userId) {
@@ -171,6 +173,18 @@ public class MemberServiceImpl implements MemberService {
 
         // 检查是否可以升级
         checkAndUpgrade(userId);
+    }
+
+    @Override
+    @Transactional
+    public boolean awardTaskOnce(Long userId, Integer points, String sourceId, String description) {
+        if (sourceId == null || sourceId.isBlank()) return false;
+        Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_points_log WHERE user_id = ? AND source_type = 'TASK' AND source_id = ?",
+                Integer.class, userId, sourceId);
+        if (exists != null && exists > 0) return false;
+        addPoints(userId, points, "TASK", sourceId, description);
+        return true;
     }
 
     @Override

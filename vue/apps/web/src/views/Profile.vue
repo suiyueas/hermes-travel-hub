@@ -45,6 +45,14 @@
               <span class="tag days">
                 <span class="tag-icon">📅</span> 使用{{ useDays }}天
               </span>
+              <button
+                class="tag checkin-tag"
+                :disabled="checkinState.checkedInToday || checking"
+                @click="handleQuickCheckin"
+              >
+                <span class="tag-icon">📌</span>
+                {{ checking ? '签到中...' : checkinState.checkedInToday ? `已连签 ${checkinState.streak} 天` : '签到 +10' }}
+              </button>
             </div>
 
             <!-- 会员积分进度 -->
@@ -383,7 +391,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { getProfile, updateProfile } from '@tourist/api/user'
+import { getProfile, updateProfile, getCheckinStatus, checkin as apiCheckin } from '@tourist/api/user'
 import { getMemberInfo, getMemberLevels } from '@tourist/api/member'
 import { getSessions } from '@tourist/api/session'
 import { getFavorites, removeFavorite, removeFavoriteItem } from '@tourist/api/favorite'
@@ -398,6 +406,8 @@ const router = useRouter()
 const userStore = useUserStore()
 const loading = ref(false)
 const saving = ref(false)
+const checking = ref(false)
+const checkinState = ref({ checkedInToday: false, streak: 0, maxStreak: 0 })
 const upgrading = ref(false)
 const changingPwd = ref(false)
 const showEditModal = ref(false)
@@ -505,6 +515,39 @@ function getFavTypeLabel(itemType) {
   return labels[itemType] || '景点'
 }
 
+async function loadCheckinStatus() {
+  try {
+    const res = await getCheckinStatus()
+    checkinState.value = res.data || checkinState.value
+  } catch (e) {
+    // 未登录或接口异常时忽略
+  }
+}
+
+async function handleQuickCheckin() {
+  if (checking.value || checkinState.value.checkedInToday) return
+  checking.value = true
+  try {
+    const res = await apiCheckin()
+    const data = res.data || {}
+    if (data.alreadyCheckedIn) {
+      ElMessage.info('今天已经签到过啦')
+      return
+    }
+    checkinState.value = {
+      checkedInToday: true,
+      streak: data.streak || 0,
+      maxStreak: data.maxStreak || 0
+    }
+    ElMessage.success(`签到成功，+${data.points || 0} 积分`)
+    await loadMemberInfo()
+  } catch (e) {
+    // 拦截器已提示
+  } finally {
+    checking.value = false
+  }
+}
+
 // 生命周期
 onMounted(async () => {
   loading.value = true
@@ -529,6 +572,7 @@ onMounted(async () => {
   loadTrips()
   loadTravelogues()
   loadMemberInfo()
+  loadCheckinStatus()
 })
 
 // 数据加载
@@ -858,6 +902,10 @@ async function handleChangePassword() {
   background: rgba(212, 168, 83, 0.15);
   color: var(--gold);
 }
+
+.checkin-tag { border: none; background: rgba(200,85,61,.1); color: var(--primary); cursor: pointer; }
+.checkin-tag:hover:not(:disabled) { background: rgba(200,85,61,.18); }
+.checkin-tag:disabled { background: rgba(0,0,0,.05); color: #9A9590; cursor: default; }
 
 .tag.traveler {
   background: rgba(90, 143, 106, 0.1);

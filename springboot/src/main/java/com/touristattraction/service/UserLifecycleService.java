@@ -46,6 +46,16 @@ public interface UserLifecycleService {
     List<Long> detectReactivatableUsers();
 
     /**
+     * 查询今日签到状态与连签天数
+     */
+    Map<String, Object> getCheckinStatus(Long userId);
+
+    /**
+     * 每日签到，发放连签积分并返回升级信息
+     */
+    Map<String, Object> checkin(Long userId);
+
+    /**
      * 执行用户分群统计
      */
     Map<String, Object> getSegmentStatistics();

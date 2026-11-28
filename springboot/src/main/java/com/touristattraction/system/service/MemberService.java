@@ -63,6 +63,13 @@ public interface MemberService {
     void addPoints(Long userId, Integer points, String sourceType, String sourceId, String description);
 
     /**
+     * 任务积分（幂等）：同一业务来源只发放一次。
+     *
+     * @return true 表示本次实际发放，false 表示之前已发放过
+     */
+    boolean awardTaskOnce(Long userId, Integer points, String sourceId, String description);
+
+    /**
      * 检查并升级用户等级
      */
     boolean checkAndUpgrade(Long userId);

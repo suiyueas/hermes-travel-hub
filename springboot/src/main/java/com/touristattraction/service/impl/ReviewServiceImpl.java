@@ -17,6 +17,7 @@ import com.touristattraction.service.ReviewService;
 import com.touristattraction.service.ReviewSummaryService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.exception.BusinessException;
+import com.touristattraction.system.service.MemberService;
 import com.touristattraction.system.utils.SecurityUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final FoodMapper foodMapper;
     private final CultureMapper cultureMapper;
     private final ReviewSummaryService reviewSummaryService;
+    private final MemberService memberService;
 
     @Override
     public PageResult<Review> getReviewsBySpotId(Long spotId, Integer pageNum, Integer pageSize,
@@ -85,6 +87,9 @@ public class ReviewServiceImpl implements ReviewService {
         review.setContent(dto.getContent());
         review.setImages(dto.getImages());
         reviewMapper.insert(review);
+        if (userId != null) {
+            memberService.awardTaskOnce(userId, 15, "review:" + review.getId(), "发表点评 +15 积分");
+        }
         return reviewMapper.findById(review.getId());
     }
 
@@ -295,6 +300,9 @@ public class ReviewServiceImpl implements ReviewService {
         review.setContent(dto.getContent());
         review.setImages(dto.getImages());
         reviewMapper.insert(review);
+        if (userId != null) {
+            memberService.awardTaskOnce(userId, 15, "review:" + review.getId(), "发表点评 +15 积分");
+        }
         return reviewMapper.findById(review.getId());
     }
 
