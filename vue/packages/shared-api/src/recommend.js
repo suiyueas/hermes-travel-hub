@@ -20,6 +20,11 @@ export function submitRecommendFeedback(data) {
   return request.post('/recommend/feedback', data)
 }
 
+// 口碑榜单（本地人常去 / 小众宝藏 / 真实点评认证）
+export function getLeaderboard(params) {
+  return request.get('/recommend/leaderboard', { params })
+}
+
 // 获取景点评价高光
 export function getReviewHighlights(spotId) {
   return request.get(`/spots/${spotId}/reviews/highlights`)

@@ -69,6 +69,7 @@
       </div>
       
       <div class="filter-right">
+        <button class="rank-toggle" :class="{ active: showRank }" @click="showRank = !showRank">🏆 榜单</button>
         <!-- 搜索框 -->
         <div class="search-box">
           <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -90,8 +91,11 @@
       </div>
     </div>
 
+    <!-- ===== 口碑榜单 ===== -->
+    <LeaderboardPanel v-if="showRank" type="culture" :city="query.region" :cities="regions" :show-type-tabs="false" :limit="12" />
+
     <!-- ===== 内容网格 ===== -->
-    <div class="content-area" v-loading="loading">
+    <div class="content-area" v-loading="loading" v-if="!showRank">
       <div v-if="cultures.length > 0" class="culture-grid">
         <div
           v-for="(item, idx) in cultures"
@@ -206,12 +210,14 @@
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { searchCultures } from '@tourist/api/culture'
+import LeaderboardPanel from '../components/LeaderboardPanel.vue'
 
 const router = useRouter()
 const route = useRoute()
 const cultures = ref([])
 const total = ref(0)
 const loading = ref(false)
+const showRank = ref(false)
 
 // 分类配置
 const categories = [
@@ -620,6 +626,23 @@ onMounted(() => {
 .search-btn:hover {
   background: #B54832;
 }
+
+.rank-toggle {
+  padding: 8px 16px;
+  border: 1px solid rgba(0,0,0,.08);
+  border-radius: 8px;
+  background: #fff;
+  color: #5A5550;
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.rank-toggle:hover, .rank-toggle.active {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.rank-toggle.active { background: rgba(200,85,61,.06); }
 
 /* ===== 内容网格 ===== */
 .culture-grid {

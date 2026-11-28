@@ -139,6 +139,19 @@
       </div>
     </section>
 
+    <!-- ====== 口碑榜单 ====== -->
+    <section class="module-section module-leaderboard">
+      <div class="section-header">
+        <div class="section-header-left">
+          <h2 class="section-title"><span class="module-icon">🏆</span> 口碑榜单</h2>
+          <p class="section-subtitle">基于评分、审核评价与收藏数，按可解释规则排名</p>
+        </div>
+      </div>
+      <div class="leaderboard-wrap">
+        <LeaderboardPanel :limit="8" />
+      </div>
+    </section>
+
     <!-- ====== 必吃美食推荐 ====== -->
     <section class="module-section module-food">
       <div class="section-header">
@@ -366,6 +379,7 @@ import { getCulturesByCategory } from '@tourist/api/culture'
 import { getPublishedTravelogues } from '@tourist/api/travelogue'
 import { getProfileRecommendation, getRecommendReasons, submitRecommendFeedback } from '@tourist/api/recommend'
 import { getPublicStats } from '@tourist/api/stats'
+import LeaderboardPanel from '../components/LeaderboardPanel.vue'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 
@@ -854,6 +868,8 @@ async function submitFeedback(reason) {
 
 /* ===== 猜你喜欢 ===== */
 .module-recommend { padding: 40px 24px 0; }
+.module-leaderboard { padding: 40px 24px 0; }
+.module-leaderboard .leaderboard-wrap { background: #FAF8F5; border-radius: 18px; padding: 20px; }
 .recommend-grid {
   max-width: 1200px; margin: 0 auto;
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px;

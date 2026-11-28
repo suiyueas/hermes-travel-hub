@@ -112,6 +112,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
           地图
         </button>
+        <button class="view-btn" :class="{ active: viewMode === 'rank' }" @click="viewMode = 'rank'">🏆 榜单</button>
       </div>
     </div>
 
@@ -150,6 +151,10 @@
             <div v-if="!loading && currentItems.length === 0" class="map-list-empty">暂无匹配结果</div>
           </div>
         </div>
+      </template>
+
+      <template v-else-if="viewMode === 'rank'">
+        <LeaderboardPanel :type="activeModule" :show-type-tabs="false" :limit="12" />
       </template>
 
       <template v-else>
@@ -195,7 +200,7 @@
         </div>
       </template>
 
-      <div class="load-more" v-if="currentItems.length > 0">
+      <div class="load-more" v-if="currentItems.length > 0 && viewMode === 'list'">
         <div v-if="loading" class="loading-spinner"><div class="spinner"></div><span>加载中...</span></div>
         <div v-else-if="noMore" class="no-more"><span>已经到底了</span></div>
         <button v-else class="load-more-btn" @click="loadMore">加载更多</button>
@@ -211,6 +216,7 @@ import { searchSpots } from '@tourist/api/spot'
 import { searchFoods } from '@tourist/api/food'
 import { searchCultures } from '@tourist/api/culture'
 import PoiMap from '../components/PoiMap.vue'
+import LeaderboardPanel from '../components/LeaderboardPanel.vue'
 import { buildPoiPoints, poiKey } from '../utils/poi'
 
 const router = useRouter()
