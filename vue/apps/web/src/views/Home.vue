@@ -10,7 +10,7 @@
             </svg>
             <span>AI Travel Assistant</span>
           </div>
-          <h2 class="ai-title">让小理为你定制专属行程</h2>
+          <h2 class="ai-title">{{ t('home.aiTitle') }}</h2>
           <p class="ai-desc">告诉我你的旅行想法，AI 智能体为你量身定制完美旅行方案</p>
           <div class="ai-tags">
             <button
@@ -24,7 +24,7 @@
             </button>
           </div>
           <button class="ai-cta" @click="showAiOverlay = true">
-            <span>开始对话</span>
+            <span>{{ t('home.startChat') }}</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
               <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
             </svg>
@@ -102,7 +102,7 @@
       <button class="quick-entry" @click="router.push({ path: '/spots', query: { avoidCrowd: '1' } })">
         <span class="quick-entry-icon">🌿</span>
         <span class="quick-entry-text">
-          <strong>避开人潮</strong>
+          <strong>{{ t('home.avoidCrowd') }}</strong>
           <small>按预测拥挤指数筛选清净景点 · 估算值，非实时人流</small>
         </span>
         <span class="quick-entry-arrow">→</span>
@@ -110,7 +110,7 @@
       <button class="quick-entry" @click="router.push({ path: '/spots', query: { nearby: '1' } })">
         <span class="quick-entry-icon">📍</span>
         <span class="quick-entry-text">
-          <strong>附近推荐</strong>
+          <strong>{{ t('home.nearby') }}</strong>
           <small>授权后查看 3km 内的景点 · 位置仅用于本次筛选</small>
         </span>
         <span class="quick-entry-arrow">→</span>
@@ -118,7 +118,7 @@
       <button class="quick-entry knowledge-entry" @click="router.push('/knowledge')">
         <span class="quick-entry-icon">📚</span>
         <span class="quick-entry-text">
-          <strong>知识库问答</strong>
+          <strong>{{ t('home.knowledge') }}</strong>
           <small>检索本地景点/游记知识片段并查看相关度分数</small>
         </span>
         <span class="quick-entry-arrow">→</span>
@@ -133,7 +133,7 @@
           <p class="section-subtitle">发现国内最美风景，高评分必去目的地</p>
         </div>
         <button class="section-more-btn" @click="router.push('/spots')">
-          查看全部
+          {{ t('home.viewAll') }}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </button>
       </div>
@@ -171,7 +171,7 @@
     <section class="module-section module-leaderboard">
       <div class="section-header">
         <div class="section-header-left">
-          <h2 class="section-title"><span class="module-icon">🏆</span> 口碑榜单</h2>
+          <h2 class="section-title"><span class="module-icon">🏆</span> {{ t('home.leaderboard') }}</h2>
           <p class="section-subtitle">基于评分、审核评价与收藏数，按可解释规则排名</p>
         </div>
       </div>
@@ -188,7 +188,7 @@
           <p class="section-subtitle">各地地道风味，开启味蕾之旅</p>
         </div>
         <button class="section-more-btn" @click="router.push('/foods')">
-          查看全部
+          {{ t('home.viewAll') }}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </button>
       </div>
@@ -230,7 +230,7 @@
           <p class="section-subtitle">探索非遗民俗，感受千年文化传承</p>
         </div>
         <button class="section-more-btn" @click="router.push('/cultures')">
-          查看全部
+          {{ t('home.viewAll') }}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </button>
       </div>
@@ -271,7 +271,7 @@
           <p class="section-subtitle">真实旅行故事，获取一手攻略</p>
         </div>
         <button class="section-more-btn" @click="router.push('/travelogues')">
-          查看全部
+          {{ t('home.viewAll') }}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         </button>
       </div>
@@ -400,6 +400,9 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 import { useRouter } from 'vue-router'
 import { getHotSpots } from '@tourist/api/spot'
 import { getFoodsByCity } from '@tourist/api/food'

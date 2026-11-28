@@ -1,6 +1,6 @@
 <template>
   <div class="layout">
-    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <a class="skip-link" href="#main-content">{{ t('nav.skip') }}</a>
     <!-- 顶部水平导航栏 -->
     <header class="top-nav">
       <div class="nav-inner">
@@ -24,7 +24,7 @@
             :class="{ active: isActive(item.path) }"
           >
             <span class="nav-link-icon" v-html="item.icon"></span>
-            <span class="nav-link-text">{{ item.label }}</span>
+            <span class="nav-link-text">{{ t(item.i18nKey) }}</span>
           </router-link>
         </nav>
 
@@ -36,7 +36,7 @@
           <input
             v-model="searchQuery"
             type="text"
-            placeholder="搜索景点、美食、游记..."
+            :placeholder="t('nav.search')"
             @keydown.enter="handleSearch"
             @input="onSearchInput"
             @focus="showSuggestions = true"
@@ -70,8 +70,11 @@
         <!-- 右侧功能区 -->
         <div class="nav-right">
           <!-- 长辈模式切换 -->
+          <button class="lang-toggle" :title="locale === 'zh' ? 'Switch to English' : '切换到中文'" @click="toggleLocale">
+            {{ locale === 'zh' ? 'EN' : '中' }}
+          </button>
           <button class="elder-toggle" :class="{ active: elderMode }" :aria-pressed="elderMode" @click="toggleElderMode">
-            {{ elderMode ? '标准模式' : '长辈模式' }}
+            {{ elderMode ? t('nav.normal') : t('nav.elder') }}
           </button>
           <!-- 通知铃铛 -->
           <button class="icon-btn notification-btn" type="button" aria-label="通知" title="通知" @click="goToNotifications">
@@ -106,8 +109,8 @@
             </el-dropdown>
           </template>
           <template v-else>
-            <button class="btn-login" @click="router.push('/login')">登录</button>
-            <button class="btn-register" @click="router.push('/register')">注册</button>
+            <button class="btn-login" @click="router.push('/login')">{{ t('nav.login') }}</button>
+            <button class="btn-register" @click="router.push('/register')">{{ t('nav.register') }}</button>
           </template>
         </div>
       </div>
@@ -146,6 +149,10 @@ import { useNotificationStore } from '../stores/notification'
 import { ElMessage } from 'element-plus'
 import { getSearchSuggestions } from '@tourist/api/search'
 import { elderMode, toggleElderMode } from '../utils/theme'
+import { useI18n } from 'vue-i18n'
+import { toggleLocale } from '../i18n'
+
+const { t, locale } = useI18n()
 
 const router = useRouter()
 const route = useRoute()
@@ -158,34 +165,34 @@ const showSuggestions = ref(false)
 const navItems = [
   {
     path: '/',
-    label: '首页',
+    label: '首页', i18nKey: 'nav.home',
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
   },
   {
     path: '/ai-guide',
-    label: 'AI 导游',
+    label: 'AI 导游', i18nKey: 'nav.guide',
     simple: false,
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>'
   },
   {
     path: '/spots',
-    label: '探索',
+    label: '探索', i18nKey: 'nav.explore',
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>'
   },
   {
     path: '/trips',
-    label: '行程',
+    label: '行程', i18nKey: 'nav.trips',
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>'
   },
   {
     path: '/travelogues',
-    label: '社区',
+    label: '社区', i18nKey: 'nav.community',
     simple: false,
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
   },
   {
     path: '/profile',
-    label: '我的',
+    label: '我的', i18nKey: 'nav.mine',
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></svg>'
   }
 ]
@@ -588,6 +595,8 @@ body {
   color: var(--text-body);
 }
 
+.lang-toggle { padding: 7px 12px; border: 1px solid rgba(0,0,0,.12); border-radius: 100px; background: #fff; color: #5A5550; font-size: 12px; font-weight: 600; cursor: pointer; }
+.lang-toggle:hover { border-color: #C8553D; color: #C8553D; }
 .elder-toggle { padding: 7px 14px; border: 1px solid rgba(0,0,0,.12); border-radius: 100px; background: #fff; color: #5A5550; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .elder-toggle:hover, .elder-toggle.active { border-color: #C8553D; color: #C8553D; background: rgba(200,85,61,.06); }
 .btn-login {

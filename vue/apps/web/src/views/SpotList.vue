@@ -106,13 +106,13 @@
       <div class="view-switch" role="group" aria-label="视图切换">
         <button class="view-btn" :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-          列表
+          {{ t('trip.list') }}
         </button>
         <button class="view-btn" :class="{ active: viewMode === 'map' }" @click="viewMode = 'map'">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
-          地图
+          {{ t('trip.map') }}
         </button>
-        <button class="view-btn" :class="{ active: viewMode === 'rank' }" @click="viewMode = 'rank'">🏆 榜单</button>
+        <button class="view-btn" :class="{ active: viewMode === 'rank' }" @click="viewMode = 'rank'">🏆 {{ t('trip.rank') }}</button>
       </div>
       <label class="crowd-filter" title="基于近 30 天点评/游记时间戳与节假日规则估算，非实时人流">
         <input type="checkbox" v-model="avoidCrowd" @change="applyCrowdFilter" />
@@ -235,6 +235,9 @@ import PoiMap from '../components/PoiMap.vue'
 import LeaderboardPanel from '../components/LeaderboardPanel.vue'
 import { buildPoiPoints, poiKey } from '../utils/poi'
 import { getCurrentPosition, haversine } from '../utils/location'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 
 const router = useRouter()
 const route = useRoute()

@@ -200,9 +200,9 @@
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
               </svg>
-              隐私与 AI 透明
+              {{ t('profile.privacy') }}
             </h3>
-            <button class="card-action" @click="savePrivacy">保存设置</button>
+            <button class="card-action" @click="savePrivacy">{{ t('profile.saveSettings') }}</button>
           </div>
           <div class="card-body">
             <div class="privacy-row">
@@ -449,6 +449,9 @@ import { getMyTravelogues } from '@tourist/api/travelogue'
 import { useUserStore } from '../stores/user'
 import { PREFERENCE_OPTIONS, parsePreferenceString, serializePreferences } from '../utils/preferences'
 import { elderMode, toggleElderMode } from '../utils/theme'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@tourist/api/request'
 

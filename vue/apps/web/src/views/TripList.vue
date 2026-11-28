@@ -11,12 +11,12 @@
         <h1 class="nav-title">我的行程</h1>
       </div>
       <div class="nav-right">
-        <button class="share-square-btn" @click="router.push('/trips/share')">分享广场</button>
+        <button class="share-square-btn" @click="router.push('/trips/share')">{{ t('trip.square') }}</button>
         <button class="create-btn" @click="showActionSheet = true">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
-          <span>新建行程</span>
+          <span>{{ t('trip.newTrip') }}</span>
         </button>
         <button class="more-btn" @click="showMoreMenu = !showMoreMenu">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -443,6 +443,9 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getTrips, generateTrip, deleteTrip as apiDeleteTrip, publishTrip as apiPublishTrip, copyTrip as apiCopyTrip } from '@tourist/api/trip'
 import { getProfile, updatePreferences } from '@tourist/api/user'
+import { useI18n } from 'vue-i18n'
+
+const { t } = useI18n()
 import { useUserStore } from '../stores/user'
 import { PREFERENCE_OPTIONS, parsePreferenceString, serializePreferences } from '../utils/preferences'
 import { ElMessage } from 'element-plus'
