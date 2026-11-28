@@ -1,5 +1,5 @@
 <template>
-  <div class="trip-detail" v-loading="loading">
+  <div class="trip-detail" v-loading="loading" ref="exportArea">
     <template v-if="trip">
       <!-- ═══ 页头 ═══ -->
       <header class="detail-head">
@@ -21,6 +21,18 @@
               <path d="M12 2L2 7l10 5 10-5-10-5z"/>
             </svg>
             AI 调整
+          </button>
+          <button class="action-btn" :disabled="exporting" @click="exportImage">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+            </svg>
+            {{ exporting ? '导出中...' : '保存分享图' }}
+          </button>
+          <button class="action-btn" :disabled="exporting" title="会员权益：PDF 导出" @click="exportPdf">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+            </svg>
+            导出 PDF
           </button>
           <button class="action-btn danger" @click="handleDelete">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -694,7 +706,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { getTripDetail, updateTrip, deleteTrip } from '@tourist/api/trip'
+import { getTripDetail, updateTrip, deleteTrip, checkPdfExport } from '@tourist/api/trip'
 import { getSpotDetail, searchSpots } from '@tourist/api/spot'
 import { addExpense, getExpenses, getExpenseSummary, deleteExpense } from '@tourist/api/expense'
 import { getTripVersions } from '@tourist/api/session'
@@ -716,6 +728,8 @@ const { 当前位置, findNearbySpots } = useLocation()
 
 const trip = ref(null)
 const loading = ref(false)
+const exportArea = ref(null)
+const exporting = ref(false)
 const spotImagesMap = reactive({}) // spot_id -> images[]
 const spotCoordsMap = reactive({}) // spot_id -> { lat, lng }（来自 Spot.latitude/longitude）
 
@@ -1395,6 +1409,69 @@ function formatVersionTime(dateStr) {
   if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前'
   if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前'
   return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+}
+
+// --- B-3：行程导出（分享图免费，PDF 为会员权益） ---
+async function captureTrip() {
+  const el = exportArea.value
+  if (!el) throw new Error('行程内容尚未加载完成')
+  const { default: html2canvas } = await import('html2canvas')
+  return html2canvas(el, {
+    backgroundColor: '#F7F5F2',
+    scale: 2,
+    useCORS: true,
+    logging: false,
+    windowWidth: el.scrollWidth
+  })
+}
+
+function tripFileName() {
+  return `${trip.value?.title || '我的行程'}-${trip.value?.startDate || '行程'}`
+}
+
+async function exportImage() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    const canvas = await captureTrip()
+    const link = document.createElement('a')
+    link.download = `${tripFileName()}-分享图.png`
+    link.href = canvas.toDataURL('image/png')
+    link.click()
+    ElMessage.success('分享图已保存')
+  } catch (e) {
+    ElMessage.error('导出失败：' + (e.message || '未知错误'))
+  } finally {
+    exporting.value = false
+  }
+}
+
+async function exportPdf() {
+  if (exporting.value) return
+  exporting.value = true
+  try {
+    // 会员权益校验：免费用户无 pdf_export，接口返回明确提示
+    await checkPdfExport(tripId.value)
+    const canvas = await captureTrip()
+    const image = canvas.toDataURL('image/png')
+    const { jsPDF } = await import('jspdf')
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' })
+    const pageWidth = pdf.internal.pageSize.getWidth()
+    const pageHeight = pdf.internal.pageSize.getHeight()
+    const imageHeight = canvas.height * pageWidth / canvas.width
+    let offset = 0
+    while (offset < imageHeight) {
+      if (offset > 0) pdf.addPage()
+      pdf.addImage(image, 'PNG', 0, -offset, pageWidth, imageHeight)
+      offset += pageHeight
+    }
+    pdf.save(`${tripFileName()}-行程.pdf`)
+    ElMessage.success('PDF 已导出（含每日安排与地图）')
+  } catch (e) {
+    // 拦截器已弹出会员提示
+  } finally {
+    exporting.value = false
+  }
 }
 </script>
 

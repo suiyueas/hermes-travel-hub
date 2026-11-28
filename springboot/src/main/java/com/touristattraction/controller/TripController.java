@@ -41,6 +41,21 @@ public class TripController {
         return Result.success(tripService.generateTrip(userId, dto));
     }
 
+    /**
+     * PDF 导出权益校验：免费用户无 pdf_export 权益，VIP 放行并记录调用。
+     */
+    @PostMapping("/{id}/export/pdf")
+    public Result<Void> checkPdfExport(@PathVariable Long id) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        if (userId != null) {
+            if (!subscriptionService.checkFeatureAccess(userId, "pdf_export")) {
+                throw new BusinessException(403, "PDF 导出为会员权益，升级会员后可使用；免费用户可保存为图片。");
+            }
+            subscriptionService.recordUsage(userId, "行程导出PDF");
+        }
+        return Result.success();
+    }
+
     @GetMapping("/{id}")
     public Result<Trip> getTrip(@PathVariable Long id) {
         return Result.success(tripService.getTripById(id));

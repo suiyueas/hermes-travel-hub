@@ -15,6 +15,11 @@ export function getTripDetail(id) {
   return request.get(`/trips/${id}`)
 }
 
+// PDF 导出权益校验（免费用户无此权益）
+export function checkPdfExport(id) {
+  return request.post(`/trips/${id}/export/pdf`)
+}
+
 // 更新行程
 export function updateTrip(id, data) {
   return request.put(`/trips/${id}`, data)
