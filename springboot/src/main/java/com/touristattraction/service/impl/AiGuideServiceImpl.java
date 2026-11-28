@@ -165,8 +165,8 @@ public class AiGuideServiceImpl implements AiGuideService {
                 if (!context.isEmpty()) {
                     systemPrompt += "\n\n当前查询到的相关数据：\n" + context;
                 }
-                // 根据用户消息中的城市关键词，选择对应的人格
-                String personaPrompt = buildPersonaPrompt(message, systemPrompt);
+                // 优先使用用户显式选择的人格；未选择时再按消息中的城市关键词匹配
+                String personaPrompt = buildPersonaPrompt(userId, message, systemPrompt);
                 messages.add(Map.of("role", "system", "content", personaPrompt));
                 
                 for (ChatMessage msg : history) {
@@ -408,8 +408,14 @@ public class AiGuideServiceImpl implements AiGuideService {
     /**
      * 根据用户消息中的城市关键词，构建人格化提示词
      */
-    private String buildPersonaPrompt(String message, String basePrompt) {
+    private String buildPersonaPrompt(Long userId, String message, String basePrompt) {
         try {
+            if (userId != null) {
+                var selected = aiPersonaService.getUserPersona(userId);
+                if (selected != null) {
+                    return aiPersonaService.buildPersonaPrompt(basePrompt, selected);
+                }
+            }
             // 检测消息中的城市
             String city = detectCity(message);
             if (city != null) {

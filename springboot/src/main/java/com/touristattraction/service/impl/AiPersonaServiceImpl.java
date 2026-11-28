@@ -5,6 +5,7 @@ import com.touristattraction.mapper.AiPersonaMapper;
 import com.touristattraction.service.AiPersonaService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -18,6 +19,7 @@ import java.util.List;
 public class AiPersonaServiceImpl implements AiPersonaService {
 
     private final AiPersonaMapper aiPersonaMapper;
+    private final JdbcTemplate jdbcTemplate;
 
     // 默认人格配置
     private static final AiPersona DEFAULT_PERSONA = createDefaultPersona();
@@ -97,6 +99,39 @@ public class AiPersonaServiceImpl implements AiPersonaService {
     @Override
     public AiPersona getDefaultPersona() {
         return DEFAULT_PERSONA;
+    }
+
+    @Override
+    public AiPersona getUserPersona(Long userId) {
+        if (userId == null) return null;
+        try {
+            List<Long> ids = jdbcTemplate.queryForList(
+                    "SELECT persona_id FROM user_ai_persona WHERE user_id = ?", Long.class, userId);
+            return ids.isEmpty() ? null : aiPersonaMapper.selectById(ids.get(0));
+        } catch (Exception e) {
+            log.debug("读取用户人格设置失败", e);
+            return null;
+        }
+    }
+
+    @Override
+    public AiPersona setUserPersona(Long userId, String personaCode) {
+        if (userId == null) return getDefaultPersona();
+        AiPersona persona = getPersonaByCode(personaCode);
+        Long personaId = persona.getId();
+        if (personaId == null) {
+            // 默认人格不入库，直接清除用户设置
+            jdbcTemplate.update("DELETE FROM user_ai_persona WHERE user_id = ?", userId);
+            return persona;
+        }
+        Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM user_ai_persona WHERE user_id = ?", Integer.class, userId);
+        if (exists != null && exists > 0) {
+            jdbcTemplate.update("UPDATE user_ai_persona SET persona_id = ? WHERE user_id = ?", personaId, userId);
+        } else {
+            jdbcTemplate.update("INSERT INTO user_ai_persona (user_id, persona_id) VALUES (?, ?)", userId, personaId);
+        }
+        return persona;
     }
 
     private static AiPersona createDefaultPersona() {

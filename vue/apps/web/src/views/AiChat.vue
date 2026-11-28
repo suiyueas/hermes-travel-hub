@@ -52,6 +52,19 @@
 
     <!-- ═══ 消息区 ═══ -->
     <div class="chat-main">
+    <!-- AI 人格选择 -->
+    <div class="persona-bar">
+      <span class="persona-label">AI 人格</span>
+      <button
+        v-for="p in personas"
+        :key="p.personaCode"
+        class="persona-chip"
+        :class="{ active: currentPersonaCode === p.personaCode }"
+        :title="p.speakingStyle"
+        @click="selectPersona(p)"
+      >{{ p.personaName }}</button>
+      <span class="persona-greeting" v-if="currentPersona?.greeting">{{ currentPersona.greeting }}</span>
+    </div>
     <div class="chat-messages" ref="messagesRef">
       <!-- 欢迎屏 -->
       <div class="welcome" v-if="messages.length === 0">
@@ -63,8 +76,8 @@
             </svg>
           </div>
         </div>
-        <h1 class="welcome-title">你好，我是<span class="ai-name">小理</span></h1>
-        <p class="welcome-desc">你的 AI 旅行顾问，告诉我你的想法，我来安排一切</p>
+        <h1 class="welcome-title">你好，我是<span class="ai-name">{{ currentPersona?.personaName || '小理' }}</span></h1>
+        <p class="welcome-desc">{{ currentPersona?.greeting || '你的 AI 旅行顾问，告诉我你的想法，我来安排一切' }}</p>
 
         <div class="quick-grid">
           <button
@@ -150,6 +163,7 @@
 import { ref, nextTick, onMounted } from 'vue'
 import { streamRequest } from '../utils/sse'
 import { renderCitations, logAnswerCitations } from '../utils/citations'
+import { getPersonas, getMyPersona, setMyPersona } from '@tourist/api/persona'
 import { useUserStore } from '../stores/user'
 import { getSessions, getSessionMessages, renameSession, deleteSession } from '@tourist/api/session'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -167,6 +181,11 @@ const sessions = ref([])
 const currentSessionId = ref(null)
 const sidebarCollapsed = ref(false)
 const sessionsLoading = ref(false)
+
+// AI 人格
+const personas = ref([])
+const currentPersonaCode = ref('')
+const currentPersona = ref(null)
 
 const quickQuestions = [
   { icon: '🏖️', text: '推荐国内热门景点' },
@@ -370,8 +389,38 @@ async function confirmDelete(session) {
   }
 }
 
+async function loadPersonas() {
+  try {
+    const [listRes, myRes] = await Promise.all([getPersonas(), getMyPersona()])
+    personas.value = listRes.data || []
+    const mine = myRes.data
+    currentPersona.value = mine
+    currentPersonaCode.value = mine?.personaCode || ''
+  } catch {
+    personas.value = []
+  }
+}
+
+async function selectPersona(persona) {
+  currentPersona.value = persona
+  currentPersonaCode.value = persona.personaCode
+  messages.value = []
+  currentSessionId.value = null
+  if (!userStore.isLoggedIn) {
+    ElMessage.info('登录后人格选择会保存到你的画像')
+    return
+  }
+  try {
+    await setMyPersona(persona.personaCode)
+    ElMessage.success(`已切换为「${persona.personaName}」`)
+  } catch {
+    // 拦截器已提示
+  }
+}
+
 onMounted(() => {
   inputRef.value?.focus()
+  loadPersonas()
   // 如果有登录用户，加载会话列表
   if (userStore.token) {
     loadSessions()
@@ -594,6 +643,18 @@ onMounted(() => {
 /* ═══════════════════════════════════════════════════ */
 /* 消息区 */
 /* ═══════════════════════════════════════════════════ */
+.persona-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 20px; border-bottom: 1px solid var(--c-border); background: rgba(200,85,61,.03);
+}
+.persona-label { font-size: 12px; font-weight: 600; color: var(--c-text3); white-space: nowrap; }
+.persona-chip {
+  padding: 5px 12px; border-radius: 100px; border: 1px solid var(--c-border);
+  background: #fff; color: var(--c-text2); font-size: 12px; cursor: pointer; transition: all .2s;
+}
+.persona-chip:hover { border-color: var(--c-accent); color: var(--c-accent); }
+.persona-chip.active { background: var(--c-accent); border-color: var(--c-accent); color: #fff; }
+.persona-greeting { margin-left: auto; font-size: 12px; color: var(--c-text3); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-messages {
   flex: 1;
   overflow-y: auto;

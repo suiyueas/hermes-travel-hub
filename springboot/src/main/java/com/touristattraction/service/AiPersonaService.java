@@ -36,4 +36,10 @@ public interface AiPersonaService {
      * 获取默认人格（通用旅行助手）
      */
     AiPersona getDefaultPersona();
+
+    /** 获取用户选择的人格；未设置时返回 null（由调用方决定回退） */
+    AiPersona getUserPersona(Long userId);
+
+    /** 保存用户选择的人格（幂等 upsert） */
+    AiPersona setUserPersona(Long userId, String personaCode);
 }

@@ -2,6 +2,8 @@ package com.touristattraction.controller;
 
 import com.touristattraction.entity.AiPersona;
 import com.touristattraction.service.AiPersonaService;
+import com.touristattraction.system.domain.Result;
+import com.touristattraction.system.utils.SecurityUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +48,22 @@ public class AiPersonaController {
     @GetMapping("/default")
     public ResponseEntity<AiPersona> getDefaultPersona() {
         return ResponseEntity.ok(aiPersonaService.getDefaultPersona());
+    }
+
+    @Operation(summary = "获取当前用户选择的人格")
+    @GetMapping("/my")
+    public Result<AiPersona> getMyPersona() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        AiPersona persona = userId == null ? null : aiPersonaService.getUserPersona(userId);
+        return Result.success(persona == null ? aiPersonaService.getDefaultPersona() : persona);
+    }
+
+    @Operation(summary = "设置当前用户的人格")
+    @PostMapping("/my")
+    public Result<AiPersona> setMyPersona(@RequestBody Map<String, String> request) {
+        Long userId = SecurityUtil.getCurrentUserId();
+        if (userId == null) throw new IllegalArgumentException("请先登录后再选择人格");
+        return Result.success(aiPersonaService.setUserPersona(userId, request.get("personaCode")));
     }
 
     @Operation(summary = "预览人格化提示词")

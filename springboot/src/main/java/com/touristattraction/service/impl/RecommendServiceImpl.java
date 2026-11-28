@@ -13,6 +13,7 @@ import com.touristattraction.entity.Favorite;
 import com.touristattraction.mapper.AiLogMapper;
 import com.touristattraction.mapper.FavoriteMapper;
 import com.touristattraction.mapper.SpotMapper;
+import com.touristattraction.service.AiPersonaService;
 import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.service.MemoryService;
 import com.touristattraction.service.RecommendService;
@@ -52,6 +53,7 @@ public class RecommendServiceImpl implements RecommendService {
     private final SessionService sessionService;
     private final MemoryService memoryService;
     private final CollaborativeFilterService collaborativeFilterService;
+    private final AiPersonaService aiPersonaService;
 
     private static final int MAX_HISTORY_MESSAGES = 20; // 最多加载 20 条历史消息
     private static final String SYSTEM_PROMPT_TEMPLATE = """
@@ -115,8 +117,16 @@ public class RecommendServiceImpl implements RecommendService {
                 // 2. 获取景点数据构建上下文
                 String spotContext = buildSpotContext();
 
-                // 3. 构建 system prompt（注入用户偏好）
+                // 3. 构建 system prompt（注入用户偏好与用户选择的人格）
                 String systemPrompt = String.format(SYSTEM_PROMPT_TEMPLATE, userContext) + spotContext;
+                if (userId != null) {
+                    try {
+                        var persona = aiPersonaService.getUserPersona(userId);
+                        if (persona != null) systemPrompt = aiPersonaService.buildPersonaPrompt(systemPrompt, persona);
+                    } catch (Exception ignored) {
+                        // 人格注入失败不影响基础推荐
+                    }
+                }
 
                 // 4. 构建消息列表
                 List<Map<String, String>> messages = new ArrayList<>();

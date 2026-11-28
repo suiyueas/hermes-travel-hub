@@ -25,7 +25,10 @@ export * from './trip'
 // 用户相关（排除与comment冲突的函数）
 export {
   getProfile,
-  updateProfile
+  updateProfile,
+  updatePreferences,
+  getCheckinStatus,
+  checkin
 } from './user'
 
 // 收藏相关
@@ -60,6 +63,9 @@ export * from './member'
 
 // 推荐相关
 export * from './recommend'
+
+// AI 人格
+export * from './persona'
 
 // 天气相关
 export * from './weather'

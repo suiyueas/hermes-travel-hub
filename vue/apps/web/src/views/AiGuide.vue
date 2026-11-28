@@ -57,6 +57,20 @@
 
       <!-- 主聊天区 -->
       <div class="guide-main">
+        <!-- AI 人格选择 -->
+        <div class="persona-bar">
+          <span class="persona-label">AI 人格</span>
+          <button
+            v-for="p in personas"
+            :key="p.personaCode"
+            class="persona-chip"
+            :class="{ active: currentPersonaCode === p.personaCode }"
+            :title="p.speakingStyle"
+            @click="selectPersona(p)"
+          >{{ p.personaName }}</button>
+          <span class="persona-greeting" v-if="currentPersona?.greeting">{{ currentPersona.greeting }}</span>
+        </div>
+
         <!-- 消息区 -->
         <div class="guide-messages" ref="messagesRef">
           <!-- 欢迎屏 -->
@@ -69,8 +83,8 @@
                 </svg>
               </div>
             </div>
-            <h1 class="welcome-title">你好，我是<span class="ai-name">小理导游</span></h1>
-            <p class="welcome-desc">专注于文化讲解与历史问答，带你深入了解中华文明</p>
+            <h1 class="welcome-title">你好，我是<span class="ai-name">{{ currentPersona?.personaName || '小理导游' }}</span></h1>
+            <p class="welcome-desc">{{ currentPersona?.greeting || '专注于文化讲解与历史问答，带你深入了解中华文明' }}</p>
 
             <div class="quick-grid">
               <button v-for="(q, idx) in quickQuestions" :key="idx" class="quick-card" @click="sendMessage(q.text)">
@@ -153,6 +167,7 @@
 import { ref, onMounted, nextTick } from 'vue'
 import { streamRequest } from '../utils/sse'
 import { renderCitations, logAnswerCitations } from '../utils/citations'
+import { getPersonas, getMyPersona, setMyPersona } from '@tourist/api/persona'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 
@@ -169,6 +184,11 @@ const streamingText = ref('')
 const currentSessionId = ref(null)
 const sessions = ref([])
 
+// AI 人格
+const personas = ref([])
+const currentPersonaCode = ref('')
+const currentPersona = ref(null)
+
 let cancelStream = null
 
 // 快捷问题
@@ -183,7 +203,38 @@ const quickQuestions = [
 
 onMounted(() => {
   loadSessions()
+  loadPersonas()
 })
+
+async function loadPersonas() {
+  try {
+    const [listRes, myRes] = await Promise.all([getPersonas(), getMyPersona()])
+    personas.value = listRes.data || []
+    const mine = myRes.data
+    currentPersona.value = mine
+    currentPersonaCode.value = mine?.personaCode || ''
+  } catch {
+    personas.value = []
+  }
+}
+
+async function selectPersona(persona) {
+  currentPersona.value = persona
+  currentPersonaCode.value = persona.personaCode
+  // 清空当前对话，让新人格的问候语与风格立即呈现
+  messages.value = []
+  currentSessionId.value = null
+  if (!userStore.isLoggedIn) {
+    ElMessage.info('登录后人格选择会保存到你的画像')
+    return
+  }
+  try {
+    await setMyPersona(persona.personaCode)
+    ElMessage.success(`已切换为「${persona.personaName}」`)
+  } catch {
+    // 拦截器已提示
+  }
+}
 
 // 加载历史会话
 async function loadSessions() {
@@ -492,6 +543,18 @@ function formatTime(dateStr) {
   border-radius: var(--radius);
   overflow: hidden;
 }
+.persona-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 20px; border-bottom: 1px solid var(--c-border); background: rgba(200,85,61,.03);
+}
+.persona-label { font-size: 12px; font-weight: 600; color: var(--c-text3); white-space: nowrap; }
+.persona-chip {
+  padding: 5px 12px; border-radius: 100px; border: 1px solid var(--c-border);
+  background: #fff; color: var(--c-text2); font-size: 12px; cursor: pointer; transition: all .2s;
+}
+.persona-chip:hover { border-color: var(--c-accent); color: var(--c-accent); }
+.persona-chip.active { background: var(--c-accent); border-color: var(--c-accent); color: #fff; }
+.persona-greeting { margin-left: auto; font-size: 12px; color: var(--c-text3); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guide-messages {
   flex: 1; overflow-y: auto; padding: 32px; scroll-behavior: smooth;
 }
