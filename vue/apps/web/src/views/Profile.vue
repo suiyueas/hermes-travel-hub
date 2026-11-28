@@ -138,10 +138,9 @@
             </div>
             <div class="info-item full-width">
               <span class="info-label">旅行偏好</span>
-              <div class="pref-tags" v-if="form.preferences">
-                <span class="pref-tag" v-for="(pref, idx) in parsePreferences(form.preferences)" :key="idx">
-                  {{ pref }}
-                </span>
+              <div class="pref-tags" v-if="profilePreferences.tags.length || profilePreferences.note">
+                <span class="pref-tag" v-for="tag in profilePreferences.tags" :key="tag">{{ tag }}</span>
+                <span class="pref-note" v-if="profilePreferences.note">{{ profilePreferences.note }}</span>
               </div>
               <span class="info-value" v-else>未设置</span>
             </div>
@@ -309,8 +308,23 @@
                 <input v-model="editForm.phone" type="tel" placeholder="请输入手机号" />
               </div>
               <div class="form-group">
-                <label>旅行偏好</label>
-                <textarea v-model="editForm.preferences" rows="3" placeholder="例如：喜欢自然风光、美食探索、历史文化..."></textarea>
+                <label>旅行偏好（可多选，行程生成时会自动带出）</label>
+                <div class="preference-chips">
+                  <button
+                    v-for="tag in PREFERENCE_OPTIONS"
+                    :key="tag"
+                    type="button"
+                    class="preference-chip"
+                    :class="{ active: editForm.preferenceTags.includes(tag) }"
+                    @click="togglePreferenceTag(tag)"
+                  >{{ tag }}</button>
+                </div>
+                <textarea
+                  v-model="editForm.preferenceNote"
+                  rows="2"
+                  class="preference-note"
+                  placeholder="补充说明（可选），例如：不要太累，想体验当地美食..."
+                ></textarea>
               </div>
             </div>
             <div class="modal-footer">
@@ -376,6 +390,7 @@ import { getFavorites, removeFavorite, removeFavoriteItem } from '@tourist/api/f
 import { getTrips, deleteTrip } from '@tourist/api/trip'
 import { getMyTravelogues } from '@tourist/api/travelogue'
 import { useUserStore } from '../stores/user'
+import { PREFERENCE_OPTIONS, parsePreferenceString, serializePreferences } from '../utils/preferences'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@tourist/api/request'
 
@@ -403,7 +418,8 @@ const editForm = reactive({
   username: '',
   email: '',
   phone: '',
-  preferences: ''
+  preferenceTags: [],
+  preferenceNote: ''
 })
 
 const pwdForm = reactive({
@@ -433,6 +449,14 @@ const memberLabel = computed(() => {
   if (form.memberLevel >= 1) return 'VIP 会员'
   return '免费用户'
 })
+
+const profilePreferences = computed(() => parsePreferenceString(form.preferences))
+
+function togglePreferenceTag(tag) {
+  const idx = editForm.preferenceTags.indexOf(tag)
+  if (idx >= 0) editForm.preferenceTags.splice(idx, 1)
+  else editForm.preferenceTags.push(tag)
+}
 
 // 使用天数
 const useDays = computed(() => {
@@ -465,12 +489,6 @@ function maskPhone(phone) {
   return phone.slice(0, 3) + '****' + phone.slice(-4)
 }
 
-function parsePreferences(prefStr) {
-  if (!prefStr) return []
-  // 按逗号、顿号、空格分割
-  return prefStr.split(/[,，、\s]+/).filter(Boolean).slice(0, 6)
-}
-
 function formatSessionTime(dateStr) {
   if (!dateStr) return ''
   const d = new Date(dateStr)
@@ -497,7 +515,9 @@ onMounted(async () => {
     editForm.username = form.username
     editForm.email = form.email
     editForm.phone = form.phone
-    editForm.preferences = form.preferences
+    const preferences = parsePreferenceString(form.preferences)
+    editForm.preferenceTags = preferences.tags
+    editForm.preferenceNote = preferences.note
   } catch (e) {
     // 忽略
   } finally {
@@ -592,15 +612,28 @@ async function handleSave() {
   }
   saving.value = true
   try {
-    await updateProfile({
+    const preferences = serializePreferences(editForm.preferenceTags, editForm.preferenceNote)
+    const res = await updateProfile({
       username: editForm.username,
       email: editForm.email,
       phone: editForm.phone,
-      preferences: editForm.preferences
+      preferences
     })
-    // 更新本地数据
-    Object.assign(form, editForm)
-    userStore.userInfo = { ...userStore.userInfo, username: editForm.username, email: editForm.email, phone: editForm.phone }
+    // 更新本地数据（后端会把偏好文本规范化为 JSON 数组，回显以服务端为准）
+    const storedPreferences = res.data?.preferences || preferences
+    Object.assign(form, {
+      username: editForm.username,
+      email: editForm.email,
+      phone: editForm.phone,
+      preferences: storedPreferences
+    })
+    userStore.userInfo = {
+      ...userStore.userInfo,
+      username: editForm.username,
+      email: editForm.email,
+      phone: editForm.phone,
+      preferences: storedPreferences
+    }
     localStorage.setItem('web.userInfo', JSON.stringify(userStore.userInfo))
     ElMessage.success('保存成功')
     showEditModal.value = false
@@ -1112,6 +1145,40 @@ async function handleChangePassword() {
   font-size: 13px;
   color: var(--primary);
 }
+
+.pref-note {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-light, #9A9590);
+  line-height: 26px;
+}
+
+.preference-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.preference-chip {
+  padding: 6px 14px;
+  border-radius: 100px;
+  border: 1.5px solid rgba(0,0,0,0.1);
+  background: #fff;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-dark);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.preference-chip:hover { border-color: var(--primary); color: var(--primary); }
+.preference-chip.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.preference-note { min-height: 60px; }
 
 /* ═══ 会话列表 ═══ */
 .sessions-list {

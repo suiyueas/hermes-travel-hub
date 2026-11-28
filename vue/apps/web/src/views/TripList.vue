@@ -380,7 +380,7 @@
                 <label>旅行偏好（可多选）</label>
                 <div class="preference-chips">
                   <button
-                    v-for="tag in preferenceOptions"
+                    v-for="tag in PREFERENCE_OPTIONS"
                     :key="tag"
                     type="button"
                     class="preference-chip"
@@ -435,9 +435,13 @@
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { getTrips, generateTrip, deleteTrip as apiDeleteTrip } from '@tourist/api/trip'
+import { getProfile, updatePreferences } from '@tourist/api/user'
+import { useUserStore } from '../stores/user'
+import { PREFERENCE_OPTIONS, parsePreferenceString, serializePreferences } from '../utils/preferences'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
+const userStore = useUserStore()
 const trips = ref([])
 const loading = ref(false)
 const generating = ref(false)
@@ -483,11 +487,7 @@ const generateForm = reactive({
   style: 'compact'
 })
 
-// 需求澄清：可多选的旅行偏好标签（借鉴马蜂窝 AI 路书 / 去哪儿偏好标签）
-const preferenceOptions = [
-  '自然风光', '历史人文', '美食探店', '亲子友好',
-  '避人潮', '拍照打卡', '轻松慢游', '深度体验'
-]
+// 需求澄清：可多选的旅行偏好标签（与 Profile 偏好编辑共用同一份标签库）
 const selectedPreferences = ref([])
 const preferenceConfirmed = ref(false)
 const showPreferenceConfirm = ref(false)
@@ -505,15 +505,30 @@ function resetGenerateState() {
   generateForm.preferences = ''
 }
 
-const quickDestination = ref('')
-watch(showGenerateDialog, (open) => {
-  if (open) {
-    resetGenerateState()
-    if (quickDestination.value) {
-      generateForm.preferences = `我想去${quickDestination.value}旅游`
-      quickDestination.value = ''
+// 打开弹窗时从画像回填偏好（优先读服务端，失败则用本地缓存兜底）
+async function loadPreferencesFromProfile() {
+  let value = userStore.userInfo?.preferences || ''
+  if (userStore.isLoggedIn) {
+    try {
+      const res = await getProfile()
+      value = res.data?.preferences || ''
+    } catch {
+      // 使用本地缓存兜底
     }
   }
+  const { tags, note } = parsePreferenceString(value)
+  selectedPreferences.value = tags
+  return note
+}
+
+const quickDestination = ref('')
+watch(showGenerateDialog, async (open) => {
+  if (!open) return
+  resetGenerateState()
+  const profileNote = await loadPreferencesFromProfile()
+  const quickText = quickDestination.value ? `我想去${quickDestination.value}旅游` : ''
+  quickDestination.value = ''
+  generateForm.preferences = [quickText, profileNote].filter(Boolean).join('，')
 })
 
 function preferenceSummary() {
@@ -792,10 +807,23 @@ async function handleGenerate() {
 async function doGenerate() {
   generating.value = true
   try {
-    // 把选中的标签并入偏好描述，作为 AI 生成的显式约束
+    // 把确认过的偏好标签写回画像，下次打开行程弹窗自动回填
+    if (userStore.isLoggedIn) {
+      try {
+        const preferences = serializePreferences(selectedPreferences.value, generateForm.preferences)
+        const res = await updatePreferences(preferences)
+        const stored = res.data?.preferences || preferences
+        userStore.userInfo = { ...userStore.userInfo, preferences: stored }
+        localStorage.setItem('web.userInfo', JSON.stringify(userStore.userInfo))
+      } catch {
+        // 画像写入失败不阻断行程生成
+      }
+    }
+
+    // 把选中的标签并入偏好描述，作为 AI 生成的显式约束（不改写表单，避免重复拼接）
     const tagText = selectedPreferences.value.join('，')
-    generateForm.preferences = [tagText, generateForm.preferences].filter(Boolean).join('，')
-    const res = await generateTrip(generateForm)
+    const preferenceText = [tagText, generateForm.preferences.trim()].filter(Boolean).join('，')
+    const res = await generateTrip({ ...generateForm, preferences: preferenceText })
     ElMessage.success('行程生成成功')
     showGenerateDialog.value = false
     if (res.data?.id) {

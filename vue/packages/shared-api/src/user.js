@@ -10,6 +10,11 @@ export function updateProfile(data) {
   return request.put('/user/profile', data)
 }
 
+// 仅更新旅行偏好（profile 接口为部分字段更新）
+export function updatePreferences(preferences) {
+  return request.put('/user/profile', { preferences })
+}
+
 // 关注/取消关注用户
 export function toggleFollow(userId) {
   return request.post(`/comment/follow/${userId}`)
