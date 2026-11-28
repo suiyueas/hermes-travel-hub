@@ -94,6 +94,7 @@
                   <el-dropdown-item @click="router.push('/favorites')">我的收藏</el-dropdown-item>
                   <el-dropdown-item @click="router.push('/trips')">我的行程</el-dropdown-item>
                   <el-dropdown-item @click="router.push('/my-travelogues')">我的游记</el-dropdown-item>
+                  <el-dropdown-item @click="router.push('/orders')">我的订单</el-dropdown-item>
                   <el-dropdown-item divided @click="handleLogout">退出登录</el-dropdown-item>
                 </el-dropdown-menu>
               </template>

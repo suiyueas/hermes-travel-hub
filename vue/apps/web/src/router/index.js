@@ -41,6 +41,8 @@ const routes = [
       { path: 'search', name: 'SearchResult', component: () => import('../views/SearchResult.vue'), meta: { public: true } },
       { path: 'notifications', name: 'NotificationCenter', component: () => import('../views/NotificationCenter.vue') },
       { path: 'notifications/settings', name: 'NotificationSetting', component: () => import('../views/NotificationSetting.vue') },
+      // 订单（模拟交易闭环）
+      { path: 'orders', name: 'OrderList', component: () => import('../views/OrderList.vue') },
       // 通知跳转落地页：历史数据里的 /orders、/promotion、/travel-notes 地址
       { path: 'orders/:orderNo', name: 'OrderDetail', component: () => import('../views/OrderDetail.vue') },
       { path: 'promotion/:id', name: 'PromotionDetail', component: () => import('../views/PromotionDetail.vue') },
