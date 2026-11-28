@@ -1,0 +1,19 @@
+{
+  "name": "小理旅行 · 智能旅游推荐",
+  "short_name": "小理旅行",
+  "description": "景点探索、AI 行程规划与文化体验推荐",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF9F7",
+  "theme_color": "#C8553D",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -33,3 +33,12 @@ app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 
 app.mount('#app')
+
+// D-4：PWA 离线缓存。仅生产环境注册，避免开发时缓存干扰热更新。
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // 注册失败不影响主应用
+    })
+  })
+}
