@@ -1449,7 +1449,7 @@ DEALLOCATE PREPARE add_privacy_stmt;
 SET @add_comment_audit = (
     SELECT IF(COUNT(*) > 0, 'SELECT 1',
         'ALTER TABLE comments
-          ADD COLUMN status TINYINT DEFAULT 0 COMMENT ''审核状态 0待审 1通过 2驳回'' AFTER likes_count,
+          ADD COLUMN status TINYINT DEFAULT 1 COMMENT ''审核状态 0待审 1通过 2驳回（历史数据默认通过）'' AFTER likes_count,
           ADD COLUMN reject_reason VARCHAR(300) DEFAULT NULL COMMENT ''驳回理由'' AFTER status')
     FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comments' AND COLUMN_NAME = 'status'
