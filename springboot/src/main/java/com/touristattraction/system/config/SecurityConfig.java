@@ -92,6 +92,8 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
                         .requestMatchers("/actuator/**", "/doc.html", "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**")
                             .hasAuthority("ROLE_ADMIN")
+                        // WebSocket 握手放行，鉴权在 handler 中按 token 校验 userId
+                        .requestMatchers("/ws/**").permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // 管理接口需 ADMIN 角色（AdminJwtAuthenticationFilter 会设置 ROLE_ADMIN 权限）
                         .requestMatchers("/api/admin/**").hasAuthority("ROLE_ADMIN")

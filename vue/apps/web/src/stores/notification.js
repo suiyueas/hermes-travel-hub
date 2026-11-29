@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { getUnreadCount, getNotifications, markAsRead, markAllAsRead, deleteNotification } from '@tourist/api/notification'
+import { useUserStore } from './user'
 
 export const useNotificationStore = defineStore('notification', () => {
   // 状态
@@ -9,6 +10,9 @@ export const useNotificationStore = defineStore('notification', () => {
   const notifications = ref([])
   const loading = ref(false)
   const pollingTimer = ref(null)
+  const socket = ref(null)
+  const wsConnected = ref(false)
+  let reconnectTimer = null
 
   // 桌面通知：开关由「通知设置」页写入 localStorage，权限由浏览器授予
   const desktopEnabled = ref(localStorage.getItem('desktopNotifyEnabled') === '1')
@@ -151,7 +155,68 @@ export const useNotificationStore = defineStore('notification', () => {
     }
   }
 
-  // 开始轮询
+  // 实时通知：原生 WebSocket，握手时携带 access token
+  function connectWebSocket() {
+    disconnectWebSocket()
+    const token = useUserStore().token
+    if (!token) return
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const url = `${protocol}//${window.location.host}/ws/notifications?token=${encodeURIComponent(token)}`
+    try {
+      const ws = new WebSocket(url)
+      socket.value = ws
+      ws.onopen = () => {
+        wsConnected.value = true
+        fetchUnreadCount()
+      }
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(event.data)
+          if (msg.type !== 'notification' || !msg.data) return
+          if (!notifications.value.some(n => n.id === msg.data.id)) {
+            notifications.value.unshift(msg.data)
+          }
+          fetchUnreadCount()
+          showDesktopNotification(msg.data)
+        } catch (e) {
+          console.debug('通知消息解析失败', e)
+        }
+      }
+      ws.onclose = () => {
+        wsConnected.value = false
+        socket.value = null
+        scheduleReconnect()
+      }
+      ws.onerror = () => {
+        try { ws.close() } catch (e) { console.debug(e) }
+      }
+    } catch (e) {
+      console.debug('WebSocket 连接失败', e)
+      scheduleReconnect()
+    }
+  }
+
+  function scheduleReconnect() {
+    if (reconnectTimer || !useUserStore().token) return
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null
+      if (useUserStore().token) connectWebSocket()
+    }, 5000)
+  }
+
+  function disconnectWebSocket() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer)
+      reconnectTimer = null
+    }
+    if (socket.value) {
+      try { socket.value.close() } catch (e) { console.debug(e) }
+      socket.value = null
+    }
+    wsConnected.value = false
+  }
+
+  // 开始轮询（WebSocket 不可用时的兜底）
   function startPolling(interval = 30000) {
     stopPolling()
     // 延迟执行第一次请求，避免页面加载时立即报错
@@ -182,6 +247,7 @@ export const useNotificationStore = defineStore('notification', () => {
     notifications.value = []
     baselineCount.value = null
     stopPolling()
+    disconnectWebSocket()
   }
 
   return {
@@ -204,6 +270,9 @@ export const useNotificationStore = defineStore('notification', () => {
     setDesktopEnabled,
     startPolling,
     stopPolling,
+    connectWebSocket,
+    disconnectWebSocket,
+    wsConnected,
     reset
   }
 })

@@ -6,6 +6,7 @@ import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.mapper.NotificationMapper;
 import com.touristattraction.system.mapper.UserNotificationSettingMapper;
 import com.touristattraction.system.service.NotificationService;
+import com.touristattraction.system.websocket.NotificationWebSocketHandler;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,6 +26,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationMapper notificationMapper;
     private final UserNotificationSettingMapper userNotificationSettingMapper;
+    private final NotificationWebSocketHandler webSocketHandler;
 
     @Override
     @Transactional
@@ -52,6 +54,7 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setIsActive(1);
 
         notificationMapper.insert(notification);
+        webSocketHandler.push(userId, notification);
         log.info("发送通知给用户{}: {}", userId, title);
         return notification.getId();
     }
@@ -84,6 +87,7 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setIsActive(1);
 
         notificationMapper.insert(notification);
+        webSocketHandler.push(userId, notification);
         log.info("发送桌面通知给用户{}: {}", userId, title);
     }
 

@@ -258,11 +258,13 @@ function goToNotifications() {
 onMounted(() => {
   if (userStore.isLoggedIn) {
     notificationStore.startPolling()
+    notificationStore.connectWebSocket()
   }
 })
 
 onUnmounted(() => {
   notificationStore.stopPolling()
+  notificationStore.disconnectWebSocket()
 })
 </script>
 
