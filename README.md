@@ -96,6 +96,9 @@ cd vue && npm install && npm run dev
 - 运行方式：`mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < all.sql`
 - 注意：`ALTER TABLE` 需在对应基础表已存在时执行；重复执行会报"字段已存在"。
 - 增量升级：新增心愿单表 `favorite_folders`（见 `all.sql` 中该表的 `CREATE TABLE IF NOT EXISTS` 语句）。已有数据库需单独执行这一段建表语句；全新数据库直接执行 `all.sql` 即可。
+- **老库缺表**：若现有库是从旧版本初始化的，不要删库重跑 `all.sql`。直接执行幂等补丁：
+  `mysql -u root -p tourist_attraction < springboot/src/main/resources/db/incremental_2026-11-29_full_schema_patch.sql`
+  该脚本只含建表与幂等初始数据，不含任何 `ALTER/DROP/UPDATE/DELETE` 的破坏性操作，可重复执行。
 
 ## 运维
 
