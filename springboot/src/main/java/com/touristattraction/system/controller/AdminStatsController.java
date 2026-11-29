@@ -35,7 +35,6 @@ public class AdminStatsController {
     private final SpotMapper spotMapper;
     private final FoodMapper foodMapper;
     private final CultureMapper cultureMapper;
-    private final UserMapper userMapper;
     private final TravelogueMapper travelogueMapper;
     private final TripMapper tripMapper;
     private final AiLogMapper aiLogMapper;
