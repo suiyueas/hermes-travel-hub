@@ -2,7 +2,7 @@
   <div class="rag-page">
     <header class="page-head">
       <div class="head-label"><span class="label-line" /><span class="label-text">Knowledge Retrieval</span></div>
-      <h1 class="page-title">知识库问答</h1>
+      <h1 class="page-title">{{ t('page.rag') }}</h1>
       <p class="page-desc">直接检索本地景点 / 美食 / 文化 / 游记知识库，展示命中片段与相关度分数</p>
       <div class="demo-notice">与 AI 导游不同：本页只做检索与摘录，不生成新内容</div>
     </header>
@@ -54,9 +54,11 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { askKnowledgeBase } from '@tourist/api/rag'
+const { t } = useI18n()
 
 const router = useRouter()
 const query = ref('')

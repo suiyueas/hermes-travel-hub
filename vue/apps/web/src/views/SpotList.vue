@@ -236,8 +236,8 @@ import LeaderboardPanel from '../components/LeaderboardPanel.vue'
 import { buildPoiPoints, poiKey } from '../utils/poi'
 import { getCurrentPosition, haversine } from '../utils/location'
 import { useI18n } from 'vue-i18n'
-
 const { t } = useI18n()
+
 
 const router = useRouter()
 const route = useRoute()

@@ -14,9 +14,9 @@
             <path d="M9 18c0-2.761 2.239-5 5-5s5 2.239 5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
             <circle cx="14" cy="10" r="2.5" fill="currentColor"/>
           </svg>
-          <span v-show="!sidebarCollapsed" class="brand-text">小理旅行</span>
+          <span v-show="!sidebarCollapsed" class="brand-text">{{ t('header.brand') }}</span>
         </div>
-        <span v-show="!sidebarCollapsed" class="sidebar-badge">管理后台</span>
+        <span v-show="!sidebarCollapsed" class="sidebar-badge">{{ t('header.admin') }}</span>
       </div>
 
       <nav class="sidebar-nav">
@@ -28,7 +28,7 @@
           :class="{ active: isActive(item.path) }"
         >
           <span class="nav-icon" v-html="item.icon"></span>
-          <span v-show="!sidebarCollapsed" class="nav-label">{{ item.label }}</span>
+          <span v-show="!sidebarCollapsed" class="nav-label">{{ t('nav.' + item.i18nKey) }}</span>
         </router-link>
       </nav>
 
@@ -39,7 +39,7 @@
               <path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/>
             </svg>
           </span>
-          <span v-show="!sidebarCollapsed" class="nav-label">返回前台</span>
+          <span v-show="!sidebarCollapsed" class="nav-label">{{ t('header.backSite') }}</span>
         </a>
       </div>
     </aside>
@@ -59,7 +59,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
               <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
             </svg>
-            返回用户站 /
+            {{ t('header.backUser') }} /
           </a>
           <span class="admin-user">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -67,7 +67,8 @@
             </svg>
             {{ adminStore.userInfo?.username }}
           </span>
-          <button class="logout-btn" @click="handleLogout">退出</button>
+          <button class="lang-btn" @click="toggleAdminLocale" title="切换语言">中 / EN</button>
+          <button class="logout-btn" @click="handleLogout">{{ t('header.logout') }}</button>
         </div>
       </header>
 
@@ -81,59 +82,62 @@
 
 <script setup>
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { toggleAdminLocale } from '../i18n'
 import { useRouter, useRoute } from 'vue-router'
 import { useAdminAuthStore } from '../stores/adminAuth'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
 const route = useRoute()
+const { t } = useI18n()
 const adminStore = useAdminAuthStore()
 const sidebarCollapsed = ref(false)
 
 const menuItems = [
   {
     path: '/dashboard',
-    label: '仪表盘',
+    label: '仪表盘', i18nKey: 'dashboard',
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>'
   },
   {
     path: '/spots',
-    label: '景点管理',
+    label: '景点管理', i18nKey: 'spots',
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'
   },
   {
     path: '/foods',
-    label: '美食管理',
+    label: '美食管理', i18nKey: 'foods',
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><line x1="6" y1="1" x2="6" y2="4"/><line x1="10" y1="1" x2="10" y2="4"/><line x1="14" y1="1" x2="14" y2="4"/></svg>'
   },
   {
     path: '/cultures',
-    label: '文化管理',
+    label: '文化管理', i18nKey: 'cultures',
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>'
   },
   {
     path: '/users',
-    label: '用户管理',
+    label: '用户管理', i18nKey: 'users',
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
   },
   {
     path: '/travelogues',
-    label: '游记审核',
+    label: '游记审核', i18nKey: 'travelogues',
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
   },
   {
     path: '/notifications',
-    label: '通知管理',
+    label: '通知管理', i18nKey: 'notifications',
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>'
   },
   {
     path: '/reviews',
-    label: '评价管理',
+    label: '评价管理', i18nKey: 'reviews',
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
   },
   {
     path: '/comments',
-    label: '评论审核',
+    label: '评论审核', i18nKey: 'comments',
     icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="9" y1="10" x2="15" y2="10"/><line x1="9" y1="14" x2="13" y2="14"/></svg>'
   }
 ]
@@ -417,6 +421,23 @@ function handleLogout() {
 }
 
 .logout-btn:hover {
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.lang-btn {
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-muted);
+  background: none;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.lang-btn:hover {
   color: var(--primary);
   border-color: var(--primary);
 }

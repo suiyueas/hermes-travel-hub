@@ -7,7 +7,7 @@
           <span class="label-line"></span>
           <span class="label-text">Cultural Heritage</span>
         </div>
-        <h1 class="hero-title">文化体验</h1>
+        <h1 class="hero-title">{{ t('page.cultureTitle') }}</h1>
         <p class="hero-desc">探索非遗、民俗与历史故事，感受千年文化传承的魅力</p>
       </div>
       <div class="hero-stats" v-if="total > 0">
@@ -207,10 +207,12 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { searchCultures } from '@tourist/api/culture'
 import LeaderboardPanel from '../components/LeaderboardPanel.vue'
+const { t } = useI18n()
 
 const router = useRouter()
 const route = useRoute()

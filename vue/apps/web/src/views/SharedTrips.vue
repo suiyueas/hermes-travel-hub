@@ -3,7 +3,7 @@
     <header class="page-head">
       <button class="back-btn" @click="router.push(tripId ? '/trips/share' : '/trips')">← 返回</button>
       <div class="head-label"><span class="label-line" /><span class="label-text">Trip Square</span></div>
-      <h1 class="page-title">{{ tripId ? '公开行程' : '行程分享广场' }}</h1>
+      <h1 class="page-title">{{ tripId ? t('page.publicTrip') : t('page.tripSquare') }}</h1>
       <p class="page-desc">{{ tripId ? '来自其他旅行者的公开路线' : '发现可匿名查看、可一键复制的真实行程' }}</p>
     </header>
 
@@ -70,11 +70,13 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getPublishedTrips, getPublishedTrip, copyTrip as apiCopyTrip } from '@tourist/api/trip'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()

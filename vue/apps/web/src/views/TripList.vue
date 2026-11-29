@@ -445,10 +445,10 @@ import { getTrips, generateTrip, deleteTrip as apiDeleteTrip, publishTrip as api
 import { getProfile, updatePreferences } from '@tourist/api/user'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
 import { useUserStore } from '../stores/user'
 import { PREFERENCE_OPTIONS, parsePreferenceString, serializePreferences } from '../utils/preferences'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const router = useRouter()
 const userStore = useUserStore()

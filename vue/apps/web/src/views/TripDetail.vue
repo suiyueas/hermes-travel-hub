@@ -54,7 +54,7 @@
               {{ trip.status === 'PUBLISHED' ? '切换为草稿' : '发布行程' }}
             </button>
           </div>
-          <h1 class="trip-title">{{ trip.title || '未命名行程' }}</h1>
+          <h1 class="trip-title">{{ trip.title || t('page.unnamedTrip') }}</h1>
         </div>
         <div class="overview-stats">
           <div class="stat-item">
@@ -81,7 +81,7 @@
             <span class="label-line" />
             <span class="label-text">Map</span>
           </div>
-          <h2 class="section-title">行程地图</h2>
+          <h2 class="section-title">{{ t('page.tripMap') }}</h2>
         </div>
 
         <div class="map-day-filter">
@@ -106,7 +106,7 @@
             <span class="label-line" />
             <span class="label-text">Itinerary</span>
           </div>
-          <h2 class="section-title">每日行程</h2>
+          <h2 class="section-title">{{ t('page.dailyPlan') }}</h2>
         </div>
 
         <div class="day-timeline">
@@ -239,7 +239,7 @@
             <span class="label-line" />
             <span class="label-text">Budget</span>
           </div>
-          <h2 class="section-title">预算详情</h2>
+          <h2 class="section-title">{{ t('page.budget') }}</h2>
         </div>
 
         <div class="budget-card">
@@ -267,7 +267,7 @@
             <span class="label-line" />
             <span class="label-text">Expenses</span>
           </div>
-          <h2 class="section-title">实际开销</h2>
+          <h2 class="section-title">{{ t('page.expenses') }}</h2>
         </div>
 
         <!-- 预算对比总览 -->
@@ -345,7 +345,7 @@
             <span class="label-line" />
             <span class="label-text">Packing</span>
           </div>
-          <h2 class="section-title">打包清单</h2>
+          <h2 class="section-title">{{ t('page.packing') }}</h2>
         </div>
         <PackingList
           :trip-id="tripId"
@@ -362,7 +362,7 @@
             <span class="label-line" />
             <span class="label-text">Versions</span>
           </div>
-          <h2 class="section-title">版本历史</h2>
+          <h2 class="section-title">{{ t('page.versions') }}</h2>
         </div>
 
         <div class="version-timeline" v-loading="versionsLoading">
@@ -388,7 +388,7 @@
                 <span class="version-badge current">当前版本</span>
                 <span class="version-time">{{ formatVersionTime(trip.createdAt) }}</span>
               </div>
-              <p class="version-title">{{ trip.title || '未命名行程' }}</p>
+              <p class="version-title">{{ trip.title || t('page.unnamedTrip') }}</p>
               <p class="version-desc" v-if="trip.adjustInstruction">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                   <polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>
@@ -692,7 +692,7 @@
 
     <template v-else-if="!loading">
       <div class="detail-empty">
-        <h2>行程不存在或已被删除</h2>
+        <h2>{{ t('page.notFound') }}</h2>
         <p>这条行程可能已经失效，去行程列表看看吧。</p>
         <button class="empty-back-btn" @click="router.push('/trips')">返回行程列表</button>
       </div>
@@ -704,6 +704,7 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, reactive, computed, onMounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getTripDetail, updateTrip, deleteTrip, checkPdfExport } from '@tourist/api/trip'
@@ -717,6 +718,7 @@ import { useLocation } from '../utils/location'
 import { streamRequest } from '../utils/sse'
 import { useUserStore } from '../stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()

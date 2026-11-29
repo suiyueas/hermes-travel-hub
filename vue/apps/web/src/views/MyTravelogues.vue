@@ -6,7 +6,7 @@
         <span class="label-line" />
         <span class="label-text">My Travelogues</span>
       </div>
-      <h1 class="page-title">我的游记</h1>
+      <h1 class="page-title">{{ t('page.myTravelogues') }}</h1>
       <p class="page-desc">管理你的旅行故事</p>
     </header>
 
@@ -119,10 +119,12 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getMyTravelogues, submitForReview, deleteTravelogue } from '@tourist/api/travelogue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+const { t } = useI18n()
 
 const router = useRouter()
 const route = useRoute()

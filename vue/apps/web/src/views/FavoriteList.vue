@@ -14,7 +14,7 @@
             <span class="label-text">My Collection</span>
           </div>
         </div>
-        <h1 class="page-title">我的收藏</h1>
+        <h1 class="page-title">{{ t('page.favorite') }}</h1>
         <p class="page-desc">你收藏的心动目的地，都在这里</p>
       </div>
       <div class="head-count" v-if="favorites.length">
@@ -154,6 +154,7 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getFavorites, removeFavorite, removeFavoriteItem } from '@tourist/api/favorite'
@@ -162,6 +163,7 @@ import {
   setFolderVisibility, moveFavoriteToFolder
 } from '@tourist/api/favoriteFolder'
 import { ElMessage, ElMessageBox } from 'element-plus'
+const { t } = useI18n()
 
 const router = useRouter()
 const favorites = ref([])

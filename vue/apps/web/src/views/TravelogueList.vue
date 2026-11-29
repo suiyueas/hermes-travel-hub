@@ -6,7 +6,7 @@
         <span class="label-line" />
         <span class="label-text">Travelogues</span>
       </div>
-      <h1 class="page-title">游记广场</h1>
+      <h1 class="page-title">{{ t('page.travelogueTitle') }}</h1>
       <p class="page-desc">发现旅途中的精彩故事</p>
       <!-- 风格分类标签 -->
       <div class="style-tabs">
@@ -110,9 +110,11 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getPublishedTravelogues } from '@tourist/api/travelogue'
+const { t } = useI18n()
 
 const router = useRouter()
 const travelogues = ref([])

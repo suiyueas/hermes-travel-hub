@@ -76,7 +76,7 @@
             </svg>
           </div>
         </div>
-        <h1 class="welcome-title">你好，我是<span class="ai-name">{{ currentPersona?.personaName || '小理' }}</span></h1>
+        <h1 class="welcome-title">{{ t('page.helloIAm') }}<span class="ai-name">{{ currentPersona?.personaName || '小理' }}</span></h1>
         <p class="welcome-desc">{{ currentPersona?.greeting || '你的 AI 旅行顾问，告诉我你的想法，我来安排一切' }}</p>
 
         <div class="quick-grid">
@@ -169,6 +169,7 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, nextTick, onMounted } from 'vue'
 import { streamRequest } from '../utils/sse'
 import { renderCitations, logAnswerCitations } from '../utils/citations'
@@ -180,6 +181,7 @@ import {
 import { useUserStore } from '../stores/user'
 import { getSessions, getSessionMessages, renameSession, deleteSession } from '@tourist/api/session'
 import { ElMessage, ElMessageBox } from 'element-plus'
+const { t } = useI18n()
 
 const userStore = useUserStore()
 const messages = ref([])

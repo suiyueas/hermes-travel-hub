@@ -10,7 +10,7 @@
 
     <!-- ═══ 页面标题 ═══ -->
     <header class="form-head">
-      <h1 class="form-title">{{ isEdit ? '编辑游记' : '写游记' }}</h1>
+      <h1 class="form-title">{{ isEdit ? t('page.editTravelogue') : t('page.newTravelogue') }}</h1>
       <p class="form-desc">{{ isEdit ? '修改你的旅行故事' : '记录你的旅行故事' }}</p>
     </header>
 
@@ -208,12 +208,14 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, reactive, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createTravelogue, getTravelogueDetail, updateTravelogue } from '@tourist/api/travelogue'
 import { uploadImage } from '@tourist/api/upload'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()

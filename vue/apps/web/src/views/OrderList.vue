@@ -4,7 +4,7 @@
       <div class="head-label"><span class="label-line" /><span class="label-text">MY ORDERS</span></div>
       <div class="head-row">
         <div>
-          <h1 class="page-title">我的订单</h1>
+          <h1 class="page-title">{{ t('page.orderList') }}</h1>
           <p class="page-desc">模拟下单与支付流程演示</p>
         </div>
         <button class="create-btn" @click="showCreate = true">+ 模拟下单</button>
@@ -31,7 +31,7 @@
       </div>
 
       <div v-else-if="!loading" class="empty-state">
-        <h2>还没有订单</h2>
+        <h2>{{ t('page.orderEmpty') }}</h2>
         <p>点击右上角「模拟下单」体验完整交易闭环</p>
       </div>
     </div>
@@ -62,9 +62,11 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, onMounted } from 'vue'
 import { getOrders, createOrder } from '@tourist/api/order'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const loading = ref(false)
 const orders = ref([])

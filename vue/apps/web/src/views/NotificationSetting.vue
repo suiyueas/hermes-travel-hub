@@ -13,14 +13,14 @@
           <span class="label-text">NOTIFICATION SETTINGS</span>
         </div>
       </div>
-      <h1 class="page-title">通知设置</h1>
+      <h1 class="page-title">{{ t('page.notificationSetting') }}</h1>
     </header>
 
     <!-- ═══ 设置内容 ═══ -->
     <div class="settings-content" v-loading="loading">
       <!-- 通知方式 -->
       <div class="settings-section">
-        <h3 class="section-title">📱 通知方式</h3>
+        <h3 class="section-title">📱 {{ t('page.notificationSetting') }}</h3>
         <div class="settings-card">
           <div class="setting-item">
             <div class="setting-info">
@@ -141,12 +141,14 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getNotificationSettings, updateNotificationSettings } from '@tourist/api/notification'
 import { useUserStore } from '../stores/user'
 import { useNotificationStore } from '../stores/notification'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const router = useRouter()
 const userStore = useUserStore()

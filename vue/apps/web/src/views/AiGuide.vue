@@ -83,7 +83,7 @@
                 </svg>
               </div>
             </div>
-            <h1 class="welcome-title">你好，我是<span class="ai-name">{{ currentPersona?.personaName || '小理导游' }}</span></h1>
+            <h1 class="welcome-title">{{ t('page.helloIAm') }}<span class="ai-name">{{ currentPersona?.personaName || '小理导游' }}</span></h1>
             <p class="welcome-desc">{{ currentPersona?.greeting || '专注于文化讲解与历史问答，带你深入了解中华文明' }}</p>
 
             <div class="quick-grid">
@@ -173,6 +173,7 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, onMounted, nextTick } from 'vue'
 import { streamRequest } from '../utils/sse'
 import { renderCitations, logAnswerCitations } from '../utils/citations'
@@ -183,6 +184,7 @@ import {
 } from '../utils/speech'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const userStore = useUserStore()
 

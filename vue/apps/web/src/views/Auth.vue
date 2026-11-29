@@ -21,8 +21,8 @@
 
           <Transition name="text-slide" mode="out-in">
             <div :key="isLogin ? 'login' : 'register'" class="visual-text">
-              <h1 class="visual-title" v-if="isLogin">探索世界，<br/>从这里开始</h1>
-              <h1 class="visual-title" v-else>开启你的<br/>旅行故事</h1>
+              <h1 class="visual-title" v-if="isLogin" v-html="t('page.authVisualLogin')"></h1>
+              <h1 class="visual-title" v-else v-html="t('page.authVisualRegister')"></h1>
               <p class="visual-desc" v-if="isLogin">AI 智能旅行助手，为你量身定制每一段旅程</p>
               <p class="visual-desc" v-else>加入我们，发现更多未知的美好目的地</p>
             </div>
@@ -70,7 +70,7 @@
             <!-- 登录表单 -->
             <div v-if="isLogin" key="login" class="form-panel">
               <div class="form-header">
-                <h2>欢迎回来</h2>
+                <h2>{{ t('page.welcomeBack') }}</h2>
                 <p>登录你的账号，继续探索</p>
               </div>
 
@@ -125,7 +125,7 @@
             <!-- 注册表单 -->
             <div v-else key="register" class="form-panel">
               <div class="form-header">
-                <h2>创建账号</h2>
+                <h2>{{ t('page.createAccount') }}</h2>
                 <p>注册后即可使用 AI 智能推荐</p>
               </div>
 
@@ -214,11 +214,13 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { register } from '@tourist/api/auth'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const router = useRouter()
 const route = useRoute()

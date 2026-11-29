@@ -129,7 +129,7 @@
     <section class="module-section module-spot">
       <div class="section-header">
         <div class="section-header-left">
-          <h2 class="section-title"><span class="module-icon">🏔️</span> 热门景点推荐</h2>
+          <h2 class="section-title"><span class="module-icon">🏔️</span> {{ t('page.hotSpots') }}</h2>
           <p class="section-subtitle">发现国内最美风景，高评分必去目的地</p>
         </div>
         <button class="section-more-btn" @click="router.push('/spots')">
@@ -184,7 +184,7 @@
     <section class="module-section module-food">
       <div class="section-header">
         <div class="section-header-left">
-          <h2 class="section-title"><span class="module-icon">🍜</span> 必吃美食推荐</h2>
+          <h2 class="section-title"><span class="module-icon">🍜</span> {{ t('page.hotFoods') }}</h2>
           <p class="section-subtitle">各地地道风味，开启味蕾之旅</p>
         </div>
         <button class="section-more-btn" @click="router.push('/foods')">
@@ -226,7 +226,7 @@
     <section class="module-section module-culture">
       <div class="section-header">
         <div class="section-header-left">
-          <h2 class="section-title"><span class="module-icon">🎭</span> 文化体验推荐</h2>
+          <h2 class="section-title"><span class="module-icon">🎭</span> {{ t('page.hotCultures') }}</h2>
           <p class="section-subtitle">探索非遗民俗，感受千年文化传承</p>
         </div>
         <button class="section-more-btn" @click="router.push('/cultures')">
@@ -267,7 +267,7 @@
     <section class="module-section module-travelogue">
       <div class="section-header">
         <div class="section-header-left">
-          <h2 class="section-title"><span class="module-icon">📝</span> 精彩游记分享</h2>
+          <h2 class="section-title"><span class="module-icon">📝</span> {{ t('page.travelogueShare') }}</h2>
           <p class="section-subtitle">真实旅行故事，获取一手攻略</p>
         </div>
         <button class="section-more-btn" @click="router.push('/travelogues')">
@@ -308,7 +308,7 @@
     <section class="module-section module-recommend" v-if="recommendItems.length">
       <div class="section-header">
         <div class="section-header-left">
-          <h2 class="section-title"><span class="module-icon">💡</span> 猜你喜欢</h2>
+          <h2 class="section-title"><span class="module-icon">💡</span> {{ t('page.guessYouLike') }}</h2>
           <p class="section-subtitle">基于你的偏好，为你精心挑选</p>
         </div>
       </div>
@@ -402,7 +402,6 @@
 import { ref, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
 import { useRouter } from 'vue-router'
 import { getHotSpots } from '@tourist/api/spot'
 import { getFoodsByCity } from '@tourist/api/food'
@@ -413,6 +412,7 @@ import { getPublicStats } from '@tourist/api/stats'
 import LeaderboardPanel from '../components/LeaderboardPanel.vue'
 import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const router = useRouter()
 const userStore = useUserStore()

@@ -3,7 +3,7 @@
     <div class="shared-inner">
       <header class="shared-head">
         <router-link to="/" class="brand">旅迹 · 心愿单</router-link>
-        <h1>{{ folder?.name || '分享的心愿单' }}</h1>
+        <h1>{{ folder?.name || t('page.sharedWishlist') }}</h1>
         <p v-if="folder?.description">{{ folder.description }}</p>
         <div class="head-meta">
           <span class="visibility-badge">{{ visibilityLabel }}</span>
@@ -13,7 +13,7 @@
 
       <div v-loading="loading">
         <div v-if="error" class="shared-empty">
-          <h2>无法查看该清单</h2>
+          <h2>{{ t('page.unavailable') }}</h2>
           <p>{{ error }}</p>
           <router-link to="/" class="home-link">返回首页</router-link>
         </div>
@@ -38,7 +38,7 @@
             </a>
           </div>
           <div v-if="!items.length" class="shared-empty">
-            <h2>这个清单还是空的</h2>
+            <h2>{{ t('page.emptyList') }}</h2>
             <p>主人还没有往里面添加目的地</p>
           </div>
         </template>
@@ -48,9 +48,11 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { getSharedFolder } from '@tourist/api/favoriteFolder'
+const { t } = useI18n()
 
 const route = useRoute()
 const loading = ref(true)

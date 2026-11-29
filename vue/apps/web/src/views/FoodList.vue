@@ -6,7 +6,7 @@
         <span class="label-line" />
         <span class="label-text">Food Discovery</span>
       </div>
-      <h1 class="page-title">美食推荐</h1>
+      <h1 class="page-title">{{ t('page.foodTitle') }}</h1>
       <p class="page-desc">发现各地特色美食，开启味蕾之旅</p>
     </header>
 
@@ -214,6 +214,7 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { searchFoods } from '@tourist/api/food'
@@ -223,6 +224,7 @@ import PoiMap from '../components/PoiMap.vue'
 import LeaderboardPanel from '../components/LeaderboardPanel.vue'
 import { buildPoiPoints, poiKey } from '../utils/poi'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const router = useRouter()
 const userStore = useUserStore()

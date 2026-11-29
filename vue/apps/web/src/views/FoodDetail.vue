@@ -5,7 +5,7 @@
       <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
         <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
       </svg>
-      <h2>美食不存在</h2>
+      <h2>{{ t('page.notFound') }}</h2>
       <p>该美食可能已被移除或链接无效</p>
       <button class="btn-back" @click="goBack">返回上一页</button>
     </div>
@@ -268,6 +268,7 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getFoodDetail } from '@tourist/api/food'
@@ -278,6 +279,7 @@ import { getContentStats } from '@tourist/api/stats'
 import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
 import { useUserStore } from '../stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()

@@ -6,7 +6,7 @@
         <span class="label-line"></span>
         <span class="label-text">PROFILE</span>
       </div>
-      <h1 class="page-title">个人中心</h1>
+      <h1 class="page-title">{{ t('page.profile') }}</h1>
     </header>
 
     <!-- ═══ 主体布局：左右两栏 ═══ -->
@@ -455,9 +455,9 @@ import { PREFERENCE_OPTIONS, parsePreferenceString, serializePreferences } from 
 import { elderMode, toggleElderMode } from '../utils/theme'
 import { useI18n } from 'vue-i18n'
 
-const { t } = useI18n()
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@tourist/api/request'
+const { t } = useI18n()
 
 const router = useRouter()
 const userStore = useUserStore()

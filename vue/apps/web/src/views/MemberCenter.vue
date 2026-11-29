@@ -13,7 +13,7 @@
           <span class="label-text">MEMBER CENTER</span>
         </div>
       </div>
-      <h1 class="page-title">会员中心</h1>
+      <h1 class="page-title">{{ t('page.memberCenter') }}</h1>
     </header>
 
     <!-- ═══ 会员等级卡片 ═══ -->
@@ -49,7 +49,7 @@
     <div class="section checkin-section">
       <div class="checkin-head">
         <div>
-          <h3 class="section-title">每日签到</h3>
+          <h3 class="section-title">{{ t('page.checkin') }}</h3>
           <p class="checkin-desc">连续签到积分递增，断签后重新从第 1 天计算</p>
         </div>
         <button
@@ -186,12 +186,14 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getMemberInfo, getMemberLevels, getUserBenefits, getPointsLog } from '@tourist/api/member'
 import { getCheckinStatus, checkin as apiCheckin } from '@tourist/api/user'
 import UpgradeCelebration from '../components/UpgradeCelebration.vue'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const router = useRouter()
 const loading = ref(false)

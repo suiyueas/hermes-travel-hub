@@ -14,7 +14,7 @@
             <span class="label-text">NOTIFICATION CENTER</span>
           </div>
         </div>
-        <h1 class="page-title">通知中心</h1>
+        <h1 class="page-title">{{ t('page.notificationCenter') }}</h1>
       </div>
       <div class="head-actions">
         <button class="action-btn" @click="handleMarkAllRead" :disabled="!notificationStore.hasUnread">
@@ -75,6 +75,7 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useNotificationStore } from '../stores/notification'
@@ -82,6 +83,7 @@ import { useUserStore } from '../stores/user'
 import NotificationItem from '../components/NotificationItem.vue'
 import { normalizeNotificationJumpUrl, isExternalUrl } from '../utils/notificationJump'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const router = useRouter()
 const notificationStore = useNotificationStore()

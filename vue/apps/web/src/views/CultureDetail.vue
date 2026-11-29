@@ -5,7 +5,7 @@
       <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
         <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
       </svg>
-      <h2>内容不存在</h2>
+      <h2>{{ t('page.notFound') }}</h2>
       <p>该文化内容可能已被移除或链接无效</p>
       <button class="btn-back" @click="goBack">返回上一页</button>
     </div>
@@ -184,7 +184,7 @@
         <!-- 5. 用户点评 -->
         <section class="info-card reveal-up">
           <div class="reviews-header">
-            <h2 class="card-title">用户点评</h2>
+            <h2 class="card-title">{{ t('page.reviews') }}</h2>
             <button class="btn-write-review" @click="showWriteForm = true">写点评</button>
           </div>
           <CommentSection :content-type="'culture'" :content-id="cultureId" />
@@ -231,6 +231,7 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCultureDetail } from '@tourist/api/culture'
@@ -242,6 +243,7 @@ import { ElMessage } from 'element-plus'
 import CommentSection from '../components/CommentSection.vue'
 import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
 import { sanitizeHtml } from '../utils/sanitize'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()

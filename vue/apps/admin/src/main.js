@@ -6,6 +6,7 @@ import './assets/compatibility.css'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import { configureAuth } from '@tourist/api'
+import { i18n } from './i18n'
 
 import App from './App.vue'
 import router from './router'
@@ -31,6 +32,7 @@ for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
 
 app.use(pinia)
 app.use(router)
+app.use(i18n)
 app.use(ElementPlus, { locale: zhCn })
 
 app.mount('#app')

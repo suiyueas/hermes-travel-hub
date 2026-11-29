@@ -12,7 +12,7 @@
           <span class="label-text">ORDER DETAIL</span>
         </div>
       </div>
-      <h1 class="page-title">订单详情</h1>
+      <h1 class="page-title">{{ t('page.orderDetail') }}</h1>
     </header>
 
     <div v-loading="loading" class="order-card">
@@ -70,7 +70,7 @@
       </template>
 
       <div v-else-if="!loading" class="order-empty">
-        <h2>订单不存在或无权查看</h2>
+        <h2>{{ t('page.notFound') }}</h2>
         <button class="primary-btn" @click="router.push('/orders')">返回我的订单</button>
       </div>
     </div>
@@ -78,10 +78,12 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getOrderByNo, mockPay, cancelOrder } from '@tourist/api/order'
 import { ElMessage } from 'element-plus'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()

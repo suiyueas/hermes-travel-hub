@@ -169,7 +169,7 @@
 
       <!-- ═══ 猜你喜欢 ═══ -->
       <section class="guess-section" v-if="guessTravelogues.length">
-        <h3 class="section-title">猜你喜欢</h3>
+        <h3 class="section-title">{{ t('page.guessYouLike') }}</h3>
         <div class="guess-grid">
           <div
             v-for="item in guessTravelogues"
@@ -297,7 +297,7 @@
 
     <template v-else-if="!loading">
       <div class="detail-empty">
-        <h2>内容不存在或已被删除</h2>
+        <h2>{{ t('page.notFound') }}</h2>
         <p>这条游记可能已经下架，去社区看看吧。</p>
         <button class="empty-back-btn" @click="router.push('/travelogues')">返回游记列表</button>
       </div>
@@ -306,6 +306,7 @@
 </template>
 
 <script setup>
+import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getTravelogueDetail, updateTravelogue, getPublishedTravelogues, injectMemoryUrl, rewriteTextUrl } from '@tourist/api/travelogue'
@@ -317,6 +318,7 @@ import { sanitizeHtml } from '../utils/sanitize'
 import CommentSection from '../components/CommentSection.vue'
 import { useUserStore } from '../stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
+const { t } = useI18n()
 
 const route = useRoute()
 const router = useRouter()
