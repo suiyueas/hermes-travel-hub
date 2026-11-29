@@ -15,13 +15,14 @@
         <result property="preferences" column="preferences"/>
         <result property="personalizationEnabled" column="personalization_enabled"/>
         <result property="aiRetentionDays" column="ai_retention_days"/>
+        <result property="avatar" column="avatar"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
     </resultMap>
 
     <sql id="Base_Column_List">
         id, username, email, phone, password_hash, role, member_level, member_points, member_level_id,
-        preferences, personalization_enabled, ai_retention_days, created_at, updated_at
+        preferences, personalization_enabled, ai_retention_days, avatar, created_at, updated_at
     </sql>
 
     <select id="findById" resultMap="BaseResultMap">
@@ -79,6 +80,7 @@
             <if test="preferences != null">preferences = #{preferences},</if>
             <if test="personalizationEnabled != null">personalization_enabled = #{personalizationEnabled},</if>
             <if test="aiRetentionDays != null">ai_retention_days = #{aiRetentionDays},</if>
+            <if test="avatar != null">avatar = #{avatar},</if>
             <if test="passwordHash != null">password_hash = #{passwordHash},</if>
             <if test="memberLevel != null">member_level = #{memberLevel},</if>
             <if test="memberPoints != null">member_points = #{memberPoints},</if>

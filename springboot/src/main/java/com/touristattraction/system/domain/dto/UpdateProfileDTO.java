@@ -14,4 +14,5 @@ public class UpdateProfileDTO {
     private String preferences; // 偏好 JSON
     private Boolean personalizationEnabled; // 个性化推荐开关
     private Integer aiRetentionDays;        // AI 会话保留天数（1-365）
+    private String avatar;                  // 头像URL（上传接口返回）
 }

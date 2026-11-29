@@ -19,5 +19,6 @@ public class UserVO {
     private String preferences;
     private Boolean personalizationEnabled;
     private Integer aiRetentionDays;
+    private String avatar;
     private LocalDateTime createdAt;
 }

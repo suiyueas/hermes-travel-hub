@@ -105,6 +105,19 @@ public class UserServiceImpl implements UserService {
             int days = Math.max(1, Math.min(dto.getAiRetentionDays(), 365));
             user.setAiRetentionDays(days);
         }
+        if (dto.getAvatar() != null) {
+            String avatar = dto.getAvatar().trim();
+            boolean safe = avatar.startsWith("/files/")
+                    || avatar.toLowerCase().startsWith("https://")
+                    || avatar.toLowerCase().startsWith("http://");
+            if (!safe) {
+                throw new BusinessException(400, "头像地址不合法");
+            }
+            if (avatar.length() > 500) {
+                throw new BusinessException(400, "头像地址过长");
+            }
+            user.setAvatar(avatar);
+        }
 
         userMapper.update(user);
         return toVO(user);

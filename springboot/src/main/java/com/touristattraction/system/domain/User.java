@@ -22,6 +22,7 @@ public class User {
     private String preferences;   // JSON
     private Boolean personalizationEnabled; // 个性化推荐开关
     private Integer aiRetentionDays;        // AI 会话保留天数
+    private String avatar;                  // 头像URL
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

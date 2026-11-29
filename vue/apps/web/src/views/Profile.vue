@@ -20,10 +20,13 @@
             <!-- 头像 -->
             <div class="avatar-wrapper" @click="handleChangeAvatar">
               <div class="avatar" :class="memberClass">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <img v-if="avatarUrl" :src="avatarUrl" alt="用户头像" class="avatar-img" />
+                <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                   <circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
                 </svg>
               </div>
+              <input ref="avatarInputRef" type="file" accept="image/jpeg,image/png,image/webp"
+                     class="avatar-file-input" @change="handleAvatarFile" />
               <div class="avatar-badge">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5">
                   <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>
@@ -441,6 +444,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { getProfile, updateProfile, getCheckinStatus, checkin as apiCheckin } from '@tourist/api/user'
+import { uploadImage } from '@tourist/api/upload'
 import { getMemberInfo, getMemberLevels } from '@tourist/api/member'
 import { getSessions } from '@tourist/api/session'
 import { getFavorites, removeFavorite, removeFavoriteItem } from '@tourist/api/favorite'
@@ -502,8 +506,12 @@ const form = reactive({
   preferences: '',
   personalizationEnabled: true,
   aiRetentionDays: 30,
+  avatar: '',
   createdAt: ''
 })
+
+const avatarInputRef = ref(null)
+const avatarUrl = computed(() => form.avatar || userStore.userInfo?.avatar || '')
 
 // 计算属性
 const memberClass = computed(() => {
@@ -730,7 +738,36 @@ function goToFavDetail(fav) {
 }
 
 function handleChangeAvatar() {
-  ElMessage.info('头像更换功能开发中')
+  avatarInputRef.value?.click()
+}
+
+async function handleAvatarFile(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+    ElMessage.warning('仅支持 JPG / PNG / WebP 图片')
+    event.target.value = ''
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning('图片不能超过 5MB')
+    event.target.value = ''
+    return
+  }
+  try {
+    const uploaded = await uploadImage(file)
+    const url = uploaded.data?.url
+    if (!url) throw new Error('上传失败')
+    await updateProfile({ avatar: url })
+    form.avatar = url
+    userStore.userInfo = { ...userStore.userInfo, avatar: url }
+    localStorage.setItem('web.userInfo', JSON.stringify(userStore.userInfo))
+    ElMessage.success('头像已更新')
+  } catch (e) {
+    ElMessage.error('头像更新失败，请稍后重试')
+  } finally {
+    event.target.value = ''
+  }
 }
 
 async function handleSave() {
@@ -939,6 +976,17 @@ async function handleChangePassword() {
 .avatar svg {
   width: 48px;
   height: 48px;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatar-file-input {
+  display: none;
 }
 
 .avatar-badge {
