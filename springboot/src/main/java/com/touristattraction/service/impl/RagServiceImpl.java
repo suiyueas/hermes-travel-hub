@@ -236,18 +236,7 @@ public class RagServiceImpl implements RagService {
     @Override
     public void syncEntity(String docType, Long entityId) {
         try {
-            RagDocument existing = ragDocumentMapper.selectByEntity(docType, entityId);
-            if (existing != null) {
-                // 更新现有文档
-                updateDocumentFromEntity(existing, docType, entityId);
-                ragDocumentMapper.update(existing);
-            } else {
-                // 创建新文档
-                RagDocument doc = createDocumentFromEntity(docType, entityId);
-                if (doc != null) {
-                    ragDocumentMapper.insert(doc);
-                }
-            }
+            refreshEntityDocument(docType, entityId);
         } catch (Exception e) {
             log.error("同步实体失败: docType={}, entityId={}", docType, entityId, e);
         }
@@ -365,46 +354,37 @@ public class RagServiceImpl implements RagService {
     }
 
     /**
-     * 从实体创建RAG文档
+     * 按实体从源表 UPSERT 最新内容到知识库，并同步单篇向量索引。
+     * 源实体不存在或未发布时，把已有文档置为失效，避免检索到过期内容。
      */
-    private RagDocument createDocumentFromEntity(String docType, Long entityId) {
-        try {
-            RagDocument doc = new RagDocument();
-            doc.setDocType(docType);
-            doc.setEntityId(entityId);
-            doc.setIsActive(true);
+    private void refreshEntityDocument(String docType, Long entityId) {
+        int rows = switch (docType) {
+            case "spot" -> ragDocumentMapper.upsertSpot(entityId);
+            case "food" -> ragDocumentMapper.upsertFood(entityId);
+            case "culture" -> ragDocumentMapper.upsertCulture(entityId);
+            case "travelogue" -> ragDocumentMapper.upsertTravelogue(entityId);
+            default -> 0;
+        };
 
-            switch (docType) {
-                case "spot":
-                    // 需要注入SpotMapper，这里简化处理
-                    doc.setTitle("景点" + entityId);
-                    doc.setContent("景点详情");
-                    break;
-                case "food":
-                    doc.setTitle("美食" + entityId);
-                    doc.setContent("美食详情");
-                    break;
-                case "culture":
-                    doc.setTitle("文化" + entityId);
-                    doc.setContent("文化详情");
-                    break;
-                default:
-                    return null;
+        RagDocument doc = ragDocumentMapper.selectByEntity(docType, entityId);
+        if (rows == 0) {
+            if (doc != null && Boolean.TRUE.equals(doc.getIsActive())) {
+                doc.setIsActive(false);
+                ragDocumentMapper.update(doc);
+                log.info("实体不可检索，已失效知识文档: type={}, id={}", docType, entityId);
             }
-
-            return doc;
-        } catch (Exception e) {
-            log.error("创建RAG文档失败", e);
-            return null;
+            return;
         }
-    }
-
-    /**
-     * 从实体更新RAG文档
-     */
-    private void updateDocumentFromEntity(RagDocument doc, String docType, Long entityId) {
-        // 这里应该从对应的Mapper获取最新数据并更新
-        // 简化实现：只更新时间戳
-        doc.setUpdatedAt(null); // 触发ON UPDATE
+        if (doc == null) {
+            return;
+        }
+        VectorDocument vectorDoc = convertRagDocumentToVectorDocument(doc);
+        if (vectorDoc != null) {
+            try {
+                vectorSearchService.indexDocuments(List.of(vectorDoc));
+            } catch (Exception e) {
+                log.warn("单篇文档同步向量索引失败: type={}, id={}", docType, entityId, e);
+            }
+        }
     }
 }

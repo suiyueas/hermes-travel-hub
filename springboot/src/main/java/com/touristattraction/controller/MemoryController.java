@@ -76,7 +76,12 @@ public class MemoryController {
     @Operation(summary = "删除记忆")
     @DeleteMapping("/memories/{id}")
     public ResponseEntity<Map<String, Object>> deleteMemory(@PathVariable Long id) {
-        // TODO: 验证记忆归属
+        Long userId = SecurityUtil.getCurrentUserId();
+        if (userId == null) {
+            return ResponseEntity.status(401).body(Map.of("success", false, "message", "请先登录"));
+        }
+        // 归属校验在 service 层完成：他人记忆返回 403，不存在的记忆返回 404
+        memoryService.deleteMemory(userId, id);
         Map<String, Object> result = new HashMap<>();
         result.put("success", true);
         result.put("message", "记忆已删除");

@@ -26,6 +26,7 @@ import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.service.MemberService;
 import com.touristattraction.system.utils.SensitiveWordUtil;
 import com.touristattraction.system.utils.SecurityUtil;
+import com.touristattraction.system.utils.HtmlSanitizer;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -98,7 +99,7 @@ public class ReviewServiceImpl implements ReviewService {
         review.setIsAnonymous(Boolean.TRUE.equals(dto.getIsAnonymous()));
         review.setRating(dto.getRating());
         review.setTitle(dto.getTitle());
-        review.setContent(dto.getContent());
+        review.setContent(HtmlSanitizer.plain(dto.getContent()));
         review.setImages(dto.getImages());
         reviewMapper.insert(review);
         if (userId != null) {
@@ -151,7 +152,7 @@ public class ReviewServiceImpl implements ReviewService {
         ReviewReply reply = new ReviewReply();
         reply.setReviewId(dto.getReviewId());
         reply.setUserId(userId);
-        reply.setContent(dto.getContent());
+        reply.setContent(HtmlSanitizer.plain(dto.getContent()));
         reply.setIsAdmin(false);
         reviewReplyMapper.insert(reply);
         reviewMapper.updateReplyCount(dto.getReviewId(), 1);
@@ -205,7 +206,7 @@ public class ReviewServiceImpl implements ReviewService {
         ReviewReply reply = new ReviewReply();
         reply.setReviewId(dto.getReviewId());
         reply.setUserId(null);   // 管理员回复不关联 users 表（独立账号体系）
-        reply.setContent(dto.getContent());
+        reply.setContent(HtmlSanitizer.plain(dto.getContent()));
         reply.setIsAdmin(true);
         reviewReplyMapper.insert(reply);
         reviewMapper.updateReplyCount(dto.getReviewId(), 1);
@@ -314,7 +315,7 @@ public class ReviewServiceImpl implements ReviewService {
         review.setSpotId(type.equals("spot") ? contentId : null);
         review.setRating(dto.getRating());
         review.setTitle(dto.getTitle());
-        review.setContent(dto.getContent());
+        review.setContent(HtmlSanitizer.plain(dto.getContent()));
         review.setImages(dto.getImages());
         reviewMapper.insert(review);
         if (userId != null) {

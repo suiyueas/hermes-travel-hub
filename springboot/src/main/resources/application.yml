@@ -45,10 +45,11 @@ spring:
   # SpringDoc/Knife4j 配置
   springdoc:
     api-docs:
-      enabled: true
+      # 生产默认关闭；本地联调可在 .env 设置 API_DOCS_ENABLED=true
+      enabled: ${API_DOCS_ENABLED:false}
       path: /v3/api-docs
     swagger-ui:
-      enabled: true
+      enabled: ${API_DOCS_ENABLED:false}
       path: /swagger-ui.html
     group-configs:
       - group: user
@@ -62,7 +63,7 @@ spring:
 
 # Knife4j 配置
 knife4j:
-  enable: true
+  enable: ${API_DOCS_ENABLED:false}
   setting:
     language: zh_cn
     header-auth-enable: true
@@ -119,10 +120,18 @@ storage:
     access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
     bucket-name: tourist-attraction
 
-# 限流配置
+# 限流配置（Redis 固定窗口，见 RateLimitFilter）
 rate-limit:
-  default-limit: 60        # 默认每分钟请求数
-  ai-limit: 10             # AI 接口每分钟请求数（免费用户）
+  enabled: ${RATE_LIMIT_ENABLED:true}
+  default-limit: ${RATE_LIMIT_DEFAULT:60}   # 普通接口每分钟请求数（按用户/IP）
+  ai-limit: ${RATE_LIMIT_AI:10}             # 付费 AI 接口每分钟请求数，Redis 故障时 fail-closed
+  auth-limit: ${RATE_LIMIT_AUTH:10}         # 登录/注册接口每分钟请求数（按 IP）
+
+# 首次部署时的管理员引导账号（仅在 admin_users 为空时创建）
+admin:
+  bootstrap:
+    username: ${ADMIN_BOOTSTRAP_USERNAME:admin}
+    password: ${ADMIN_BOOTSTRAP_PASSWORD:}  # 留空则随机生成并打印到启动日志，仅此一次
 
 # 向量检索配置（ES）
 app:
@@ -151,8 +160,9 @@ logging:
 management:
   endpoints:
     web:
+      # 只暴露无敏感信息的端点；env/loggers/metrics 等一律不对外
       exposure:
-        include: health,info,metrics,prometheus,env,loggers
+        include: health,info,prometheus
       base-path: /actuator
   endpoint:
     health:

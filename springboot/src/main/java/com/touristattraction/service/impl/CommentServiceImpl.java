@@ -10,6 +10,7 @@ import com.touristattraction.system.domain.vo.UserVO;
 import com.touristattraction.system.event.NotificationEvent;
 import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.service.UserService;
+import com.touristattraction.system.utils.HtmlSanitizer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -56,15 +57,16 @@ public class CommentServiceImpl implements CommentService {
             }
         }
 
+        String safeContent = HtmlSanitizer.plain(content);
         Comment comment = new Comment();
         comment.setTravelogueId(travelogueId);
         comment.setContentType("travelogue");
         comment.setUserId(userId);
         comment.setParentId(parentId);
         comment.setReplyToUserId(replyToUserId);
-        comment.setContent(content);
+        comment.setContent(safeContent);
         commentMapper.insert(comment);
-        publishCommentNotifications(userId, travelogueId, null, "travelogue", parentId, replyToUserId, comment.getId(), content);
+        publishCommentNotifications(userId, travelogueId, null, "travelogue", parentId, replyToUserId, comment.getId(), safeContent);
 
         return toVO(commentMapper.findById(comment.getId()), userId);
     }
@@ -80,6 +82,7 @@ public class CommentServiceImpl implements CommentService {
             }
         }
 
+        String safeContent = HtmlSanitizer.plain(content);
         Comment comment = new Comment();
         comment.setContentType(contentType != null ? contentType : "travelogue");
         if ("culture".equals(contentType)) {
@@ -90,10 +93,10 @@ public class CommentServiceImpl implements CommentService {
         comment.setUserId(userId);
         comment.setParentId(parentId);
         comment.setReplyToUserId(replyToUserId);
-        comment.setContent(content);
+        comment.setContent(safeContent);
         commentMapper.insert(comment);
         publishCommentNotifications(userId, travelogueId, cultureId, comment.getContentType(),
-                parentId, replyToUserId, comment.getId(), content);
+                parentId, replyToUserId, comment.getId(), safeContent);
 
         return toVO(commentMapper.findById(comment.getId()), userId);
     }

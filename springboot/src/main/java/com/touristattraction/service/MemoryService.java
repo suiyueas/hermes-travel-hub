@@ -28,6 +28,11 @@ public interface MemoryService {
     /**
      * 获取用户所有有效记忆
      */
+    /**
+     * 删除自己的记忆（校验归属，越权抛 403）
+     */
+    void deleteMemory(Long userId, Long memoryId);
+
     List<UserMemory> getUserMemories(Long userId);
 
     /**

@@ -151,8 +151,63 @@
             SUBSTRING(<![CDATA[TRIM('<p>' FROM REGEXP_REPLACE(content, '<[^>]+>', ' '))]]>, 1, 500),
             tags, NULL, views, 1
         FROM travelogues
-        WHERE status = 'approved'
+        WHERE status = 'PUBLISHED'
         AND id NOT IN (SELECT entity_id FROM rag_documents WHERE doc_type = 'travelogue')
     </insert>
+
+    <!-- ===== 按实体 UPSERT：内容变更后同步最新值，避免知识库返回旧片段 ===== -->
+    <update id="upsertSpot">
+        INSERT INTO rag_documents (doc_type, entity_id, title, content, summary, tags, rating, view_count, is_active)
+        SELECT 'spot', id, name,
+            CONCAT(name, ' ', COALESCE(province, ''), ' ', COALESCE(city, ''), ' ',
+                   COALESCE(address, ''), ' ', COALESCE(summary, ''), ' ', COALESCE(tags, '')),
+            summary, tags, rating, review_count, 1
+        FROM spots WHERE id = #{entityId}
+        ON DUPLICATE KEY UPDATE
+            title = VALUES(title), content = VALUES(content), summary = VALUES(summary),
+            tags = VALUES(tags), rating = VALUES(rating), view_count = VALUES(view_count),
+            is_active = 1, updated_at = NOW()
+    </update>
+
+    <update id="upsertFood">
+        INSERT INTO rag_documents (doc_type, entity_id, title, content, summary, tags, rating, view_count, is_active)
+        SELECT 'food', id, name,
+            CONCAT(name, ' ', COALESCE(city, ''), ' ', COALESCE(category, ''), ' ',
+                   COALESCE(summary, ''), ' ', COALESCE(tags, '')),
+            summary, tags, rating, review_count, 1
+        FROM foods WHERE id = #{entityId}
+        ON DUPLICATE KEY UPDATE
+            title = VALUES(title), content = VALUES(content), summary = VALUES(summary),
+            tags = VALUES(tags), rating = VALUES(rating), view_count = VALUES(view_count),
+            is_active = 1, updated_at = NOW()
+    </update>
+
+    <update id="upsertCulture">
+        INSERT INTO rag_documents (doc_type, entity_id, title, content, summary, tags, rating, view_count, is_active)
+        SELECT 'culture', id, title,
+            CONCAT(title, ' ', COALESCE(region, ''), ' ', COALESCE(category, ''), ' ',
+                   COALESCE(content, ''), ' ', COALESCE(tags, ''), ' ', COALESCE(summary, '')),
+            SUBSTRING(COALESCE(content, summary), 1, 500), tags, rating, views, 1
+        FROM cultures WHERE id = #{entityId}
+        ON DUPLICATE KEY UPDATE
+            title = VALUES(title), content = VALUES(content), summary = VALUES(summary),
+            tags = VALUES(tags), rating = VALUES(rating), view_count = VALUES(view_count),
+            is_active = 1, updated_at = NOW()
+    </update>
+
+    <update id="upsertTravelogue">
+        INSERT INTO rag_documents (doc_type, entity_id, title, content, summary, tags, rating, view_count, is_active)
+        SELECT 'travelogue', id, title,
+            CONCAT(title, ' ', COALESCE(destination, ''), ' ',
+                   COALESCE(<![CDATA[TRIM('<p>' FROM REGEXP_REPLACE(content, '<[^>]+>', ' '))]]>, ''), ' ',
+                   COALESCE(tags, '')),
+            SUBSTRING(<![CDATA[TRIM('<p>' FROM REGEXP_REPLACE(content, '<[^>]+>', ' '))]]>, 1, 500),
+            tags, NULL, views, 1
+        FROM travelogues WHERE id = #{entityId} AND status = 'PUBLISHED'
+        ON DUPLICATE KEY UPDATE
+            title = VALUES(title), content = VALUES(content), summary = VALUES(summary),
+            tags = VALUES(tags), rating = VALUES(rating), view_count = VALUES(view_count),
+            is_active = 1, updated_at = NOW()
+    </update>
 
 </mapper>

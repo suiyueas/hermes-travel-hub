@@ -16,6 +16,8 @@ public interface AdminUserMapper {
 
     AdminUser findByUsername(@Param("username") String username);
 
+    int countAll();
+
     int insert(AdminUser adminUser);
 
     int update(AdminUser adminUser);

@@ -51,20 +51,26 @@ tourist-attraction/
 cp .env.example .env
 # 编辑 .env：必填 MYSQL_ROOT_PASSWORD、DB_PASSWORD、REDIS_PASSWORD、
 #            JWT_SECRET 与 JWT_ADMIN_SECRET（均至少32位，不要提交到仓库）
+#            以及 ADMIN_BOOTSTRAP_PASSWORD（首次启动的管理员密码）
 # 生产环境请设置 CORS_ALLOWED_ORIGINS 为真实前端域名（逗号分隔）
 docker compose up -d --build
 ```
 
+**上线前必做（HTTPS）**：把证书 `fullchain.pem`、`privkey.pem` 放入 `nginx/ssl/`，
+在 `.env` 设置 `NGINX_CONF=nginx-https.conf`，然后 `docker compose up -d --force-recreate frontend`。
+80 端口会自动 301 跳转到 HTTPS；证书可由云负载均衡终结，此时在 LB 上终止 TLS 并让 nginx 保持 HTTP 配置即可。
+
 | 服务 | 地址 |
 | --- | --- |
-| 用户端 | http://localhost/ |
+| 用户端 | http://localhost/ （生产为 https://你的域名/） |
 | 管理端 | http://localhost/admin/ |
-| 后端 API | http://localhost:8080/ |
-| MySQL | localhost:3306（库 `tourist_attraction`） |
-| Redis | localhost:6379 |
-| Elasticsearch（生产 profile） | http://localhost:9200 |
+| 后端 API | 仅 nginx 内网代理；调试可访问 127.0.0.1:8080（不对公网开放） |
+| MySQL / Redis / ES | 仅 Docker 内网可达，不再映射宿主机端口；维护用 `docker compose exec mysql ...` |
 
 MySQL 容器首次启动会自动执行 `springboot/src/main/resources/db/` 目录下的 SQL 脚本完成初始化。
+空库没有 ADMIN 种子账号，后端首次启动时若 `admin_users` 为空会自动创建引导管理员：
+优先使用 `ADMIN_BOOTSTRAP_PASSWORD`，未设置则随机生成并打印在启动日志中，登录后请立即修改。
+用户上传图片持久化在命名卷 `backend_uploads`，容器重建不会丢失。
 
 ### 方式二：本地开发
 
@@ -80,6 +86,7 @@ cd springboot && mvn spring-boot:run
 # 3. 启动前端（两个端一起起）
 cd vue && npm install && npm run dev
 #    用户端 http://localhost:5173  管理端 http://localhost:5174/admin/
+#    需要 Swagger/Knife4j 时设置环境变量 API_DOCS_ENABLED=true（默认关闭）
 ```
 
 ## 数据库说明
@@ -89,6 +96,11 @@ cd vue && npm install && npm run dev
 - 运行方式：`mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < all.sql`
 - 注意：`ALTER TABLE` 需在对应基础表已存在时执行；重复执行会报"字段已存在"。
 - 增量升级：新增心愿单表 `favorite_folders`（见 `all.sql` 中该表的 `CREATE TABLE IF NOT EXISTS` 语句）。已有数据库需单独执行这一段建表语句；全新数据库直接执行 `all.sql` 即可。
+
+## 运维
+
+上线后的数据库升级、备份恢复、监控告警与错误追踪见 [`docs/运维手册.md`](docs/运维手册.md)。
+已有数据库不要手工执行 `all.sql`，增量迁移请用 `bash scripts/migrate.sh`（按版本记录、可重复执行）。
 
 ## 环境变量
 
@@ -106,6 +118,10 @@ cd vue && npm install && npm run dev
 | `SEARCH_ENABLED` / `SEARCH_API_KEY` | 否 | Tavily 网络搜索 |
 | `VECTOR_ENABLED` | 否 | `true` 时启用 ES 向量检索（`production` profile） |
 | `SPRING_PROFILES_ACTIVE` | 否 | 默认 `prod`；非敏感默认配置见 `application-prod.yml`，其余全部走环境变量 |
+| `ADMIN_BOOTSTRAP_PASSWORD` | 否 | 空库首次启动时的管理员密码；强烈建议设置强密码 |
+| `NGINX_CONF` | 否 | nginx 配置，`nginx.conf`（HTTP 开发）/ `nginx-https.conf`（生产），默认前者 |
+| `API_DOCS_ENABLED` | 否 | 默认 `false`；开启后文档仍需管理员 JWT |
+| `RATE_LIMIT_ENABLED` | 否 | 默认 `true`；限流阈值可用 `RATE_LIMIT_DEFAULT` / `RATE_LIMIT_AI` 调整 |
 
 > 仓库中不存在任何明文密钥：`application-local.yml` 与 `.env` 均被 `.gitignore` 忽略，请勿提交。
 

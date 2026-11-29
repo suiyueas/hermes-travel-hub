@@ -107,7 +107,7 @@
             <div class="card-body">
               <h4 class="card-title">{{ spot.name }}</h4>
               <p class="card-location">{{ spot.province }} · {{ spot.city }}</p>
-              <div v-if="spot.highlight" class="card-highlight" v-html="spot.highlight"></div>
+              <div v-if="spot.highlight" class="card-highlight" v-html="safeHighlight(spot.highlight)"></div>
               <div class="card-meta">
                 <span class="card-rating">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
@@ -143,7 +143,7 @@
             <div class="card-body">
               <h4 class="card-title">{{ food.name }}</h4>
               <p class="card-location">{{ food.city }}</p>
-              <div v-if="food.highlight" class="card-highlight" v-html="food.highlight"></div>
+              <div v-if="food.highlight" class="card-highlight" v-html="safeHighlight(food.highlight)"></div>
               <p v-else-if="food.description" class="card-desc">{{ food.description }}</p>
             </div>
           </div>
@@ -171,7 +171,7 @@
             <div class="card-body">
               <span class="card-tag">{{ culture.category }}</span>
               <h4 class="card-title">{{ culture.title }}</h4>
-              <div v-if="culture.highlight" class="card-highlight" v-html="culture.highlight"></div>
+              <div v-if="culture.highlight" class="card-highlight" v-html="safeHighlight(culture.highlight)"></div>
               <p v-else-if="culture.summary" class="card-desc">{{ culture.summary }}</p>
             </div>
           </div>
@@ -199,7 +199,7 @@
             <div class="card-body">
               <h4 class="card-title">{{ travelogue.title }}</h4>
               <span v-if="travelogue.travelStyle" class="card-tag">{{ travelogue.travelStyle }}</span>
-              <div v-if="travelogue.highlight" class="card-highlight" v-html="travelogue.highlight"></div>
+              <div v-if="travelogue.highlight" class="card-highlight" v-html="safeHighlight(travelogue.highlight)"></div>
             </div>
           </div>
         </div>
@@ -281,6 +281,10 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { globalSearch, aiSearch } from '@tourist/api/search'
 import { ElMessage } from 'element-plus'
+import { sanitizeHtml } from '../utils/sanitize'
+
+// ES 高亮片段只允许 <em>，其余一律转义
+const safeHighlight = (text) => sanitizeHtml(text || '', 'highlight')
 
 const router = useRouter()
 const route = useRoute()

@@ -6,8 +6,8 @@ services:
     image: mysql:8.0
     container_name: tourist-mysql
     restart: always
-    ports:
-      - "3306:3306"
+    # 数据库不映射到宿主机，只能从 tourist-network 内部访问；
+    # 维护请使用 docker compose exec mysql mysql -uroot -p
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请先在 .env 中设置 MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: tourist_attraction
@@ -31,8 +31,7 @@ services:
     image: redis:7-alpine
     container_name: tourist-redis
     restart: always
-    ports:
-      - "6379:6379"
+    # Redis 不对外暴露，仅内网访问
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?请先在 .env 中设置 REDIS_PASSWORD}
     command: ["sh", "-c", "redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
@@ -51,9 +50,7 @@ services:
     image: docker.elastic.co/elasticsearch/elasticsearch:8.12.0
     container_name: tourist-elasticsearch
     restart: unless-stopped
-    ports:
-      - "9200:9200"
-      - "9300:9300"
+    # ES 不对外暴露（且未开启 xpack security），仅内网访问
     environment:
       - discovery.type=single-node
       - xpack.security.enabled=false
@@ -80,8 +77,12 @@ services:
       dockerfile: Dockerfile
     container_name: tourist-backend
     restart: always
+    # 仅绑定本机回环，供本地调试；公网流量一律经 nginx，禁止 0.0.0.0 暴露
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # 用户上传的图片必须落在命名卷，否则容器重建后全部丢失
+      - backend_uploads:/app/uploads
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-prod}
       DB_HOST: mysql
@@ -101,6 +102,12 @@ services:
       ES_HOST: elasticsearch
       ES_PORT: 9200
       JAVA_OPTS: -Xms512m -Xmx1024m
+      # API 文档默认关闭；开启后也仅管理员 JWT 可访问
+      API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
+      RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+      # 空库首次启动时的管理员账号；留空则随机生成并打印到启动日志
+      ADMIN_BOOTSTRAP_USERNAME: ${ADMIN_BOOTSTRAP_USERNAME:-admin}
+      ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
     depends_on:
       mysql:
         condition: service_healthy
@@ -121,10 +128,13 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf
-      - ./nginx/ssl:/etc/nginx/ssl
+      # 默认用 HTTP 配置保证开箱即用；上线前在 .env 设置
+      # NGINX_CONF=nginx-https.conf 并把证书放入 nginx/ssl/
+      - ./nginx/${NGINX_CONF:-nginx.conf}:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
     depends_on:
-      - backend
+      backend:
+        condition: service_started
     networks:
       - tourist-network
 
@@ -134,6 +144,8 @@ volumes:
   redis_data:
     driver: local
   es_data:
+    driver: local
+  backend_uploads:
     driver: local
 
 networks:

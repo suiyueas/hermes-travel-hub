@@ -56,4 +56,13 @@ public interface RagDocumentMapper {
     int syncFromReviews();
 
     int syncFromTravelogues();
+
+    /** 按实体 UPSERT：实体编辑后刷新已有知识文档（uk_doc_type_entity） */
+    int upsertSpot(@Param("entityId") Long entityId);
+
+    int upsertFood(@Param("entityId") Long entityId);
+
+    int upsertCulture(@Param("entityId") Long entityId);
+
+    int upsertTravelogue(@Param("entityId") Long entityId);
 }

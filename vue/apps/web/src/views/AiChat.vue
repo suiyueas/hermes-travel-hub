@@ -172,6 +172,7 @@
 import { ref, nextTick, onMounted } from 'vue'
 import { streamRequest } from '../utils/sse'
 import { renderCitations, logAnswerCitations } from '../utils/citations'
+import { sanitizeHtml, escapeHtml } from '../utils/sanitize'
 import { getPersonas, getMyPersona, setMyPersona } from '@tourist/api/persona'
 import {
   speechRecognitionSupported, speak, stopSpeaking, startListening, stopListening
@@ -217,9 +218,12 @@ const quickQuestions = [
 // 消息格式化（来源引用 chip + 简单 markdown）
 function formatMessage(text) {
   if (!text) return ''
-  return renderCitations(text)
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\n/g, '<br>')
+  return sanitizeHtml(
+    renderCitations(escapeHtml(text))
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>'),
+    'inline'
+  )
 }
 
 // 自动调整输入框高度

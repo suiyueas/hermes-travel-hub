@@ -5,6 +5,7 @@ import com.touristattraction.entity.dto.SpotQueryDTO;
 import com.touristattraction.entity.vo.SpotVO;
 import com.touristattraction.mapper.SpotMapper;
 import com.touristattraction.service.SpotService;
+import com.touristattraction.service.RagService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.Result;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class AdminSpotController {
 
     private final SpotMapper spotMapper;
     private final SpotService spotService;
+    private final RagService ragService;
 
     @GetMapping
     public Result<PageResult<SpotVO>> listSpots(SpotQueryDTO query) {
@@ -32,6 +34,7 @@ public class AdminSpotController {
     public Result<Spot> createSpot(@RequestBody Spot spot) {
         spot.setRating(BigDecimal.ZERO);
         spotMapper.insert(spot);
+        ragService.syncEntity("spot", spot.getId());
         return Result.success(spot);
     }
 
@@ -39,12 +42,14 @@ public class AdminSpotController {
     public Result<Spot> updateSpot(@PathVariable Long id, @RequestBody Spot spot) {
         spot.setId(id);
         spotMapper.update(spot);
+        ragService.syncEntity("spot", id);
         return Result.success(spotMapper.findById(id));
     }
 
     @DeleteMapping("/{id}")
     public Result<Void> deleteSpot(@PathVariable Long id) {
         spotMapper.deleteById(id);
+        ragService.syncEntity("spot", id); // 源实体不存在 → 知识文档失效
         return Result.success();
     }
 }

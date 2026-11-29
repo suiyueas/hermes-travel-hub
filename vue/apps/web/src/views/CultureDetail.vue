@@ -134,7 +134,7 @@
             </svg>
             文化故事
           </h2>
-          <div class="story-content" :class="{ expanded: isStoryExpanded }" v-html="culture.content"></div>
+          <div class="story-content" :class="{ expanded: isStoryExpanded }" v-html="safeContent"></div>
           <button class="expand-btn" v-if="culture.content && culture.content.length > 300" @click="isStoryExpanded = !isStoryExpanded">
             {{ isStoryExpanded ? '收起' : '展开全部' }}
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" :class="{ rotated: isStoryExpanded }">
@@ -231,7 +231,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCultureDetail } from '@tourist/api/culture'
 import { getSpotDetail } from '@tourist/api/spot'
@@ -241,6 +241,7 @@ import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 import CommentSection from '../components/CommentSection.vue'
 import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
+import { sanitizeHtml } from '../utils/sanitize'
 
 const route = useRoute()
 const router = useRouter()
@@ -301,6 +302,8 @@ function getStatusClass(status) {
 
 // --- 状态 ---
 const culture = ref(null)
+// 兼容历史数据：渲染前再做一次白名单清洗
+const safeContent = computed(() => sanitizeHtml(culture.value?.content || '', 'rich'))
 const relatedSpots = ref([])
 const isFavorited = ref(false)
 const loading = ref(false)

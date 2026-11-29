@@ -199,7 +199,7 @@
         <!-- 内容预览 -->
         <div class="panel-section">
           <h4 class="section-title">内容预览</h4>
-          <div class="panel-content-html" v-html="panelData.content" />
+          <div class="panel-content-html" v-html="sanitizeHtml(panelData.content, 'rich')" />
         </div>
 
         <!-- 图片轮播 -->
@@ -250,6 +250,7 @@
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import request from '@tourist/api/request'
+import { sanitizeHtml } from '@tourist/api/sanitize'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 // ========== 状态 ==========

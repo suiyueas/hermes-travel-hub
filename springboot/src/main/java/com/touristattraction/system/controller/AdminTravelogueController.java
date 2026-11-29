@@ -6,6 +6,7 @@ import com.touristattraction.entity.Travelogue;
 import com.touristattraction.entity.vo.TravelogueVO;
 import com.touristattraction.mapper.SpotMapper;
 import com.touristattraction.mapper.TravelogueMapper;
+import com.touristattraction.service.RagService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.Result;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ public class AdminTravelogueController {
 
     private final TravelogueMapper travelogueMapper;
     private final SpotMapper spotMapper;
+    private final RagService ragService;
     private static final ObjectMapper objectMapper = new ObjectMapper();
 
     // ========== 敏感词库（简化版，可扩展） ==========
@@ -100,6 +102,7 @@ public class AdminTravelogueController {
         Travelogue t = travelogueMapper.findById(id);
         if (t == null) return Result.error(404, "游记不存在");
         travelogueMapper.updateStatus(id, "PUBLISHED");
+        ragService.syncEntity("travelogue", id);
         return Result.success();
     }
 
@@ -111,6 +114,7 @@ public class AdminTravelogueController {
         Travelogue t = travelogueMapper.findById(id);
         if (t == null) return Result.error(404, "游记不存在");
         travelogueMapper.updateStatus(id, "REJECTED");
+        ragService.syncEntity("travelogue", id);
         return Result.success();
     }
 
@@ -122,6 +126,7 @@ public class AdminTravelogueController {
         Travelogue t = travelogueMapper.findById(id);
         if (t == null) return Result.error(404, "游记不存在");
         travelogueMapper.updateStatus(id, "PENDING");
+        ragService.syncEntity("travelogue", id);
         return Result.success();
     }
 
@@ -143,6 +148,7 @@ public class AdminTravelogueController {
             case "delete" -> travelogueMapper.batchDeleteByIds(ids);
             default -> { return Result.error(400, "无效操作"); }
         }
+        ids.forEach(id -> ragService.syncEntity("travelogue", id));
         return Result.success();
     }
 
@@ -154,6 +160,7 @@ public class AdminTravelogueController {
         Travelogue travelogue = travelogueMapper.findById(id);
         if (travelogue == null) return Result.error(404, "游记不存在");
         travelogueMapper.deleteById(id);
+        ragService.syncEntity("travelogue", id);
         return Result.success();
     }
 
@@ -170,6 +177,7 @@ public class AdminTravelogueController {
         else if (status != null && status == 2) dbStatus = "REJECTED";
         else return Result.error(400, "无效的状态值");
         travelogueMapper.updateStatus(id, dbStatus);
+        ragService.syncEntity("travelogue", id);
         return Result.success();
     }
 

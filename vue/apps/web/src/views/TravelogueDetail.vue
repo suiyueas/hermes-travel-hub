@@ -105,7 +105,7 @@
 
       <!-- ═══ 文章内容 ═══ -->
       <article class="article-body">
-        <div class="article-content" v-html="travelogue.content" @click="handleImageClick"></div>
+        <div class="article-content" v-html="safeContent" @click="handleImageClick"></div>
       </article>
 
       <!-- ═══ 标签列表 ═══ -->
@@ -313,6 +313,7 @@ import { toggleTravelogueLike, getTravelogueLikeStatus, toggleFollow, getFollowS
 import { searchSpots } from '@tourist/api/spot'
 import { getFoodDetail } from '@tourist/api/food'
 import { streamRequest } from '../utils/sse'
+import { sanitizeHtml } from '../utils/sanitize'
 import CommentSection from '../components/CommentSection.vue'
 import { useUserStore } from '../stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -321,6 +322,8 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const travelogue = ref(null)
+// 兼容历史数据：渲染前再做一次白名单清洗
+const safeContent = computed(() => sanitizeHtml(travelogue.value?.content || '', 'rich'))
 const loading = ref(false)
 
 // 封面图样式

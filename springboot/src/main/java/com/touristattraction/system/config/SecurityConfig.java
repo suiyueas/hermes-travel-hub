@@ -87,7 +87,11 @@ public class SecurityConfig {
                         .requestMatchers("/images/**").permitAll()
                         .requestMatchers("/cultures/**").permitAll()
                         .requestMatchers("/api/upload/**").authenticated()
-                        .requestMatchers("/actuator/**", "/doc.html", "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**").permitAll()
+                        // 监控与 API 文档不再公开：仅健康检查对外，其余需管理员 JWT
+                        // 后端端口只绑定 127.0.0.1，Prometheus 可从本机抓取；nginx 不代理 /actuator
+                        .requestMatchers("/actuator/health", "/actuator/info", "/actuator/prometheus").permitAll()
+                        .requestMatchers("/actuator/**", "/doc.html", "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**")
+                            .hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // 管理接口需 ADMIN 角色（AdminJwtAuthenticationFilter 会设置 ROLE_ADMIN 权限）
                         .requestMatchers("/api/admin/**").hasAuthority("ROLE_ADMIN")

@@ -8,9 +8,11 @@ import com.touristattraction.entity.vo.TravelogueVO;
 import com.touristattraction.mapper.TravelogueMapper;
 import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.service.TravelogueService;
+import com.touristattraction.service.RagService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.exception.BusinessException;
 import com.touristattraction.system.service.MemberService;
+import com.touristattraction.system.utils.HtmlSanitizer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
@@ -33,6 +35,7 @@ public class TravelogueServiceImpl implements TravelogueService {
     private final TravelogueMapper travelogueMapper;
     private final DeepSeekService deepSeekService;
     private final MemberService memberService;
+    private final RagService ragService;
     private static final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
@@ -48,6 +51,7 @@ public class TravelogueServiceImpl implements TravelogueService {
         if (travelogue.getViews() == null) {
             travelogue.setViews(0);
         }
+        travelogue.setContent(HtmlSanitizer.rich(travelogue.getContent()));
         travelogueMapper.insert(travelogue);
         return toVO(travelogueMapper.findById(travelogue.getId()));
     }
@@ -128,7 +132,9 @@ public class TravelogueServiceImpl implements TravelogueService {
             throw new BusinessException(403, "无权修改他人游记");
         }
         travelogue.setId(id);
+        travelogue.setContent(HtmlSanitizer.rich(travelogue.getContent()));
         travelogueMapper.update(travelogue);
+        ragService.syncEntity("travelogue", id);
         return travelogueMapper.findById(id);
     }
 
@@ -189,9 +195,10 @@ public class TravelogueServiceImpl implements TravelogueService {
                         },
                         fullContent -> {
                             try {
-                                // 发送结构化结果
+                                // AI 生成内容同样按白名单清洗后再回传/入库
+                                String safeContent = HtmlSanitizer.rich(fullContent);
                                 String json = String.format("{\"content\":%s}",
-                                        objectMapper.writeValueAsString(fullContent));
+                                        objectMapper.writeValueAsString(safeContent));
                                 emitter.send(SseEmitter.event().data(json));
                             } catch (Exception e) {
                                 log.warn("SSE 发送结果异常", e);

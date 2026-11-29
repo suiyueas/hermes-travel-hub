@@ -29,7 +29,7 @@ COPY --from=builder /app/apps/admin/dist /usr/share/nginx/html/admin
 # 复制nginx配置（与仓库根目录 nginx/nginx.conf 保持一致）
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# 暴露端口
-EXPOSE 80
+# 暴露端口（HTTPS 配置由 docker-compose 挂载，证书放 nginx/ssl/）
+EXPOSE 80 443
 
 CMD ["nginx", "-g", "daemon off;"]

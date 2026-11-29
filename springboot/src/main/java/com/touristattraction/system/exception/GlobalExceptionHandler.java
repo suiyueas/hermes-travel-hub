@@ -69,7 +69,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Result<Void> handleException(Exception e) {
-        log.error("系统异常", e);
-        return Result.error(500, "系统内部错误");
+        // 返回短错误号给客户端，便于用户反馈时在日志中精确定位，同时不泄露堆栈
+        String errorId = java.util.UUID.randomUUID().toString().substring(0, 8);
+        log.error("系统异常 [{}]", errorId, e);
+        return Result.error(500, "系统内部错误（错误号 " + errorId + "）");
     }
 }

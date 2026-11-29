@@ -7,6 +7,7 @@ import com.touristattraction.entity.UserTravelProfile;
 import com.touristattraction.mapper.UserMemoryMapper;
 import com.touristattraction.mapper.UserTravelProfileMapper;
 import com.touristattraction.service.MemoryService;
+import com.touristattraction.system.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -63,6 +64,19 @@ public class MemoryServiceImpl implements MemoryService {
             userMemoryMapper.insert(memory);
             log.debug("创建新记忆: userId={}, memoryKey={}, type={}", userId, memoryKey, memoryType);
         }
+    }
+
+    @Override
+    @Transactional
+    public void deleteMemory(Long userId, Long memoryId) {
+        UserMemory memory = userMemoryMapper.selectById(memoryId);
+        if (memory == null) {
+            throw new BusinessException(404, "记忆不存在");
+        }
+        if (!Objects.equals(memory.getUserId(), userId)) {
+            throw new BusinessException(403, "无权删除他人记忆");
+        }
+        userMemoryMapper.deleteById(memoryId);
     }
 
     @Override

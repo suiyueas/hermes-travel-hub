@@ -110,6 +110,13 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Jsoup：富文本白名单过滤，防止存储型 XSS -->
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>1.18.1</version>
+        </dependency>
+
         <!-- Hutool 工具包 -->
         <dependency>
             <groupId>cn.hutool</groupId>

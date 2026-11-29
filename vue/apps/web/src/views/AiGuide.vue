@@ -176,6 +176,7 @@
 import { ref, onMounted, nextTick } from 'vue'
 import { streamRequest } from '../utils/sse'
 import { renderCitations, logAnswerCitations } from '../utils/citations'
+import { sanitizeHtml, escapeHtml } from '../utils/sanitize'
 import { getPersonas, getMyPersona, setMyPersona } from '@tourist/api/persona'
 import {
   speechRecognitionSupported, speak, stopSpeaking, startListening, stopListening
@@ -452,12 +453,16 @@ function autoResize() {
 function formatMessage(content) {
   if (!content) return ''
   
-  // [SPOT:id]/[FOOD:id]/[CULTURE:id] → 可点击来源 chip（无标记时不生成）
-  content = renderCitations(content)
+  // 先转义模型/用户原文，再生成受控标记，最后按白名单清洗
+  const safe = escapeHtml(content)
+  const withCitations = renderCitations(safe)
 
-  return content
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\n/g, '<br>')
+  return sanitizeHtml(
+    withCitations
+      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\n/g, '<br>'),
+    'inline'
+  )
 }
 
 function formatTime(dateStr) {
