@@ -7,15 +7,19 @@ import com.touristattraction.system.config.DeepSeekConfig;
 import com.touristattraction.system.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.util.DigestUtils;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import reactor.core.publisher.Flux;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +35,16 @@ import java.util.function.Consumer;
 public class DeepSeekServiceImpl implements DeepSeekService {
 
     private final DeepSeekConfig deepSeekConfig;
+    private final RedisTemplate<String, Object> redisTemplate;
+
+    @Value("${ai.cache.enabled:true}")
+    private boolean cacheEnabled;
+
+    @Value("${ai.cache.ttl-minutes:5}")
+    private long cacheTtlMinutes;
+
+    @Value("${ai.cache.max-chars:6000}")
+    private int cacheMaxChars;
 
     // Token使用统计
     private final AtomicInteger totalPromptTokens = new AtomicInteger(0);
@@ -47,34 +61,139 @@ public class DeepSeekServiceImpl implements DeepSeekService {
 
     @Override
     public String chat(String prompt) {
-        return callModel(deepSeekConfig.getDefaultModel(), prompt, false);
+        String model = deepSeekConfig.getDefaultModel();
+        String key = cacheKey(model, prompt);
+        String cached = getCached(key);
+        if (cached != null) return cached;
+        String answer = callModel(model, prompt, false);
+        putCached(key, answer, prompt);
+        return answer;
     }
 
     @Override
     public String reasoning(String prompt) {
-        return callModel(deepSeekConfig.getReasoningModel(), prompt, true);
+        String model = deepSeekConfig.getReasoningModel();
+        String key = cacheKey(model, prompt);
+        String cached = getCached(key);
+        if (cached != null) return cached;
+        String answer = callModel(model, prompt, true);
+        putCached(key, answer, prompt);
+        return answer;
     }
 
     @Override
     public void streamChat(String prompt, SseEmitter emitter) {
-        streamCallModel(deepSeekConfig.getDefaultModel(), prompt, false, emitter);
+        String model = deepSeekConfig.getDefaultModel();
+        String key = cacheKey(model, prompt);
+        String cached = getCached(key);
+        if (cached != null) {
+            emitCached(emitter, cached, null, null);
+            return;
+        }
+        streamCallModel(model, prompt, false, emitter, key, prompt);
     }
 
     @Override
     public void streamChat(List<Map<String, String>> messages, SseEmitter emitter,
                            Consumer<String> onContent, Consumer<String> onComplete) {
-        streamCallModel(deepSeekConfig.getDefaultModel(), messages, false, emitter, onContent, onComplete);
+        String model = deepSeekConfig.getDefaultModel();
+        String requestText = messagesText(messages);
+        String key = cacheKey(model, requestText);
+        String cached = getCached(key);
+        if (cached != null) {
+            emitCached(emitter, cached, onContent, onComplete);
+            return;
+        }
+        Consumer<String> wrapped = full -> {
+            putCached(key, full, requestText);
+            if (onComplete != null) onComplete.accept(full);
+            else emitter.complete();
+        };
+        streamCallModel(model, messages, false, emitter, onContent, wrapped);
     }
 
     @Override
     public void streamReasoning(String prompt, SseEmitter emitter) {
-        streamCallModel(deepSeekConfig.getReasoningModel(), prompt, true, emitter);
+        String model = deepSeekConfig.getReasoningModel();
+        String key = cacheKey(model, prompt);
+        String cached = getCached(key);
+        if (cached != null) {
+            emitCached(emitter, cached, null, null);
+            return;
+        }
+        streamCallModel(model, prompt, true, emitter, key, prompt);
     }
 
     @Override
     public void streamReasoningWithCollect(String prompt, SseEmitter emitter,
                                            Consumer<String> onChunk, Consumer<String> onComplete) {
-        streamCallModelWithCollect(deepSeekConfig.getReasoningModel(), prompt, true, emitter, onChunk, onComplete);
+        String model = deepSeekConfig.getReasoningModel();
+        String key = cacheKey(model, prompt);
+        String cached = getCached(key);
+        if (cached != null) {
+            emitCached(emitter, cached, onChunk, onComplete);
+            return;
+        }
+        Consumer<String> wrapped = full -> {
+            putCached(key, full, prompt);
+            if (onComplete != null) onComplete.accept(full);
+            else emitter.complete();
+        };
+        streamCallModelWithCollect(model, prompt, true, emitter, onChunk, wrapped);
+    }
+
+    /** 相同请求 5 分钟命中缓存，直接回传完整答案，不再调用付费 API */
+    private String cacheKey(String model, String requestText) {
+        return "ai-cache:" + model + ":" + DigestUtils.md5DigestAsHex(requestText.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String messagesText(List<Map<String, String>> messages) {
+        if (messages == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (Map<String, String> msg : messages) {
+            sb.append(msg.getOrDefault("role", "")).append(':')
+              .append(msg.getOrDefault("content", "")).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private boolean cacheable(String requestText) {
+        return cacheEnabled && requestText != null && requestText.length() <= cacheMaxChars;
+    }
+
+    private String getCached(String key) {
+        try {
+            Object value = redisTemplate.opsForValue().get(key);
+            return value instanceof String s && !s.isBlank() ? s : null;
+        } catch (Exception e) {
+            log.debug("读取 AI 缓存失败", e);
+            return null;
+        }
+    }
+
+    private void putCached(String key, String answer, String requestText) {
+        if (!cacheable(requestText) || answer == null || answer.isBlank()) return;
+        try {
+            redisTemplate.opsForValue().set(key, answer, Duration.ofMinutes(cacheTtlMinutes));
+        } catch (Exception e) {
+            log.debug("写入 AI 缓存失败", e);
+        }
+    }
+
+    private void emitCached(SseEmitter emitter, String answer,
+                            Consumer<String> onContent, Consumer<String> onComplete) {
+        log.debug("AI 缓存命中: {}", answer.length());
+        if (onContent != null) onContent.accept(answer);
+        if (onComplete != null) {
+            onComplete.accept(answer);
+        } else {
+            try {
+                emitter.send(SseEmitter.event().data(answer));
+                emitter.complete();
+            } catch (Exception e) {
+                log.warn("缓存响应发送失败", e);
+            }
+        }
     }
 
     private String callModel(String model, String prompt, boolean reasoning) {
@@ -194,9 +313,11 @@ public class DeepSeekServiceImpl implements DeepSeekService {
         }
     }
 
-    private void streamCallModel(String model, String prompt, boolean reasoning, SseEmitter emitter) {
+    private void streamCallModel(String model, String prompt, boolean reasoning, SseEmitter emitter,
+                                 String cacheKey, String requestText) {
         try {
             Map<String, Object> body = buildRequestBody(model, prompt, reasoning, true);
+            StringBuilder fullContent = new StringBuilder();
 
             Flux<ServerSentEvent<String>> flux = getWebClient()
                     .post()
@@ -211,11 +332,13 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                             String data = event.data();
                             if (data == null) return;
                             if ("[DONE]".equals(data.trim())) {
+                                putCached(cacheKey, fullContent.toString(), requestText);
                                 emitter.complete();
                                 return;
                             }
                             String content = extractContent(data);
                             if (content != null) {
+                                fullContent.append(content);
                                 emitter.send(SseEmitter.event().data(content));
                             }
                         } catch (Exception e) {
@@ -226,7 +349,10 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                         log.error("SSE 流异常", error);
                         try { emitter.complete(); } catch (Exception ignored) {}
                     },
-                    emitter::complete
+                    () -> {
+                        putCached(cacheKey, fullContent.toString(), requestText);
+                        try { emitter.complete(); } catch (Exception ignored) {}
+                    }
             );
         } catch (Exception e) {
             log.error("SSE 流式调用失败", e);

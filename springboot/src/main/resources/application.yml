@@ -188,6 +188,11 @@ search:
 
 # Spring AI 配置
 ai:
+  # 相同请求 5 分钟复用答案，避免重复付费调用（key 含模型与完整 messages 摘要）
+  cache:
+    enabled: ${AI_CACHE_ENABLED:true}
+    ttl-minutes: ${AI_CACHE_TTL_MINUTES:5}
+    max-chars: ${AI_CACHE_MAX_CHARS:6000}
   spring-ai-enabled: ${SPRING_AI_ENABLED:false}
   provider: ${AI_PROVIDER:deepseek}
   api-key: ${AI_API_KEY:${DEEPSEEK_API_KEY:}}
