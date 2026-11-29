@@ -8,6 +8,7 @@ import com.touristattraction.entity.vo.SpotVO;
 import com.touristattraction.service.MemoryService;
 import com.touristattraction.service.RecommendService;
 import com.touristattraction.service.SpotService;
+import com.touristattraction.service.UserLifecycleService;
 import com.touristattraction.system.domain.User;
 import com.touristattraction.system.mapper.UserMapper;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,6 +37,7 @@ public class AdminDebugController {
     private final UserMapper userMapper;
     private final MemoryService memoryService;
     private final RecommendService recommendService;
+    private final UserLifecycleService userLifecycleService;
 
 
     @Operation(summary = "获取用户完整画像（调试）")
@@ -179,16 +181,26 @@ public class AdminDebugController {
     @Operation(summary = "用户分群统计")
     @GetMapping("/user-segments")
     public ResponseEntity<Map<String, Object>> getUserSegments() {
+        Map<String, Object> stats = userLifecycleService.getSegmentStatistics();
+
+        long total = toLong(stats.get("totalUsers"));
+        long newUsers = toLong(stats.get("newUsers"));
+        long activeUsers = toLong(stats.get("activeUsers"));
+        long highValue = toLong(stats.get("highValueUsers"));
+        long dormant = Math.max(0, total - activeUsers);
+
         Map<String, Object> result = new HashMap<>();
-
-        // 这里应该查询数据库进行分群统计
-        // 简化实现：返回模拟数据
-        result.put("newUsers", Map.of("count", 120, "description", "注册7天内"));
-        result.put("activeUsers", Map.of("count", 450, "description", "30天内有登录"));
-        result.put("dormantUsers", Map.of("count", 80, "description", "30天以上未登录"));
-        result.put("highValueUsers", Map.of("count", 50, "description", "出行次数>5"));
-
+        result.put("totalUsers", total);
+        result.put("newUsers", Map.of("count", newUsers, "description", "注册7天内"));
+        result.put("activeUsers", Map.of("count", activeUsers, "description", "30天内有行程"));
+        result.put("dormantUsers", Map.of("count", dormant, "description", "30天以上无行程"));
+        result.put("highValueUsers", Map.of("count", highValue, "description", "出行次数>5"));
+        result.put("segmentCounts", stats.getOrDefault("segmentCounts", List.of()));
         return ResponseEntity.ok(result);
+    }
+
+    private long toLong(Object value) {
+        return value instanceof Number n ? n.longValue() : 0L;
     }
 
     @Data

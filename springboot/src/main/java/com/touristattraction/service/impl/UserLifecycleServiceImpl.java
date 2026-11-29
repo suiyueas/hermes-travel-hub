@@ -305,6 +305,12 @@ public class UserLifecycleServiceImpl implements UserLifecycleService {
                 Integer.class);
             stats.put("activeUsers", activeUsers);
 
+            // 高价值用户（出行次数 > 5）
+            Integer highValueUsers = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM user_travel_profiles WHERE total_trips > 5",
+                    Integer.class);
+            stats.put("highValueUsers", highValueUsers == null ? 0 : highValueUsers);
+
         } catch (Exception e) {
             log.error("获取分群统计失败", e);
             stats.put("error", e.getMessage());
