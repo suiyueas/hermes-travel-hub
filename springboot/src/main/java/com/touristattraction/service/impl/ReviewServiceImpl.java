@@ -27,6 +27,7 @@ import com.touristattraction.system.service.MemberService;
 import com.touristattraction.system.utils.SensitiveWordUtil;
 import com.touristattraction.system.utils.SecurityUtil;
 import com.touristattraction.system.utils.HtmlSanitizer;
+import com.touristattraction.system.utils.ImageListValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -100,7 +101,7 @@ public class ReviewServiceImpl implements ReviewService {
         review.setRating(dto.getRating());
         review.setTitle(dto.getTitle());
         review.setContent(HtmlSanitizer.plain(dto.getContent()));
-        review.setImages(dto.getImages());
+        review.setImages(ImageListValidator.validate(dto.getImages()));
         reviewMapper.insert(review);
         if (userId != null) {
             memberService.awardTaskOnce(userId, 15, "review:" + review.getId(), "发表点评 +15 积分");
@@ -248,7 +249,7 @@ public class ReviewServiceImpl implements ReviewService {
                .append(r.getRating()).append(",")
                .append(r.getTitle() != null ? r.getTitle() : "").append(",")
                .append("\"").append(r.getContent() != null ? r.getContent().replace("\"", "\"\"") : "").append("\"").append(",")
-               .append(r.getImages() != null ? r.getImages().split(",").length : 0).append(",")
+               .append(countImages(r.getImages())).append(",")
                .append(r.getIsApproved() == 1 ? "通过" : r.getIsApproved() == 2 ? "驳回" : "待审核").append(",")
                .append(r.getLikes()).append(",")
                .append(r.getReplyCount()).append(",")
@@ -316,7 +317,7 @@ public class ReviewServiceImpl implements ReviewService {
         review.setRating(dto.getRating());
         review.setTitle(dto.getTitle());
         review.setContent(HtmlSanitizer.plain(dto.getContent()));
-        review.setImages(dto.getImages());
+        review.setImages(ImageListValidator.validate(dto.getImages()));
         reviewMapper.insert(review);
         if (userId != null) {
             memberService.awardTaskOnce(userId, 15, "review:" + review.getId(), "发表点评 +15 积分");
@@ -398,6 +399,17 @@ public class ReviewServiceImpl implements ReviewService {
     private String normalizeContentType(String contentType) {
         if ("food".equals(contentType) || "culture".equals(contentType)) return contentType;
         return "spot";
+    }
+
+    /** 图片数量按 JSON 数组长度统计，避免逗号分割把URL内部逗号误计 */
+    private int countImages(String images) {
+        if (images == null || images.isBlank()) return 0;
+        try {
+            JsonNode node = objectMapper.readTree(images);
+            return node.isArray() ? node.size() : 0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private void updateSpotRating(Long spotId) {

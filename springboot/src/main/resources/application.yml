@@ -114,6 +114,10 @@ storage:
   local:
     path: ./uploads
     url-prefix: /files
+  # 每日凌晨清理未被引用的上传图片（保留宽限期，避免误删尚未提交的图片）
+  cleanup:
+    enabled: ${UPLOAD_CLEANUP_ENABLED:true}
+    grace-hours: ${UPLOAD_CLEANUP_GRACE_HOURS:24}
   oss:
     endpoint: oss-cn-hangzhou.aliyuncs.com
     access-key-id: ${OSS_ACCESS_KEY_ID:}

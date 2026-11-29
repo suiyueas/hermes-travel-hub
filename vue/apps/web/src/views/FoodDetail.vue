@@ -199,11 +199,14 @@
               </div>
               <p class="review-content">{{ review.content }}</p>
               <div class="review-images" v-if="review.images && parseImages(review.images).length">
-                <div
+                <img
                   v-for="(img, idx) in parseImages(review.images).slice(0, 3)"
                   :key="idx"
-                  class="review-img"
-                  :style="{ backgroundImage: `url(${img})` }"
+                  :src="img"
+                  :alt="`评价图片 ${idx + 1}`"
+                  loading="lazy"
+                  class="review-img previewable"
+                  @click="openReviewPreview(img)"
                 />
               </div>
               <div class="review-actions">
@@ -260,10 +263,15 @@
         <div class="modal-body">
           <div class="form-group"><label>点评内容 <span class="required">*</span></label><textarea v-model="reviewForm.content" rows="4" placeholder="分享你的美食体验..." maxlength="500"></textarea><span class="char-count">{{ (reviewForm.content || '').length }}/500</span></div>
           <div class="form-group"><label class="anon-label"><input type="checkbox" v-model="reviewForm.isAnonymous" /> 匿名点评（不展示用户名）</label></div>
+          <div class="form-group"><label>上传图片（最多9张）</label><ReviewImageUploader v-model="reviewImages" /></div>
         </div>
         <div class="modal-footer"><button class="btn-cancel" @click="showWriteForm = false">取消</button><button class="btn-submit" @click="submitReview" :disabled="submitting">{{ submitting ? '提交中...' : '提交点评' }}</button></div>
       </div>
     </div>
+
+    <el-dialog v-model="previewVisible" title="查看图片" width="70%" top="6vh">
+      <img :src="previewUrl" alt="评价图片预览" class="preview-dialog-img" />
+    </el-dialog>
   </div>
 </template>
 
@@ -279,6 +287,7 @@ import { getContentStats } from '@tourist/api/stats'
 import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
 import { useUserStore } from '../stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import ReviewImageUploader from '../components/ReviewImageUploader.vue'
 const { t } = useI18n()
 
 const route = useRoute()
@@ -337,6 +346,13 @@ const loading = ref(false)
 const isStoryExpanded = ref(false)
 const activeReviewTab = ref('hot')
 const reviews = ref([])
+const reviewImages = ref([])
+const previewVisible = ref(false)
+const previewUrl = ref('')
+const openReviewPreview = (url) => {
+  previewUrl.value = url
+  previewVisible.value = true
+}
 const favoritesCount = ref(0)
 const wantGoCount = ref(0)
 const isWantGo = ref(false)
@@ -403,10 +419,13 @@ async function submitReview() {
   }
   submitting.value = true
   try {
-    await addContentReview('food', foodId, { rating: 5, content: reviewForm.value.content, isAnonymous: reviewForm.value.isAnonymous })
+    const payload = { rating: 5, content: reviewForm.value.content, isAnonymous: reviewForm.value.isAnonymous }
+    if (reviewImages.value.length) payload.images = JSON.stringify(reviewImages.value)
+    await addContentReview('food', foodId, payload)
     ElMessage.success('点评已提交（审核通过后展示）')
     showWriteForm.value = false
     reviewForm.value = { content: '', isAnonymous: false }
+    reviewImages.value = []
     const reviewRes = await getContentReviews('food', foodId, { pageNum: 1, pageSize: 20 })
     reviews.value = reviewRes.data?.rows || []
   } catch { ElMessage.error('提交失败') }
@@ -1094,10 +1113,11 @@ async function handleReviewLike(review) {
   width: 80px;
   height: 80px;
   border-radius: 8px;
+  object-fit: cover;
   background: var(--c-bg);
-  background-size: cover;
-  background-position: center;
 }
+.review-img.previewable { cursor: zoom-in; }
+.preview-dialog-img { width: 100%; max-height: 75vh; object-fit: contain; display: block; }
 
 .review-actions {
   display: flex;

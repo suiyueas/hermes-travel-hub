@@ -56,7 +56,8 @@
         <div v-if="review.title" class="review-title">{{ review.title }}</div>
         <div class="review-content">{{ review.content }}</div>
         <div v-if="review.images" class="review-images">
-          <img v-for="(img, index) in parseImages(review.images)" :key="index" :src="img" class="review-image" />
+          <img v-for="(img, index) in parseImages(review.images)" :key="index" :src="img"
+               loading="lazy" class="review-image previewable" @click="openPreview(img)" />
         </div>
         <div class="review-actions">
           <button class="action-btn" :class="{ liked: review.isLiked }" @click="handleLike(review)">
@@ -113,17 +114,7 @@
           </div>
           <div class="form-group">
             <label>上传图片（最多9张）</label>
-            <div class="image-upload-area">
-              <div v-for="(img, idx) in uploadedImages" :key="idx" class="image-preview">
-                <img :src="img" />
-                <button class="remove-img-btn" @click="removeImage(idx)">×</button>
-              </div>
-              <label v-if="uploadedImages.length < 9" class="upload-btn">
-                <input type="file" accept="image/*" multiple hidden @change="handleImageUpload" />
-                <span>+</span>
-              </label>
-            </div>
-            <span v-if="uploading" class="upload-hint">上传中...</span>
+            <ReviewImageUploader v-model="uploadedImages" />
           </div>
         </div>
         <div class="modal-footer">
@@ -134,13 +125,17 @@
         </div>
       </div>
     </div>
+
+    <el-dialog v-model="previewVisible" title="查看图片" width="70%" top="6vh">
+      <img :src="previewUrl" alt="评价图片预览" class="preview-dialog-img" />
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted } from 'vue'
 import { getReviews, addReview, toggleLike, addReply, getReplies, getReviewStats, reportReview } from '@tourist/api/review'
-import request from '@tourist/api/request'
+import ReviewImageUploader from './ReviewImageUploader.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 const props = defineProps({
@@ -168,7 +163,6 @@ const form = ref({ rating: 5, title: '', content: '', isAnonymous: false })
 const replyFormVisible = ref(null)
 const replyContent = ref('')
 const uploadedImages = ref([])
-const uploading = ref(false)
 
 const getPercent = (rating) => {
   if (!stats.value || !stats.value.totalCount) return 0
@@ -215,31 +209,11 @@ const loadStats = async () => {
 
 const loadMore = () => { pageNum.value++; loadReviews(false) }
 
-const handleImageUpload = async (e) => {
-  const files = e.target.files
-  if (!files || !files.length) return
-  const remaining = 9 - uploadedImages.value.length
-  if (remaining <= 0) { alert('最多上传9张图片'); return }
-  const toUpload = Math.min(files.length, remaining)
-  uploading.value = true
-  for (let i = 0; i < toUpload; i++) {
-    const formData = new FormData()
-    formData.append('file', files[i])
-    try {
-      const res = await request.post('/upload/image', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      })
-      if (res.code === 200) {
-        uploadedImages.value.push(res.data.url)
-      }
-    } catch (err) { console.error('图片上传失败:', err) }
-  }
-  uploading.value = false
-  e.target.value = ''
-}
-
-const removeImage = (index) => {
-  uploadedImages.value.splice(index, 1)
+const previewVisible = ref(false)
+const previewUrl = ref('')
+const openPreview = (url) => {
+  previewUrl.value = url
+  previewVisible.value = true
 }
 
 const handleLike = async (review) => {
@@ -359,6 +333,9 @@ onMounted(() => { loadReviews() })
 .review-content { color: var(--c-text2); line-height: 1.7; margin-bottom: 12px; font-family: var(--font-body); font-size: 15px; }
 .review-images { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .review-image { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; }
+.review-image.previewable { cursor: zoom-in; transition: transform 0.2s; }
+.review-image.previewable:hover { transform: scale(1.05); }
+.preview-dialog-img { width: 100%; max-height: 75vh; object-fit: contain; display: block; }
 .review-actions { display: flex; gap: 20px; padding-top: 12px; border-top: 1px solid var(--c-border); }
 .action-btn { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border: none; background: none; color: var(--c-text3); cursor: pointer; border-radius: 16px; font-family: var(--font-body); font-size: 13px; transition: color 0.2s; }
 .action-btn:hover, .action-btn.liked { color: var(--c-accent); }

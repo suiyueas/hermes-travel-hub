@@ -187,6 +187,17 @@
             <h2 class="card-title">{{ t('page.reviews') }}</h2>
             <button class="btn-write-review" @click="showWriteForm = true">写点评</button>
           </div>
+          <div v-if="cultureReviews.length" class="culture-review-list">
+            <div v-for="review in cultureReviews" :key="review.id" class="culture-review-item">
+              <div class="culture-review-meta">{{ review.isAnonymous ? '匿名游客' : (review.username || '游客') }} · {{ review.rating }} 星</div>
+              <p class="culture-review-content">{{ review.content }}</p>
+              <div v-if="parseImages(review.images).length" class="culture-review-images">
+                <img v-for="(img, idx) in parseImages(review.images)" :key="idx" :src="img"
+                     :alt="`评价图片 ${idx + 1}`" loading="lazy" class="culture-review-image"
+                     @click="openReviewPreview(img)" />
+              </div>
+            </div>
+          </div>
           <CommentSection :content-type="'culture'" :content-id="cultureId" />
         </section>
       </div>
@@ -223,10 +234,15 @@
         <div class="modal-body">
           <div class="form-group"><label>评价内容 <span class="required">*</span></label><textarea v-model="reviewForm.content" rows="4" placeholder="分享你的文化体验..." maxlength="500"></textarea><span class="char-count">{{ (reviewForm.content || '').length }}/500</span></div>
           <div class="form-group"><label class="anon-label"><input type="checkbox" v-model="reviewForm.isAnonymous" /> 匿名点评（不展示用户名）</label></div>
+          <div class="form-group"><label>上传图片（最多9张）</label><ReviewImageUploader v-model="reviewImages" /></div>
         </div>
         <div class="modal-footer"><button class="btn-cancel" @click="showWriteForm = false">取消</button><button class="btn-submit" @click="submitReview" :disabled="submitting">{{ submitting ? '提交中...' : '提交评价' }}</button></div>
       </div>
     </div>
+
+    <el-dialog v-model="previewVisible" title="查看图片" width="70%" top="6vh">
+      <img :src="previewUrl" alt="评价图片预览" class="preview-dialog-img" />
+    </el-dialog>
   </div>
 </template>
 
@@ -235,6 +251,8 @@ import { useI18n } from 'vue-i18n'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getCultureDetail } from '@tourist/api/culture'
+import { getContentReviews } from '@tourist/api/review'
+import ReviewImageUploader from '../components/ReviewImageUploader.vue'
 import { getSpotDetail } from '@tourist/api/spot'
 import { checkFavoriteItem, addFavoriteItem, removeFavoriteItem } from '@tourist/api/favorite'
 import { addContentReview } from '@tourist/api/review'
@@ -316,6 +334,23 @@ const favoritesCount = ref(0)
 const wantGoCount = ref(0)
 const isWantGo = ref(false)
 const isStoryExpanded = ref(false)
+const cultureReviews = ref([])
+const reviewImages = ref([])
+const previewVisible = ref(false)
+const previewUrl = ref('')
+const openReviewPreview = (url) => {
+  previewUrl.value = url
+  previewVisible.value = true
+}
+
+async function loadCultureReviews() {
+  try {
+    const res = await getContentReviews('culture', cultureId, { pageNum: 1, pageSize: 10 })
+    cultureReviews.value = res.data?.records || []
+  } catch (e) {
+    cultureReviews.value = []
+  }
+}
 
 onMounted(async () => {
   loading.value = true
@@ -325,6 +360,7 @@ onMounted(async () => {
     favoritesCount.value = culture.value?.favoritesCount || Math.floor(Math.random() * 5000) + 1000
     wantGoCount.value = culture.value?.experienceCount || Math.floor(Math.random() * 20000) + 5000
     startSlideshow()
+    loadCultureReviews()
 
     // 加载关联景点
     if (culture.value?.relatedSpots && culture.value.relatedSpots.length > 0) {
@@ -400,10 +436,14 @@ async function submitReview() {
   }
   submitting.value = true
   try {
-    await addContentReview('culture', cultureId, { rating: 5, content: reviewForm.value.content, isAnonymous: reviewForm.value.isAnonymous })
-    ElMessage.success('评价已提交')
+    const payload = { rating: 5, content: reviewForm.value.content, isAnonymous: reviewForm.value.isAnonymous }
+    if (reviewImages.value.length) payload.images = JSON.stringify(reviewImages.value)
+    await addContentReview('culture', cultureId, payload)
+    ElMessage.success('评价已提交（审核通过后展示）')
     showWriteForm.value = false
     reviewForm.value = { content: '', isAnonymous: false }
+    reviewImages.value = []
+    loadCultureReviews()
   } catch { ElMessage.error('提交失败') }
   finally { submitting.value = false }
 }
@@ -1233,6 +1273,13 @@ async function submitReview() {
 .card-title svg { color: var(--c-accent); }
 
 .reviews-header { display: flex; align-items: center; margin-bottom: 20px; }
+.culture-review-list { display: flex; flex-direction: column; gap: 14px; margin-bottom: 20px; }
+.culture-review-item { padding: 14px 16px; border-radius: 12px; background: rgba(0,0,0,0.025); }
+.culture-review-meta { font-size: 12px; color: var(--c-text3, #888); margin-bottom: 6px; }
+.culture-review-content { margin: 0; font-size: 14px; line-height: 1.7; white-space: pre-wrap; }
+.culture-review-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.culture-review-image { width: 80px; height: 80px; object-fit: cover; border-radius: 8px; cursor: zoom-in; }
+.preview-dialog-img { width: 100%; max-height: 75vh; object-fit: contain; display: block; }
 .reviews-header .card-title { margin-bottom: 0; }
 .btn-write-review {
   margin-left: auto;
