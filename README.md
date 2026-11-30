@@ -4,7 +4,7 @@
 
 ## 功能模块
 
-- **景点 / 美食 / 文化体验**：浏览、筛选、详情、评论、点赞、收藏
+- **景点 / 美食 / 文化体验**：浏览、筛选、详情、评论、点赞、收藏；详情页包含"故事 + 结构化详细介绍（看点/时间/交通/贴士等）"，管理端支持 AI 一键生成与批量补全
 - **AI 能力**（DeepSeek）：AI 导游对话（SSE 流式）、智能行程生成与调整、AI 游记生成、意图搜索
 - **推荐**：协同过滤推荐 + 行为数据推荐
 - **用户体系**：注册登录（JWT）、会员等级与权益、积分、订阅计划
@@ -67,7 +67,7 @@ docker compose up -d --build
 | 后端 API | 仅 nginx 内网代理；调试可访问 127.0.0.1:8080（不对公网开放） |
 | MySQL / Redis / ES | 仅 Docker 内网可达，不再映射宿主机端口；维护用 `docker compose exec mysql ...` |
 
-MySQL 容器首次启动会自动执行 `springboot/src/main/resources/db/` 目录下的 SQL 脚本完成初始化。
+MySQL 容器首次启动会自动执行 `springboot/src/main/resources/db/` 目录下的 SQL 脚本完成初始化。已有数据库需要补列时，重新执行 `all.sql` 即可（新增列均带幂等判断，不会破坏已有数据）；其中会为 spots/foods/cultures 增加 `detail` 列，用于结构化详细介绍。后端启动时也会自动检测并补齐这三个 `detail` 列（幂等，失败仅告警不阻断启动），但推荐仍用 `bash scripts/migrate.sh` 显式迁移。
 空库没有 ADMIN 种子账号，后端首次启动时若 `admin_users` 为空会自动创建引导管理员：
 优先使用 `ADMIN_BOOTSTRAP_PASSWORD`，未设置则随机生成并打印在启动日志中，登录后请立即修改。
 用户上传图片持久化在命名卷 `backend_uploads`，容器重建不会丢失。
@@ -91,19 +91,22 @@ cd vue && npm install && npm run dev
 
 ## 数据库说明
 
-- **唯一入口**：`springboot/src/main/resources/db/all.sql`，由原 21 个 SQL 脚本归纳合并而成，按章节顺序执行：
-  1. 一~五 建表及关联字段扩展 → 2. 六 结构变更（ALTER） → 3. 七 数据修正 → 4. 八 管理端与评价回复解耦（`admin_users` 独立账号、解除 `review_replies` 外键） → 5. 九 说明（BCrypt 密码迁移指引，无可执行语句）
+- **唯一入口**：`springboot/src/main/resources/db/all.sql`，由原 db/ 下全部 SQL 脚本合并而成，**幂等、可重复执行**，包含：
+  1. 46 张表建表（`CREATE TABLE IF NOT EXISTS`）
+  2. 全部初始数据（`INSERT IGNORE` / `ON DUPLICATE KEY UPDATE`）
+  3. 历史补列（通过 `information_schema` 判存 + `PREPARE` 幂等加列）
+  4. 全部索引（含覆盖索引、函数索引、冗余索引清理）
 - 运行方式：`mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < all.sql`
-- 注意：`ALTER TABLE` 需在对应基础表已存在时执行；重复执行会报"字段已存在"。
-- 增量升级：新增心愿单表 `favorite_folders`（见 `all.sql` 中该表的 `CREATE TABLE IF NOT EXISTS` 语句）。已有数据库需单独执行这一段建表语句；全新数据库直接执行 `all.sql` 即可。
-- **老库缺表**：若现有库是从旧版本初始化的，不要删库重跑 `all.sql`。直接执行幂等补丁：
-  `mysql -u root -p tourist_attraction < springboot/src/main/resources/db/incremental_2026-11-29_full_schema_patch.sql`
-  该脚本只含建表与幂等初始数据，不含任何 `ALTER/DROP/UPDATE/DELETE` 的破坏性操作，可重复执行。
+- **全新库 / 老库升级都用同一个文件**：`all.sql` 不删库、不重建，老库缺表缺列时直接重跑即可，已存在的表和列会自动跳过。
+- 容器内升级用 `bash scripts/migrate.sh`（内部执行 `all.sql`）。
+- 存量库清理冗余表：`springboot/src/main/resources/db/cleanup_unused_tables.sql`
+  （幂等 `DROP TABLE IF EXISTS`，删除代码中零引用的 `rag_synonyms` /
+  `notification_templates` / `settlement_records`；需显式执行，不会随 `all.sql` 自动运行）。
 
 ## 运维
 
 上线后的数据库升级、备份恢复、监控告警与错误追踪见 [`docs/运维手册.md`](docs/运维手册.md)。
-已有数据库不要手工执行 `all.sql`，增量迁移请用 `bash scripts/migrate.sh`（按版本记录、可重复执行）。
+已有数据库升级用 `bash scripts/migrate.sh`（内部执行幂等的 `all.sql`），本机 MySQL 可直接 `mysql -u root -p tourist_attraction < springboot/src/main/resources/db/all.sql`。
 
 ## 环境变量
 

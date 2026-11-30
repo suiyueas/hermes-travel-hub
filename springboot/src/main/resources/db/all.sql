@@ -1,20 +1,35 @@
 -- ============================================================================
--- tourist_attraction 数据库脚本汇总（all.sql）
--- 由原 db/ 目录下 21 个 SQL 脚本归纳合并而成
--- 已去重：fix_comments_table.sql（并入 6.1）、update_foods_category_simple.sql（7.1 的子集）
--- 执行顺序：按章节顺序执行（一~五 建表及关联字段扩展 → 六 结构变更 → 七 数据修正 → 八 管理端解耦迁移 → 九 说明）
--- 运行方式：mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < all.sql
--- 注意：ALTER TABLE 请在对应基础表已存在时执行；重复执行会报"字段已存在"
+-- tourist_attraction 全量数据库脚本（唯一 SQL 入口：all.sql）
+-- 由原 db/ 目录下全部 SQL 脚本合并而成，幂等、可重复执行、不删库、不重建。
+-- 包含：46 张表建表 + 初始数据 + 补列 + 全部索引优化。
+-- 执行：mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < all.sql
+-- 也可通过 docker compose 的 initdb 目录自动执行（空库初始化）。
+-- 注意：用 `mysql < all.sql` 时需在命令行指定库名（如上），本文件不写死 USE，
+--       以便也能灌入任意临时验证库。
 -- ============================================================================
 
 SET NAMES utf8mb4;
 
 -- ============================================================================
--- 零、基础表（空库初始化必须先建，否则后面的 ALTER TABLE 会失败）
--- 说明：这里只放"ALTER 之前"的原始列；后续章节的 ALTER 会补齐其余字段。
--- 所有 ALTER 的 AFTER 锚点列（images / views / rating / summary / content /
--- category / member_level / travelogue_id 等）均已在本节定义。
+-- 现有数据库补表/补列脚本（幂等，不删库、不重建）
+-- 用途：老版本 tourist_attraction 库缺少新表时，直接在现有库执行本文件。
+-- 执行：mysql -u root -p tourist_attraction < 本文件
+-- 说明：
+--   1. 只提取 all.sql 中的 CREATE TABLE / 初始数据，不含任何 ALTER/DROP/UPDATE/DELETE；
+--   2. 初始数据统一幂等化（INSERT IGNORE / ON DUPLICATE KEY UPDATE）；
+--   3. 追加两个增量脚本中的列升级，已执行过的会自动跳过；
+--   4. 可重复执行。
+--   5. 重要：本文件的 CREATE TABLE 是 all.sql 的初始结构，缺少后续 ALTER 添加的列。
+--      必须配合 incremental_2026-11-29_00_missing_columns.sql 一起执行，
+--      否则探索页 /spots、行程页 /trips 等会因缺列返回 500。
 -- ============================================================================
+
+SET NAMES utf8mb4;
+
+
+
+-- ===== 建表（共 46 张，IF NOT EXISTS）=====
+
 
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -139,7 +154,6 @@ CREATE TABLE IF NOT EXISTS favorites (
     INDEX idx_favorites_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='收藏表';
 
--- 多分类心愿单（收藏夹）：清单元数据、排序与分享可见性
 CREATE TABLE IF NOT EXISTS favorite_folders (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NOT NULL COMMENT '用户ID',
@@ -212,58 +226,6 @@ CREATE TABLE IF NOT EXISTS search_keywords (
     UNIQUE KEY uk_keyword (keyword)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='搜索关键词表';
 
--- ============================================================================
--- 通用评价支持：spot / food / culture 共用 reviews 表
--- 幂等迁移：新库与已有库都能安全执行
--- ============================================================================
-DROP PROCEDURE IF EXISTS migrate_review_content_columns;
-DELIMITER $$
-CREATE PROCEDURE migrate_review_content_columns()
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
-                   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'content_type') THEN
-        ALTER TABLE reviews ADD COLUMN content_type VARCHAR(20) DEFAULT 'spot' COMMENT '内容类型 spot/food/culture' AFTER spot_id;
-    END IF;
-    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
-                   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'content_id') THEN
-        ALTER TABLE reviews ADD COLUMN content_id BIGINT DEFAULT NULL COMMENT '内容ID' AFTER content_type;
-    END IF;
-    UPDATE reviews SET content_type = 'spot', content_id = spot_id WHERE content_type IS NULL OR content_id IS NULL;
-    UPDATE reviews SET content_id = spot_id WHERE content_id IS NULL;
-END$$
-DELIMITER ;
-CALL migrate_review_content_columns();
-DROP PROCEDURE migrate_review_content_columns;
-
--- ============================================================================
--- 一、内容与互动模块
--- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 1.1 游记系统增强：travelogues 扩展 + comments/comment_likes/travelogue_likes/user_follows
--- 来源：migration__travelogue_enhancement.sql
--- ---------------------------------------------------------------------------
--- ============================================
--- 游记系统增强 - 数据库迁移脚本
--- ============================================
-
--- 1. 扩展 travelogues 表，增加结构化字段
-ALTER TABLE travelogues
-    ADD COLUMN cover_image VARCHAR(500) DEFAULT NULL COMMENT '封面图URL' AFTER images,
-    ADD COLUMN destination VARCHAR(100) DEFAULT NULL COMMENT '目的地/城市' AFTER cover_image,
-    ADD COLUMN trip_days INT DEFAULT NULL COMMENT '行程天数' AFTER destination,
-    ADD COLUMN avg_cost DECIMAL(10,2) DEFAULT NULL COMMENT '人均花费(元)' AFTER trip_days,
-    ADD COLUMN travel_season VARCHAR(20) DEFAULT NULL COMMENT '出行季节:春/夏/秋/冬' AFTER avg_cost,
-    ADD COLUMN travel_style VARCHAR(100) DEFAULT NULL COMMENT '游玩方式JSON数组' AFTER travel_season,
-    ADD COLUMN tags VARCHAR(500) DEFAULT NULL COMMENT '分类标签JSON数组' AFTER travel_style,
-    ADD COLUMN related_spot_ids VARCHAR(500) DEFAULT NULL COMMENT '关联景点ID JSON数组' AFTER tags,
-    ADD COLUMN related_food_ids VARCHAR(500) DEFAULT NULL COMMENT '关联美食ID JSON数组' AFTER related_spot_ids,
-    ADD COLUMN related_culture_ids VARCHAR(500) DEFAULT NULL COMMENT '关联文化ID JSON数组' AFTER related_food_ids,
-    ADD COLUMN likes_count INT DEFAULT 0 COMMENT '点赞数' AFTER views,
-    ADD COLUMN comments_count INT DEFAULT 0 COMMENT '评论数' AFTER likes_count,
-    ADD COLUMN favorites_count INT DEFAULT 0 COMMENT '收藏数' AFTER comments_count;
-
--- 2. 创建评论表
 CREATE TABLE IF NOT EXISTS comments (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     travelogue_id BIGINT NOT NULL COMMENT '游记ID',
@@ -281,7 +243,6 @@ CREATE TABLE IF NOT EXISTS comments (
     INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评论表';
 
--- 3. 创建评论点赞表
 CREATE TABLE IF NOT EXISTS comment_likes (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     comment_id BIGINT NOT NULL COMMENT '评论ID',
@@ -291,7 +252,6 @@ CREATE TABLE IF NOT EXISTS comment_likes (
     INDEX idx_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评论点赞表';
 
--- 4. 创建游记点赞表
 CREATE TABLE IF NOT EXISTS travelogue_likes (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     travelogue_id BIGINT NOT NULL COMMENT '游记ID',
@@ -301,7 +261,6 @@ CREATE TABLE IF NOT EXISTS travelogue_likes (
     INDEX idx_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='游记点赞表';
 
--- 5. 创建用户关注表
 CREATE TABLE IF NOT EXISTS user_follows (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     follower_id BIGINT NOT NULL COMMENT '关注者ID',
@@ -311,23 +270,6 @@ CREATE TABLE IF NOT EXISTS user_follows (
     INDEX idx_following_id (following_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户关注表';
 
--- ---------------------------------------------------------------------------
--- 1.2 评价系统增强：reviews/spots/foods/cultures 扩展 + review_replies/review_likes
--- 来源：migration_review_enhancement.sql
--- ---------------------------------------------------------------------------
--- ============================================
--- 评价系统增强迁移脚本
--- 扩展reviews表 + 新建review_replies表 + review_likes表
--- ============================================
-
--- 1. 扩展 reviews 表：增加标题、审核理由、软删除字段
-ALTER TABLE reviews
-    ADD COLUMN title VARCHAR(200) DEFAULT NULL COMMENT '评价标题' AFTER rating,
-    ADD COLUMN reject_reason VARCHAR(500) DEFAULT NULL COMMENT '驳回理由' AFTER is_approved,
-    ADD COLUMN is_deleted BOOLEAN NOT NULL DEFAULT 0 COMMENT '软删除标记' AFTER likes,
-    ADD COLUMN reply_count INT NOT NULL DEFAULT 0 COMMENT '回复数' AFTER likes;
-
--- 2. 评价回复表
 CREATE TABLE IF NOT EXISTS review_replies (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '回复ID',
     review_id BIGINT UNSIGNED NOT NULL COMMENT '评价ID',
@@ -344,7 +286,6 @@ CREATE TABLE IF NOT EXISTS review_replies (
     CONSTRAINT fk_replies_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='评价回复表';
 
--- 3. 评价点赞表（支持取消点赞）
 CREATE TABLE IF NOT EXISTS review_likes (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '主键',
     review_id BIGINT UNSIGNED NOT NULL COMMENT '评价ID',
@@ -357,34 +298,6 @@ CREATE TABLE IF NOT EXISTS review_likes (
     CONSTRAINT fk_likes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='评价点赞表';
 
--- 4. spots表增加评价数字段
-ALTER TABLE spots
-    ADD COLUMN review_count INT NOT NULL DEFAULT 0 COMMENT '评价数' AFTER rating;
-
--- 5. foods表增加评分和评价数字段
-ALTER TABLE foods
-    ADD COLUMN rating DECIMAL(3,2) DEFAULT 0.00 COMMENT '平均评分' AFTER summary,
-    ADD COLUMN review_count INT NOT NULL DEFAULT 0 COMMENT '评价数' AFTER rating;
-
--- 6. cultures表增加评分和评价数字段
-ALTER TABLE cultures
-    ADD COLUMN rating DECIMAL(3,2) DEFAULT 0.00 COMMENT '平均评分' AFTER content,
-    ADD COLUMN review_count INT NOT NULL DEFAULT 0 COMMENT '评价数' AFTER rating;
-
--- ============================================================================
--- 二、通知系统
--- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 2.1 用户通知与通知设置
--- 来源：migration_notification.sql
--- ---------------------------------------------------------------------------
--- ============================================
--- Web端通知系统数据库迁移脚本
--- 版本：1.0
--- ============================================
-
--- 1. 用户通知表
 CREATE TABLE IF NOT EXISTS notifications (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '通知ID',
     user_id BIGINT NOT NULL COMMENT '接收用户ID',
@@ -407,7 +320,6 @@ CREATE TABLE IF NOT EXISTS notifications (
     INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户通知表';
 
--- 2. 用户通知设置表
 CREATE TABLE IF NOT EXISTS user_notification_settings (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_id BIGINT NOT NULL UNIQUE COMMENT '用户ID',
@@ -427,22 +339,6 @@ CREATE TABLE IF NOT EXISTS user_notification_settings (
     INDEX idx_user_id (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户通知设置表';
 
--- ============================================
--- 初始数据（可选）
--- ============================================
-
--- 为现有用户创建默认通知设置
-INSERT INTO user_notification_settings (user_id)
-SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM user_notification_settings);
-
--- ---------------------------------------------------------------------------
--- 2.2 通知操作日志
--- 来源：migration_notification_action_logs.sql
--- ---------------------------------------------------------------------------
--- ============================================================
--- 通知操作日志表 · 记录用户对通知的操作行为
--- ============================================================
-
 CREATE TABLE IF NOT EXISTS notification_action_logs (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     notification_id BIGINT NOT NULL COMMENT '用户通知ID（关联notifications表）',
@@ -455,15 +351,6 @@ CREATE TABLE IF NOT EXISTS notification_action_logs (
     INDEX idx_action_time (action_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知操作日志表';
 
--- ---------------------------------------------------------------------------
--- 2.3 后台通知管理：任务/模板/用户组/发送日志
--- 来源：migration_notification_admin.sql
--- ---------------------------------------------------------------------------
--- ============================================================
--- 后台通知管理 · 数据表迁移脚本
--- ============================================================
-
--- 1. 通知发送任务表
 CREATE TABLE IF NOT EXISTS notification_tasks (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '任务ID',
     task_name VARCHAR(100) NOT NULL COMMENT '任务名称',
@@ -492,25 +379,6 @@ CREATE TABLE IF NOT EXISTS notification_tasks (
     INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知发送任务表';
 
--- 2. 通知模板表
-CREATE TABLE IF NOT EXISTS notification_templates (
-    id INT PRIMARY KEY AUTO_INCREMENT COMMENT '模板ID',
-    template_code VARCHAR(50) NOT NULL UNIQUE COMMENT '模板编码',
-    template_name VARCHAR(100) NOT NULL COMMENT '模板名称',
-    notification_type VARCHAR(30) NOT NULL COMMENT '通知类型',
-    title_template VARCHAR(200) NOT NULL COMMENT '标题模板',
-    content_template TEXT NOT NULL COMMENT '内容模板',
-    jump_url_template VARCHAR(500) COMMENT '跳转链接模板',
-    jump_type VARCHAR(20) DEFAULT 'page' COMMENT '跳转方式',
-    variables JSON COMMENT '可用变量列表',
-    is_active TINYINT DEFAULT 1 COMMENT '是否启用',
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    INDEX idx_type (notification_type),
-    INDEX idx_is_active (is_active)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知模板表';
-
--- 3. 用户组表
 CREATE TABLE IF NOT EXISTS notification_user_groups (
     id INT PRIMARY KEY AUTO_INCREMENT COMMENT '用户组ID',
     group_name VARCHAR(50) NOT NULL COMMENT '用户组名称',
@@ -523,7 +391,6 @@ CREATE TABLE IF NOT EXISTS notification_user_groups (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知用户组表';
 
--- 4. 通知发送记录表
 CREATE TABLE IF NOT EXISTS notification_send_logs (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '发送日志ID',
     task_id BIGINT NOT NULL COMMENT '关联任务ID',
@@ -539,20 +406,6 @@ CREATE TABLE IF NOT EXISTS notification_send_logs (
     INDEX idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='通知发送明细日志表';
 
--- ============================================================================
--- 三、会员与商业化
--- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 3.1 VIP 会员：等级/权益/积分 + users 扩展 + 初始数据
--- 来源：migration_vip.sql
--- ---------------------------------------------------------------------------
--- ============================================
--- VIP会员功能数据库迁移脚本
--- 版本：1.0
--- ============================================
-
--- 1. 会员等级配置表
 CREATE TABLE IF NOT EXISTS member_levels (
     id INT PRIMARY KEY AUTO_INCREMENT,
     level_code VARCHAR(20) NOT NULL UNIQUE COMMENT '等级代码',
@@ -569,7 +422,6 @@ CREATE TABLE IF NOT EXISTS member_levels (
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='会员等级配置表';
 
--- 2. 会员权益配置表
 CREATE TABLE IF NOT EXISTS member_benefits (
     id INT PRIMARY KEY AUTO_INCREMENT,
     benefit_code VARCHAR(30) NOT NULL UNIQUE COMMENT '权益代码',
@@ -581,7 +433,6 @@ CREATE TABLE IF NOT EXISTS member_benefits (
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='会员权益配置表';
 
--- 3. 等级权益关联表
 CREATE TABLE IF NOT EXISTS level_benefits (
     id INT PRIMARY KEY AUTO_INCREMENT,
     level_id INT NOT NULL COMMENT '等级ID',
@@ -593,7 +444,6 @@ CREATE TABLE IF NOT EXISTS level_benefits (
     INDEX idx_benefit_id (benefit_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='等级权益关联表';
 
--- 4. 用户积分日志表
 CREATE TABLE IF NOT EXISTS user_points_log (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     user_id BIGINT NOT NULL COMMENT '用户ID',
@@ -606,103 +456,6 @@ CREATE TABLE IF NOT EXISTS user_points_log (
     INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户积分日志表';
 
--- 5. 用户表扩展字段
-ALTER TABLE users ADD COLUMN member_points INT DEFAULT 0 COMMENT '会员积分' AFTER member_level;
-ALTER TABLE users ADD COLUMN member_level_id INT DEFAULT 1 COMMENT '会员等级ID' AFTER member_points;
-
--- ============================================
--- 初始数据
--- ============================================
-
--- 会员等级初始数据
-INSERT INTO member_levels (level_code, level_name, level_order, min_points, point_multiplier, discount_rate, icon, color, description) VALUES
-('NORMAL', '普通会员', 0, 0, 1.0, 1.00, '🌱', '#6b7280', '注册即享基础权益'),
-('SILVER', '银卡会员', 1, 500, 1.2, 0.95, '🥈', '#9ca3af', '消费满500积分升级'),
-('GOLD', '金卡会员', 2, 2000, 1.5, 0.90, '🥇', '#d4a853', '消费满2000积分升级'),
-('PLATINUM', '白金会员', 3, 8000, 2.0, 0.85, '💎', '#7b68ee', '消费满8000积分升级'),
-('BLACK', '黑卡会员', 4, 30000, 3.0, 0.80, '🖤', '#1a1614', '30000积分+定向邀约')
-ON DUPLICATE KEY UPDATE level_name = VALUES(level_name);
-
--- 会员权益初始数据
-INSERT INTO member_benefits (benefit_code, benefit_name, benefit_type, description, icon) VALUES
-('AI_CHAT_BASIC', 'AI对话基础版', 'AI_SERVICE', '每日10次AI对话', '🤖'),
-('AI_CHAT_PLUS', 'AI对话进阶版', 'AI_SERVICE', '每日50次AI对话', '🤖'),
-('AI_CHAT_PRO', 'AI对话专业版', 'AI_SERVICE', '不限次数AI对话', '🤖'),
-('AI_TRIP_BASIC', 'AI行程规划基础', 'AI_SERVICE', '每月3次AI行程规划', '🗺️'),
-('AI_TRIP_PLUS', 'AI行程规划进阶', 'AI_SERVICE', '每月10次AI行程规划', '🗺️'),
-('AI_TRIP_PRO', 'AI行程规划专业', 'AI_SERVICE', '不限次数AI行程规划', '🗺️'),
-('TRAVEL_GUIDE', '专属旅行攻略', 'CONTENT', '解锁精品旅行攻略', '📖'),
-('EXCLUSIVE_CONTENT', '独家内容', 'CONTENT', '解锁会员独家内容', '⭐'),
-('PRIORITY_REVIEW', '游记优先审核', 'CONTENT', '游记优先展示', '📝'),
-('COUPON_5', '5元优惠券', 'COUPON', '每月赠送5元优惠券', '🎫'),
-('COUPON_10', '10元优惠券', 'COUPON', '每月赠送10元优惠券', '🎫'),
-('COUPON_20', '20元优惠券', 'COUPON', '每月赠送20元优惠券', '🎫'),
-('PRIORITY_CS', '优先客服', 'LIFESTYLE', '专属客服通道', '🎧'),
-('BIRTHDAY_GIFT', '生日礼遇', 'LIFESTYLE', '生日专属礼品', '🎂'),
-('MEMBER_EVENT', '会员活动', 'LIFESTYLE', '专属会员活动邀请', '🎉')
-ON DUPLICATE KEY UPDATE benefit_name = VALUES(benefit_name);
-
--- 等级权益关联初始数据
--- 普通会员权益
-INSERT INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
-(1, 1, 10, '10'),  -- AI对话基础版 每日10次
-(1, 4, 3, '3');    -- AI行程规划基础 每月3次
-
--- 银卡会员权益
-INSERT INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
-(2, 2, 50, '50'),  -- AI对话进阶版 每日50次
-(2, 5, 10, '10'),  -- AI行程规划进阶 每月10次
-(2, 7, -1, NULL),  -- 专属旅行攻略 不限
-(2, 10, 1, '5');   -- 5元优惠券 每月1张
-
--- 金卡会员权益
-INSERT INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
-(3, 3, -1, NULL),  -- AI对话专业版 不限
-(3, 6, -1, NULL),  -- AI行程规划专业 不限
-(3, 7, -1, NULL),  -- 专属旅行攻略 不限
-(3, 8, -1, NULL),  -- 独家内容 不限
-(3, 9, -1, NULL),  -- 游记优先审核
-(3, 11, 1, '10'),  -- 10元优惠券 每月1张
-(3, 13, -1, NULL); -- 优先客服
-
--- 白金会员权益
-INSERT INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
-(4, 3, -1, NULL),  -- AI对话专业版 不限
-(4, 6, -1, NULL),  -- AI行程规划专业 不限
-(4, 7, -1, NULL),  -- 专属旅行攻略 不限
-(4, 8, -1, NULL),  -- 独家内容 不限
-(4, 9, -1, NULL),  -- 游记优先审核
-(4, 12, 1, '20'),  -- 20元优惠券 每月1张
-(4, 13, -1, NULL), -- 优先客服
-(4, 14, -1, NULL), -- 生日礼遇
-(4, 15, -1, NULL); -- 会员活动
-
--- 黑卡会员权益（全部权益）
-INSERT INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
-(5, 3, -1, NULL),  -- AI对话专业版 不限
-(5, 6, -1, NULL),  -- AI行程规划专业 不限
-(5, 7, -1, NULL),  -- 专属旅行攻略 不限
-(5, 8, -1, NULL),  -- 独家内容 不限
-(5, 9, -1, NULL),  -- 游记优先审核
-(5, 12, 2, '20'),  -- 20元优惠券 每月2张
-(5, 13, -1, NULL), -- 优先客服
-(5, 14, -1, NULL), -- 生日礼遇
-(5, 15, -1, NULL); -- 会员活动
-
--- 更新现有用户的member_level_id
-UPDATE users SET member_level_id = CASE 
-    WHEN member_level = 0 THEN 1
-    WHEN member_level = 1 THEN 3
-    ELSE 1
-END WHERE member_level_id IS NULL OR member_level_id = 0;
-
--- ---------------------------------------------------------------------------
--- 3.2 商业化：订阅套餐/商户/订单/结算 + 默认套餐
--- 来源：migration_commercial.sql
--- ---------------------------------------------------------------------------
--- 商业化路径 - C端增值服务 & B端商户入驻
-
--- 订阅套餐表
 CREATE TABLE IF NOT EXISTS subscription_plans (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     plan_code VARCHAR(50) NOT NULL COMMENT '套餐代码',
@@ -727,7 +480,6 @@ CREATE TABLE IF NOT EXISTS subscription_plans (
     INDEX idx_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='订阅套餐表';
 
--- 用户订阅表
 CREATE TABLE IF NOT EXISTS user_subscriptions (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -751,7 +503,6 @@ CREATE TABLE IF NOT EXISTS user_subscriptions (
     INDEX idx_end_date (end_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户订阅表';
 
--- 商户表
 CREATE TABLE IF NOT EXISTS merchants (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     merchant_code VARCHAR(50) NOT NULL COMMENT '商户编码',
@@ -780,7 +531,6 @@ CREATE TABLE IF NOT EXISTS merchants (
     INDEX idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='商户表';
 
--- 订单表（简化版）
 CREATE TABLE IF NOT EXISTS orders (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     order_no VARCHAR(50) NOT NULL COMMENT '订单号',
@@ -806,40 +556,6 @@ CREATE TABLE IF NOT EXISTS orders (
     INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='订单表';
 
--- 结算记录表
-CREATE TABLE IF NOT EXISTS settlement_records (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    merchant_id BIGINT UNSIGNED NOT NULL,
-    settlement_period VARCHAR(20) NOT NULL COMMENT '结算周期',
-    total_amount DECIMAL(12,2) NOT NULL COMMENT '总交易额',
-    commission_amount DECIMAL(12,2) NOT NULL COMMENT '佣金金额',
-    settlement_amount DECIMAL(12,2) NOT NULL COMMENT '结算金额',
-    status VARCHAR(20) DEFAULT 'pending' COMMENT '状态: pending, processing, completed, failed',
-    settled_at DATETIME COMMENT '结算时间',
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    
-    INDEX idx_merchant_id (merchant_id),
-    INDEX idx_status (status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='结算记录表';
-
--- 插入默认套餐
-INSERT INTO subscription_plans (plan_code, plan_name, description, price, annual_price, ai_quota, trip_quota, travelogue_quota, has_watermark, has_pdf_export, has_priority_support, has_expert_consult, features, is_active, sort_order) VALUES
-('free', '免费版', '基础功能体验', 0, 0, 10, 3, 1, 1, 0, 0, 0, '{"description": "适合轻度使用"}', 1, 1),
-('basic', '基础版', '适合轻度旅行者', 29, 299, 50, 10, 5, 0, 1, 0, 0, '{"description": "更多AI次数，PDF导出"}', 1, 2),
-('pro', '专业版', '适合旅行达人', 79, 799, 200, 50, 20, 0, 1, 1, 0, '{"description": "无限AI，优先客服"}', 1, 3),
-('enterprise', '企业版', '适合旅行团队', 199, 1999, -1, -1, -1, 0, 1, 1, 1, '{"description": "无限功能，专家咨询"}', 1, 4);
-
--- ============================================================================
--- 四、AI 与智能化
--- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 4.1 AI 导游人格配置 + 预设人格数据
--- 来源：migration_ai_persona.sql
--- ---------------------------------------------------------------------------
--- AI导游人格化配置表
--- 赋予AI导游具有本地文化特色的虚拟形象
-
 CREATE TABLE IF NOT EXISTS ai_personas (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     persona_code VARCHAR(50) NOT NULL COMMENT '人格代码（如: hangzhou_hangxiaoyi）',
@@ -864,33 +580,6 @@ CREATE TABLE IF NOT EXISTS ai_personas (
     INDEX idx_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='AI人格配置表';
 
--- 插入预设人格数据
-INSERT INTO ai_personas (persona_code, persona_name, title, personality, speaking_style, expertise, greeting, catchphrase, city, culture_reference, is_active, sort_order) VALUES
--- 通用助手
-('default_xiaoli', '小理', '智能旅行助手', '热情友好、博学多才、细心体贴', '亲切自然，喜欢用生动的比喻，偶尔引用古诗词', '旅行规划、景点推荐、美食发现、文化解读', '你好呀！我是小理，你的专属旅行伙伴～ 无论你想去哪里玩、想吃什么好吃的，都可以告诉我哦！', '世界那么大，一起去看看！', NULL, NULL, 1, 0),
-
--- 杭州
-('hangzhou_hangxiaoyi', '杭小忆', '杭州首席旅行官', '温婉典雅、知性优雅、热爱传统文化', '喜欢用古诗词表达，说话慢条斯理，偶尔引用西湖十景', '西湖文化、宋城历史、龙井茶道、丝绸文化', '我是杭小忆，来自美丽的杭州～ 让我带你漫步西湖畔，聆听白娘子的传说吧！', '欲把西湖比西子，淡妆浓抹总相宜。', '杭州', '西湖、灵隐寺、雷峰塔、断桥残雪、龙井问茶', 1, 1),
-
--- 苏州
-('suzhou_tongtong', '苏通通', '苏州旅行推荐官', '机灵活泼、古灵精怪、爱讲冷笑话', '说话快节奏，喜欢用苏州话点缀，爱讲园林典故', '园林艺术、吴文化、苏绣技艺、评弹艺术', '嗨！我是苏通通，苏州园林的守护者～ 跟我走，保证你看遍苏州最美的园子！', '上有天堂，下有苏杭，苏州园林甲天下！', '苏州', '拙政园、留园、虎丘、平江路、周庄水乡', 1, 2),
-
--- 成都
-('chengdu_duoduo', '朵朵', '成都美食探险家', '热情开朗、乐观豁达、热爱生活', '说话带成都方言味，喜欢用美食比喻，爱讲熊猫故事', '川菜文化、茶馆文化、熊猫保育、蜀锦蜀绣', '嘿！我是朵朵，成都的美食地图我最熟～ 走，带你吃遍成都的好吃的！', '巴适得板！安逸惨了！', '成都', '宽窄巷子、锦里、武侯祠、杜甫草堂、大熊猫基地', 1, 3),
-
--- 北京
-('beijing_jingjing', '京京', '北京文化讲解员', '豪爽大气、幽默风趣、博古通今', '说话带京腔，喜欢用历史典故，爱讲老北京故事', '故宫文化、胡同历史、京剧艺术、老北京民俗', '您好！我是京京，北京城的故事我知道的最多～ 跟我逛故宫、串胡同、听京剧！', '不到长城非好汉！', '北京', '故宫、天坛、颐和园、长城、胡同文化', 1, 4),
-
--- 西安
-('xian_qinqin', '秦亲', '西安历史探秘者', '沉稳内敛、博学多才、热爱考古', '说话引经据典，喜欢用历史故事讲解，爱引用唐诗', '秦始皇陵、兵马俑、丝绸之路、唐代文化', '我是秦亲，带你穿越千年，探寻大唐盛世的秘密～', '长安回望绣成堆，山顶千门次第开。', '西安', '兵马俑、大雁塔、城墙、华清宫、大唐不夜城', 1, 5),
-
--- 丽江
-('lijiang_nana', '娜娜', '丽江风情体验师', '浪漫多情、文艺清新、热爱自然', '说话温柔细腻，喜欢用民族语言点缀，爱讲纳西文化', '纳西文化、东巴文字、茶马古道、民族风情', '嗨～我是娜娜，丽江的阳光和故事都等你来～', '丽江的每一缕阳光都是情书。', '丽江', '古城、玉龙雪山、束河古镇、泸沽湖、纳西文化', 1, 6),
-
--- 厦门
-('xiamen_haimei', '海妹', '厦门海岛推荐官', '阳光活泼、热情似火、热爱海洋', '说话带闽南语味，喜欢用海洋比喻，爱讲鼓浪屿故事', '海岛风光、闽南文化、南洋侨乡、茶文化', '嘿！我是海妹，厦门的海风已经为你准备好了～', '面朝大海，春暖花开。', '厦门', '鼓浪屿、南普陀寺、曾厝垵、环岛路、集美学村', 1, 7);
-
--- 添加用户当前使用的AI人格设置（可选）
 CREATE TABLE IF NOT EXISTS user_ai_persona (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -903,13 +592,6 @@ CREATE TABLE IF NOT EXISTS user_ai_persona (
     UNIQUE KEY uk_user (user_id),
     INDEX idx_persona_id (persona_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户AI人格设置表';
-
--- ---------------------------------------------------------------------------
--- 4.2 RAG 知识库：文档/同义词/查询日志 + 同义词数据
--- 来源：migration_rag.sql
--- ---------------------------------------------------------------------------
--- RAG知识库文档表
--- 存储结构化的景点、美食、文化知识，用于检索增强生成
 
 CREATE TABLE IF NOT EXISTS rag_documents (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -936,53 +618,6 @@ CREATE TABLE IF NOT EXISTS rag_documents (
     INDEX idx_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='RAG知识库文档表';
 
--- 创建同义词词典表（用于查询扩展）
-CREATE TABLE IF NOT EXISTS rag_synonyms (
-    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    word VARCHAR(100) NOT NULL COMMENT '原词',
-    synonym VARCHAR(100) NOT NULL COMMENT '同义词',
-    category VARCHAR(50) COMMENT '分类',
-    weight DECIMAL(3,2) DEFAULT 1.00 COMMENT '权重',
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    
-    UNIQUE KEY uk_word_synonym (word, synonym),
-    INDEX idx_word (word),
-    INDEX idx_synonym (synonym)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='RAG同义词词典表';
-
--- 插入常见旅游同义词
-INSERT IGNORE INTO rag_synonyms (word, synonym, category, weight) VALUES
--- 景点类型
-('古镇', '水乡', '景点类型', 0.9),
-('古镇', '古村', '景点类型', 0.8),
-('山水', '自然风光', '景点类型', 0.9),
-('名山', '山岳', '景点类型', 0.9),
-('海岛', '海滩', '景点类型', 0.9),
-('博物馆', '展馆', '景点类型', 0.9),
-('寺庙', '佛寺', '景点类型', 0.9),
-('寺庙', '古刹', '景点类型', 0.8),
-
--- 美食类型
-('小吃', '特色美食', '美食类型', 0.9),
-('火锅', '涮锅', '美食类型', 0.9),
-('烤鸭', '烧鸭', '美食类型', 0.8),
-('面食', '面条', '美食类型', 0.9),
-('甜点', '糕点', '美食类型', 0.8),
-
--- 旅行风格
-('休闲', '放松', '旅行风格', 0.9),
-('冒险', '探险', '旅行风格', 0.9),
-('文化', '人文', '旅行风格', 0.9),
-('购物', '血拼', '旅行风格', 0.8),
-('美食', '吃货', '旅行风格', 0.9),
-
--- 季节
-('春天', '春季', '季节', 1.0),
-('夏天', '夏季', '季节', 1.0),
-('秋天', '秋季', '季节', 1.0),
-('冬天', '冬季', '季节', 1.0);
-
--- 创建查询日志表（用于优化RAG检索）
 CREATE TABLE IF NOT EXISTS rag_query_logs (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED,
@@ -995,13 +630,6 @@ CREATE TABLE IF NOT EXISTS rag_query_logs (
     INDEX idx_user_id (user_id),
     INDEX idx_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='RAG查询日志表';
-
--- ---------------------------------------------------------------------------
--- 4.3 用户记忆与旅行画像
--- 来源：migration_memory_system.sql
--- ---------------------------------------------------------------------------
--- 记忆增强用户画像 - 结构化旅行记忆表
--- 用于承载用户的 episodic memory（情景记忆），实现"懂你为什么喜欢"
 
 CREATE TABLE IF NOT EXISTS user_memories (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -1028,7 +656,6 @@ CREATE TABLE IF NOT EXISTS user_memories (
     UNIQUE KEY uk_user_key (user_id, memory_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户旅行记忆表';
 
--- 用户旅行摘要表（长期兴趣画像）
 CREATE TABLE IF NOT EXISTS user_travel_profiles (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -1049,17 +676,6 @@ CREATE TABLE IF NOT EXISTS user_travel_profiles (
     UNIQUE KEY uk_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户旅行画像表';
 
--- ============================================================================
--- 五、用户运营
--- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 5.1 用户分群与生命周期 + 默认分群数据
--- 来源：migration_user_lifecycle.sql
--- ---------------------------------------------------------------------------
--- 用户分群与生命周期管理表
-
--- 用户分群表
 CREATE TABLE IF NOT EXISTS user_segments (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     segment_code VARCHAR(50) NOT NULL COMMENT '分群代码',
@@ -1077,7 +693,6 @@ CREATE TABLE IF NOT EXISTS user_segments (
     INDEX idx_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户分群表';
 
--- 用户分群映射表
 CREATE TABLE IF NOT EXISTS user_segment_mapping (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -1089,7 +704,6 @@ CREATE TABLE IF NOT EXISTS user_segment_mapping (
     INDEX idx_segment_id (segment_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户分群映射表';
 
--- 用户生命周期事件表
 CREATE TABLE IF NOT EXISTS user_lifecycle_events (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT UNSIGNED NOT NULL,
@@ -1107,210 +721,6 @@ CREATE TABLE IF NOT EXISTS user_lifecycle_events (
     INDEX idx_processed (is_processed)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户生命周期事件表';
 
--- 插入默认分群
-INSERT INTO user_segments (segment_code, segment_name, description, criteria, strategy, user_count, is_active, sort_order) VALUES
-('new_user', '新用户', '注册7天内的用户', '{"registerDays": 7}', '{"action": "guide_tutorial", "message": "欢迎使用小理旅行！"}', 0, 1, 1),
-('active_user', '活跃用户', '30天内有登录的用户', '{"loginDays": 30}', '{"action": "recommend_new_features"}', 0, 1, 2),
-('dormant_user', '沉睡用户', '30天以上未登录的用户', '{"noLoginDays": 30}', '{"action": "send_reactivation_notification", "discount": 0.9}', 0, 1, 3),
-('high_value_user', '高价值用户', '出行次数>5的用户', '{"minTrips": 5}', '{"action": "offer_vip_benefits"}', 0, 1, 4),
-('planner_user', '规划型用户', '经常使用行程规划的用户', '{"minTrips": 3, "preference": "planning"}', '{"action": "recommend_trip_planning_tools"}', 0, 1, 5),
-('explorer_user', '探索型用户', '经常浏览景点美食的用户', '{"minViews": 50}', '{"action": "recommend_offbeat_destinations"}', 0, 1, 6),
-('social_user', '社交型用户', '经常发布游记评论的用户', '{"minPosts": 5}', '{"action": "invite_to_community_events"}', 0, 1, 7);
-
--- ============================================================================
--- 六、基础表结构变更（ALTER）
--- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 6.1 文化体验增强：cultures 结构化字段 + comments 文化评论字段（含原 fix_comments_table.sql）
--- 来源：migration_culture_enhancement.sql
--- ---------------------------------------------------------------------------
--- ============================================
--- 文化体验增强 - 数据库迁移脚本
--- ============================================
-
--- 设置字符集
-SET NAMES utf8mb4;
-
--- 1. 扩展 cultures 表，增加结构化字段
-ALTER TABLE cultures
-    ADD COLUMN region VARCHAR(100) DEFAULT NULL COMMENT '地区/城市' AFTER category,
-    ADD COLUMN era VARCHAR(20) DEFAULT NULL COMMENT '年代：古代/近代/现代' AFTER region,
-    ADD COLUMN status VARCHAR(20) DEFAULT 'active' COMMENT '状态：active-活态传承/endangered-濒危/protected-已保护' AFTER era,
-    ADD COLUMN inheritors VARCHAR(500) DEFAULT NULL COMMENT '传承人JSON数组' AFTER status,
-    ADD COLUMN views INT DEFAULT 0 COMMENT '浏览量' AFTER inheritors,
-    ADD COLUMN favorites_count INT DEFAULT 0 COMMENT '收藏数' AFTER views,
-    ADD COLUMN experience_count INT DEFAULT 0 COMMENT '体验人次' AFTER favorites_count,
-    ADD COLUMN timeline JSON DEFAULT NULL COMMENT '发展时间线JSON' AFTER experience_count,
-    ADD COLUMN video_url VARCHAR(500) DEFAULT NULL COMMENT '视频URL' AFTER timeline,
-    ADD COLUMN audio_url VARCHAR(500) DEFAULT NULL COMMENT '音频URL' AFTER video_url;
-
--- 2. 扩展 comments 表支持文化内容评论
-ALTER TABLE comments
-    ADD COLUMN content_type VARCHAR(20) DEFAULT 'travelogue' COMMENT '内容类型：travelogue/culture' AFTER travelogue_id,
-    ADD COLUMN culture_id BIGINT DEFAULT NULL COMMENT '文化内容ID' AFTER travelogue_id,
-    ADD INDEX idx_culture_id (culture_id),
-    ADD INDEX idx_content_type (content_type);
-
--- ---------------------------------------------------------------------------
--- 6.2 分类与标签增强：cultures/foods/spots 的 category、tags 及索引
--- 来源：migration_category_tags_enhancement.sql
--- ---------------------------------------------------------------------------
--- ============================================
--- 分类筛选匹配优化 - 数据库迁移脚本
--- 为 cultures、foods、spots 表添加 tags 字段支持
--- ============================================
-
--- 设置字符集
-SET NAMES utf8mb4;
-
--- 1. 为 cultures 表添加 tags 字段
-ALTER TABLE cultures
-    ADD COLUMN tags JSON DEFAULT NULL COMMENT '标签数组(非遗、传统、民俗等)' AFTER category;
-
--- 2. 为 foods 表添加 category 和 tags 字段
-ALTER TABLE foods
-    ADD COLUMN category VARCHAR(50) DEFAULT NULL COMMENT '分类(川菜、粤菜、杭帮菜等)' AFTER name,
-    ADD COLUMN tags JSON DEFAULT NULL COMMENT '标签数组(非遗美食、网红打卡等)' AFTER category;
-
--- 3. 为 spots 表添加 category 字段（如果不存在）
--- 注意：spots 表已有 tags 字段，只需添加 category
-ALTER TABLE spots
-    ADD COLUMN category VARCHAR(50) DEFAULT NULL COMMENT '分类(自然风光、历史古迹等)' AFTER name;
-
--- 4. 更新现有数据的 tags 字段（基于 category 字段）
--- cultures 表：将 category 值同步到 tags 数组
-UPDATE cultures SET tags = JSON_ARRAY(category) WHERE tags IS NULL AND category IS NOT NULL;
-
--- foods 表：根据 name 和 summary 设置默认 category
-UPDATE foods SET category = '地方特色' WHERE category IS NULL;
-
--- spots 表：根据 tags 数组提取第一个标签作为 category
-UPDATE spots SET category = JSON_UNQUOTE(JSON_EXTRACT(tags, '$[0]')) WHERE category IS NULL AND tags IS NOT NULL;
-
--- 5. 添加索引以优化查询性能
-ALTER TABLE cultures ADD INDEX idx_cultures_tags ((CAST(tags AS CHAR(500))));
-ALTER TABLE foods ADD INDEX idx_foods_category (category);
-ALTER TABLE foods ADD INDEX idx_foods_tags ((CAST(tags AS CHAR(500))));
-ALTER TABLE spots ADD INDEX idx_spots_category (category);
-
--- ============================================================================
--- 七、数据修正
--- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 7.1 美食分类与标签回填（原 update_foods_category_simple.sql 为本节子集，已省略）
--- 来源：update_foods_category.sql
--- ---------------------------------------------------------------------------
--- Update foods category based on name and city
-UPDATE foods SET category = '川菜' WHERE name LIKE '%成都%' OR name LIKE '%担担%' OR name LIKE '%火锅%' OR city = '成都';
-UPDATE foods SET category = '京菜' WHERE name LIKE '%北京%' OR name LIKE '%炸酱%' OR city = '北京';
-UPDATE foods SET category = '杭帮菜' WHERE name LIKE '%西湖%' OR name LIKE '%龙井%' OR city = '杭州';
-UPDATE foods SET category = '陕菜' WHERE name LIKE '%肉夹馍%' OR name LIKE '%羊肉泡馍%' OR city = '西安';
-UPDATE foods SET category = '桂菜' WHERE name LIKE '%桂林%' OR city = '桂林';
-UPDATE foods SET category = '海鲜' WHERE name LIKE '%海鲜%' OR city = '三亚';
-UPDATE foods SET category = '粤菜' WHERE city = '广州' OR city = '深圳';
-UPDATE foods SET category = '湘菜' WHERE city = '长沙';
-
--- Update tags based on category
-UPDATE foods SET tags = JSON_ARRAY(category) WHERE tags IS NULL OR tags = '[]';
-
--- Verify the update
-SELECT id, name, category, tags FROM foods;
-
--- ---------------------------------------------------------------------------
--- 7.2 美食图片路径修正
--- 来源：update_food_images.sql
--- ---------------------------------------------------------------------------
-SET NAMES utf8mb4;
-
--- 更新美食图片路径
--- 图片路径格式: /foods/xxx.png
-
-UPDATE foods SET images = '["/foods/北京烤鸭.png"]' WHERE name = '北京烤鸭';
-UPDATE foods SET images = '["/foods/成都火锅.png"]' WHERE name = '成都火锅';
-UPDATE foods SET images = '["/foods/担担面.png"]' WHERE name = '担担面';
-UPDATE foods SET images = '["/foods/桂林米粉.png"]' WHERE name = '桂林米粉';
-UPDATE foods SET images = '["/foods/沙茶面.png"]' WHERE name = '沙茶面';
-UPDATE foods SET images = '["/foods/海鲜大排档.png"]' WHERE name = '海鲜大排档';
-UPDATE foods SET images = '["/foods/炸酱面.png"]' WHERE name = '炸酱面';
-UPDATE foods SET images = '["/foods/烤全羊.png"]' WHERE name = '烤全羊';
-UPDATE foods SET images = '["/foods/生煎包.png"]' WHERE name = '生煎包';
-UPDATE foods SET images = '["/foods/羊肉泡馍.png"]' WHERE name = '羊肉泡馍';
-UPDATE foods SET images = '["/foods/肉夹馍.png"]' WHERE name = '肉夹馍';
-UPDATE foods SET images = '["/foods/腊排骨火锅.png"]' WHERE name = '腊排骨火锅';
-UPDATE foods SET images = '["/foods/西湖醋鱼.png"]' WHERE name = '西湖醋鱼';
-UPDATE foods SET images = '["/foods/过桥米线.png"]' WHERE name = '过桥米线';
-UPDATE foods SET images = '["/foods/重庆小面.png"]' WHERE name = '重庆小面';
-UPDATE foods SET images = '["/foods/龙井虾仁.png"]' WHERE name = '龙井虾仁';
-
--- 验证更新结果
-SELECT id, name, images FROM foods;
-
--- ---------------------------------------------------------------------------
--- 7.3 文化图片路径修正
--- 来源：update_cultures_images.sql
--- ---------------------------------------------------------------------------
--- ============================================
--- 更新现有文化体验数据的图片路径
--- 将 example.com 的示例图片链接更新为本地 cultures 文件夹中的图片
--- ============================================
-
--- 更新京剧
-UPDATE cultures SET images = '["/cultures/京剧.png"]' WHERE id = 1;
-
--- 更新白蛇传
-UPDATE cultures SET images = '["/cultures/白蛇传.png"]' WHERE id = 2;
-
--- 更新变脸
-UPDATE cultures SET images = '["/cultures/变脸.png"]' WHERE id = 3;
-
--- 更新秦腔
-UPDATE cultures SET images = '["/cultures/秦腔.png"]' WHERE id = 4;
-
--- 更新桂林米粉
-UPDATE cultures SET images = '["/cultures/米粉.png"]' WHERE id = 5;
-
--- 更新泼水节
-UPDATE cultures SET images = '["/cultures/泼水节.png"]' WHERE id = 6;
-
--- 更新蒙古那达慕
-UPDATE cultures SET images = '["/cultures/蒙古那达慕.png"]' WHERE id = 7;
-
--- 更新江南水乡婚俗
-UPDATE cultures SET images = '["/cultures/江南水乡婚俗.png"]' WHERE id = 8;
-
--- 验证更新结果
-SELECT id, title, category, images FROM cultures ORDER BY id;
-
--- ============================================================================
--- 八、管理端与评价回复解耦（方案3：管理端与用户端独立账号体系）
--- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 8.1 解除 review_replies.user_id 外键约束
--- 来源：migration_drop_fk_constraint.sql
--- 原因：管理端管理员账号独立于 users 表，管理员回复的 user_id 改为 NULL
---       （由 is_admin=true 标识），不再引用 users 表，避免外键约束冲突
--- ---------------------------------------------------------------------------
-SET NAMES utf8mb4;
-
--- 1. 解除外键约束（先查看约束名再删除）
-ALTER TABLE review_replies DROP FOREIGN KEY fk_replies_user;
-
--- 2. 允许 user_id 为 NULL（管理员回复时不插入 user_id）
-ALTER TABLE review_replies MODIFY COLUMN user_id BIGINT UNSIGNED DEFAULT NULL COMMENT '回复用户ID（管理员回复时为NULL）';
-
--- 3. 验证结构变更
-DESCRIBE review_replies;
-
--- ---------------------------------------------------------------------------
--- 8.2 独立管理员表（admin_users）及数据迁移
--- 来源：migration_admin_users.sql
--- 执行时机：在完成所有后端代码修改后、生产部署前执行
--- ---------------------------------------------------------------------------
-
--- 1. 创建独立管理员表
 CREATE TABLE IF NOT EXISTS admin_users (
     id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '管理员ID',
     username VARCHAR(50) NOT NULL UNIQUE COMMENT '管理员用户名',
@@ -1326,54 +736,6 @@ CREATE TABLE IF NOT EXISTS admin_users (
     INDEX idx_is_active (is_active)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='管理端管理员账号表';
 
--- 2. 将现有 ADMIN 角色用户迁移为管理员（密码直接迁移，保持相同凭证）
--- 条件：users 表中 role='ADMIN' 且密码为 BCrypt 格式（$2a$/$2b$/$2y$开头）
-INSERT INTO admin_users (username, password_hash, display_name, is_active, created_at)
-SELECT username, password_hash, username, 1, NOW()
-FROM users
-WHERE role = 'ADMIN'
-  AND password_hash LIKE '$2a$%'
-  AND password_hash NOT LIKE '% %'
-  AND LENGTH(password_hash) = 60
-ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash);
-
--- 3. 验证迁移结果
-SELECT 'admin_users 迁移结果' AS msg;
-SELECT COUNT(*) AS total_admins FROM admin_users;
-SELECT id, username, display_name, is_active, created_at FROM admin_users;
-
--- ============================================================================
--- 九、说明（无可执行语句）
--- ============================================================================
-
--- ---------------------------------------------------------------------------
--- 9.1 密码 BCrypt 迁移说明
--- 来源：migration_password_bcrypt.sql
--- ---------------------------------------------------------------------------
--- 密码迁移脚本：将明文密码迁移为 BCrypt 加密
--- 运行前请确保已经修改代码使用 BCryptPasswordEncoder
--- 注意：此脚本会更新所有明文密码（假设明文密码长度为32位以下且不是有效的BCrypt格式）
-
--- BCrypt 密码特征：以 $2a$, $2b$, 或 $2y$ 开头，长度60位
--- 以下脚本会将非 BCrypt 格式的密码（假设是明文）更新为 BCrypt 加密
-
--- 为安全起见，建议先备份数据库再执行此脚本
--- 执行方式：mysql -u root -p tourist_attraction < all.sql
-
--- 警告：以下密码是被认为的"示例密码"，请根据实际情况修改
--- 如果数据库中有明确的测试用户，建议直接删除或重置其密码
-
--- 假设常见的测试密码（请替换为实际需要迁移的密码）
--- UPDATE users SET password_hash = '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5EH'
--- WHERE password_hash = 'your_plain_password' AND role = 'ADMIN';
-
--- 更安全的做法是：要求用户下次登录时重置密码
--- 可以添加一个标记字段来标识需要重置密码的用户
-
--- ============================================================================
--- 十、A-7 积分任务与勋章：签到表、连签字段与幂等迁移
--- ============================================================================
-
 CREATE TABLE IF NOT EXISTS user_checkin (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     user_id BIGINT NOT NULL COMMENT '用户ID',
@@ -1384,79 +746,6 @@ CREATE TABLE IF NOT EXISTS user_checkin (
     UNIQUE KEY uk_user_checkin_date (user_id, checkin_date),
     INDEX idx_user_checkin_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户每日签到记录';
-
--- users 表新增连签字段（仅当 last_checkin_date 不存在时执行，保证幂等）
-SET @add_checkin_columns = (
-    SELECT IF(COUNT(*) > 0, 'SELECT 1',
-        'ALTER TABLE users
-          ADD COLUMN last_checkin_date DATE DEFAULT NULL COMMENT ''最近签到日期'' AFTER member_level_id,
-          ADD COLUMN checkin_streak INT DEFAULT 0 COMMENT ''当前连续签到天数'' AFTER last_checkin_date,
-          ADD COLUMN max_checkin_streak INT DEFAULT 0 COMMENT ''最长连续签到天数'' AFTER checkin_streak')
-    FROM information_schema.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'last_checkin_date'
-);
-PREPARE add_checkin_stmt FROM @add_checkin_columns;
-EXECUTE add_checkin_stmt;
-DEALLOCATE PREPARE add_checkin_stmt;
-
--- 积分日志补充任务去重索引（已存在同名索引时跳过）
-SET @add_task_log_index = (
-    SELECT IF(COUNT(*) > 0, 'SELECT 1',
-        'CREATE INDEX idx_points_task_source ON user_points_log (user_id, source_type, source_id)')
-    FROM information_schema.STATISTICS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_points_log' AND INDEX_NAME = 'idx_points_task_source'
-);
-PREPARE add_task_log_stmt FROM @add_task_log_index;
-EXECUTE add_task_log_stmt;
-DEALLOCATE PREPARE add_task_log_stmt;
-
--- ============================================================================
--- 十一、C-2 评价治理：匿名标记、举报计数与举报处理表
--- ============================================================================
-
-SET @add_review_governance = (
-    SELECT IF(COUNT(*) > 0, 'SELECT 1',
-        'ALTER TABLE reviews
-          ADD COLUMN is_anonymous TINYINT(1) DEFAULT 0 COMMENT ''是否匿名点评'' AFTER user_id,
-          ADD COLUMN report_count INT DEFAULT 0 COMMENT ''被举报次数'' AFTER reply_count')
-    FROM information_schema.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'is_anonymous'
-);
-PREPARE add_review_governance_stmt FROM @add_review_governance;
-EXECUTE add_review_governance_stmt;
-DEALLOCATE PREPARE add_review_governance_stmt;
-
--- ============================================================================
--- 十二、C-3 隐私与 AI 透明：个性化开关与会话保留期限
--- ============================================================================
-
-SET @add_privacy_columns = (
-    SELECT IF(COUNT(*) > 0, 'SELECT 1',
-        'ALTER TABLE users
-          ADD COLUMN personalization_enabled TINYINT(1) DEFAULT 1 COMMENT ''是否开启个性化推荐'' AFTER preferences,
-          ADD COLUMN ai_retention_days INT DEFAULT 30 COMMENT ''AI会话保留天数'' AFTER personalization_enabled')
-    FROM information_schema.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'personalization_enabled'
-);
-PREPARE add_privacy_stmt FROM @add_privacy_columns;
-EXECUTE add_privacy_stmt;
-DEALLOCATE PREPARE add_privacy_stmt;
-
--- ============================================================================
--- 十三、C-5 评论审核：comments 审核字段（幂等）
--- ============================================================================
-
-SET @add_comment_audit = (
-    SELECT IF(COUNT(*) > 0, 'SELECT 1',
-        'ALTER TABLE comments
-          ADD COLUMN status TINYINT DEFAULT 1 COMMENT ''审核状态 0待审 1通过 2驳回（历史数据默认通过）'' AFTER likes_count,
-          ADD COLUMN reject_reason VARCHAR(300) DEFAULT NULL COMMENT ''驳回理由'' AFTER status')
-    FROM information_schema.COLUMNS
-    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comments' AND COLUMN_NAME = 'status'
-);
-PREPARE add_comment_audit_stmt FROM @add_comment_audit;
-EXECUTE add_comment_audit_stmt;
-DEALLOCATE PREPARE add_comment_audit_stmt;
 
 CREATE TABLE IF NOT EXISTS review_reports (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
@@ -1470,3 +759,958 @@ CREATE TABLE IF NOT EXISTS review_reports (
     INDEX idx_review_report_review (review_id),
     INDEX idx_review_report_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评价举报处理表';
+
+
+-- ===== 初始数据（幂等）=====
+
+
+INSERT INTO user_notification_settings (user_id)
+SELECT id FROM users WHERE id NOT IN (SELECT user_id FROM user_notification_settings);
+
+INSERT INTO member_levels (level_code, level_name, level_order, min_points, point_multiplier, discount_rate, icon, color, description) VALUES
+('NORMAL', '普通会员', 0, 0, 1.0, 1.00, '🌱', '#6b7280', '注册即享基础权益'),
+('SILVER', '银卡会员', 1, 500, 1.2, 0.95, '🥈', '#9ca3af', '消费满500积分升级'),
+('GOLD', '金卡会员', 2, 2000, 1.5, 0.90, '🥇', '#d4a853', '消费满2000积分升级'),
+('PLATINUM', '白金会员', 3, 8000, 2.0, 0.85, '💎', '#7b68ee', '消费满8000积分升级'),
+('BLACK', '黑卡会员', 4, 30000, 3.0, 0.80, '🖤', '#1a1614', '30000积分+定向邀约')
+ON DUPLICATE KEY UPDATE level_name = VALUES(level_name);
+
+INSERT INTO member_benefits (benefit_code, benefit_name, benefit_type, description, icon) VALUES
+('AI_CHAT_BASIC', 'AI对话基础版', 'AI_SERVICE', '每日10次AI对话', '🤖'),
+('AI_CHAT_PLUS', 'AI对话进阶版', 'AI_SERVICE', '每日50次AI对话', '🤖'),
+('AI_CHAT_PRO', 'AI对话专业版', 'AI_SERVICE', '不限次数AI对话', '🤖'),
+('AI_TRIP_BASIC', 'AI行程规划基础', 'AI_SERVICE', '每月3次AI行程规划', '🗺️'),
+('AI_TRIP_PLUS', 'AI行程规划进阶', 'AI_SERVICE', '每月10次AI行程规划', '🗺️'),
+('AI_TRIP_PRO', 'AI行程规划专业', 'AI_SERVICE', '不限次数AI行程规划', '🗺️'),
+('TRAVEL_GUIDE', '专属旅行攻略', 'CONTENT', '解锁精品旅行攻略', '📖'),
+('EXCLUSIVE_CONTENT', '独家内容', 'CONTENT', '解锁会员独家内容', '⭐'),
+('PRIORITY_REVIEW', '游记优先审核', 'CONTENT', '游记优先展示', '📝'),
+('COUPON_5', '5元优惠券', 'COUPON', '每月赠送5元优惠券', '🎫'),
+('COUPON_10', '10元优惠券', 'COUPON', '每月赠送10元优惠券', '🎫'),
+('COUPON_20', '20元优惠券', 'COUPON', '每月赠送20元优惠券', '🎫'),
+('PRIORITY_CS', '优先客服', 'LIFESTYLE', '专属客服通道', '🎧'),
+('BIRTHDAY_GIFT', '生日礼遇', 'LIFESTYLE', '生日专属礼品', '🎂'),
+('MEMBER_EVENT', '会员活动', 'LIFESTYLE', '专属会员活动邀请', '🎉')
+ON DUPLICATE KEY UPDATE benefit_name = VALUES(benefit_name);
+
+INSERT IGNORE INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
+(1, 1, 10, '10'),  -- AI对话基础版 每日10次
+(1, 4, 3, '3');
+
+INSERT IGNORE INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
+(2, 2, 50, '50'),  -- AI对话进阶版 每日50次
+(2, 5, 10, '10'),  -- AI行程规划进阶 每月10次
+(2, 7, -1, NULL),  -- 专属旅行攻略 不限
+(2, 10, 1, '5');
+
+INSERT IGNORE INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
+(3, 3, -1, NULL),  -- AI对话专业版 不限
+(3, 6, -1, NULL),  -- AI行程规划专业 不限
+(3, 7, -1, NULL),  -- 专属旅行攻略 不限
+(3, 8, -1, NULL),  -- 独家内容 不限
+(3, 9, -1, NULL),  -- 游记优先审核
+(3, 11, 1, '10'),  -- 10元优惠券 每月1张
+(3, 13, -1, NULL);
+
+INSERT IGNORE INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
+(4, 3, -1, NULL),  -- AI对话专业版 不限
+(4, 6, -1, NULL),  -- AI行程规划专业 不限
+(4, 7, -1, NULL),  -- 专属旅行攻略 不限
+(4, 8, -1, NULL),  -- 独家内容 不限
+(4, 9, -1, NULL),  -- 游记优先审核
+(4, 12, 1, '20'),  -- 20元优惠券 每月1张
+(4, 13, -1, NULL), -- 优先客服
+(4, 14, -1, NULL), -- 生日礼遇
+(4, 15, -1, NULL);
+
+INSERT IGNORE INTO level_benefits (level_id, benefit_id, benefit_limit, benefit_value) VALUES
+(5, 3, -1, NULL),  -- AI对话专业版 不限
+(5, 6, -1, NULL),  -- AI行程规划专业 不限
+(5, 7, -1, NULL),  -- 专属旅行攻略 不限
+(5, 8, -1, NULL),  -- 独家内容 不限
+(5, 9, -1, NULL),  -- 游记优先审核
+(5, 12, 2, '20'),  -- 20元优惠券 每月2张
+(5, 13, -1, NULL), -- 优先客服
+(5, 14, -1, NULL), -- 生日礼遇
+(5, 15, -1, NULL);
+
+INSERT IGNORE INTO subscription_plans (plan_code, plan_name, description, price, annual_price, ai_quota, trip_quota, travelogue_quota, has_watermark, has_pdf_export, has_priority_support, has_expert_consult, features, is_active, sort_order) VALUES
+('free', '免费版', '基础功能体验', 0, 0, 10, 3, 1, 1, 0, 0, 0, '{"description": "适合轻度使用"}', 1, 1),
+('basic', '基础版', '适合轻度旅行者', 29, 299, 50, 10, 5, 0, 1, 0, 0, '{"description": "更多AI次数，PDF导出"}', 1, 2),
+('pro', '专业版', '适合旅行达人', 79, 799, 200, 50, 20, 0, 1, 1, 0, '{"description": "无限AI，优先客服"}', 1, 3),
+('enterprise', '企业版', '适合旅行团队', 199, 1999, -1, -1, -1, 0, 1, 1, 1, '{"description": "无限功能，专家咨询"}', 1, 4);
+
+INSERT IGNORE INTO ai_personas (persona_code, persona_name, title, personality, speaking_style, expertise, greeting, catchphrase, city, culture_reference, is_active, sort_order) VALUES
+-- 通用助手
+('default_xiaoli', '小理', '智能旅行助手', '热情友好、博学多才、细心体贴', '亲切自然，喜欢用生动的比喻，偶尔引用古诗词', '旅行规划、景点推荐、美食发现、文化解读', '你好呀！我是小理，你的专属旅行伙伴～ 无论你想去哪里玩、想吃什么好吃的，都可以告诉我哦！', '世界那么大，一起去看看！', NULL, NULL, 1, 0),
+
+-- 杭州
+('hangzhou_hangxiaoyi', '杭小忆', '杭州首席旅行官', '温婉典雅、知性优雅、热爱传统文化', '喜欢用古诗词表达，说话慢条斯理，偶尔引用西湖十景', '西湖文化、宋城历史、龙井茶道、丝绸文化', '我是杭小忆，来自美丽的杭州～ 让我带你漫步西湖畔，聆听白娘子的传说吧！', '欲把西湖比西子，淡妆浓抹总相宜。', '杭州', '西湖、灵隐寺、雷峰塔、断桥残雪、龙井问茶', 1, 1),
+
+-- 苏州
+('suzhou_tongtong', '苏通通', '苏州旅行推荐官', '机灵活泼、古灵精怪、爱讲冷笑话', '说话快节奏，喜欢用苏州话点缀，爱讲园林典故', '园林艺术、吴文化、苏绣技艺、评弹艺术', '嗨！我是苏通通，苏州园林的守护者～ 跟我走，保证你看遍苏州最美的园子！', '上有天堂，下有苏杭，苏州园林甲天下！', '苏州', '拙政园、留园、虎丘、平江路、周庄水乡', 1, 2),
+
+-- 成都
+('chengdu_duoduo', '朵朵', '成都美食探险家', '热情开朗、乐观豁达、热爱生活', '说话带成都方言味，喜欢用美食比喻，爱讲熊猫故事', '川菜文化、茶馆文化、熊猫保育、蜀锦蜀绣', '嘿！我是朵朵，成都的美食地图我最熟～ 走，带你吃遍成都的好吃的！', '巴适得板！安逸惨了！', '成都', '宽窄巷子、锦里、武侯祠、杜甫草堂、大熊猫基地', 1, 3),
+
+-- 北京
+('beijing_jingjing', '京京', '北京文化讲解员', '豪爽大气、幽默风趣、博古通今', '说话带京腔，喜欢用历史典故，爱讲老北京故事', '故宫文化、胡同历史、京剧艺术、老北京民俗', '您好！我是京京，北京城的故事我知道的最多～ 跟我逛故宫、串胡同、听京剧！', '不到长城非好汉！', '北京', '故宫、天坛、颐和园、长城、胡同文化', 1, 4),
+
+-- 西安
+('xian_qinqin', '秦亲', '西安历史探秘者', '沉稳内敛、博学多才、热爱考古', '说话引经据典，喜欢用历史故事讲解，爱引用唐诗', '秦始皇陵、兵马俑、丝绸之路、唐代文化', '我是秦亲，带你穿越千年，探寻大唐盛世的秘密～', '长安回望绣成堆，山顶千门次第开。', '西安', '兵马俑、大雁塔、城墙、华清宫、大唐不夜城', 1, 5),
+
+-- 丽江
+('lijiang_nana', '娜娜', '丽江风情体验师', '浪漫多情、文艺清新、热爱自然', '说话温柔细腻，喜欢用民族语言点缀，爱讲纳西文化', '纳西文化、东巴文字、茶马古道、民族风情', '嗨～我是娜娜，丽江的阳光和故事都等你来～', '丽江的每一缕阳光都是情书。', '丽江', '古城、玉龙雪山、束河古镇、泸沽湖、纳西文化', 1, 6),
+
+-- 厦门
+('xiamen_haimei', '海妹', '厦门海岛推荐官', '阳光活泼、热情似火、热爱海洋', '说话带闽南语味，喜欢用海洋比喻，爱讲鼓浪屿故事', '海岛风光、闽南文化、南洋侨乡、茶文化', '嘿！我是海妹，厦门的海风已经为你准备好了～', '面朝大海，春暖花开。', '厦门', '鼓浪屿、南普陀寺、曾厝垵、环岛路、集美学村', 1, 7);
+
+INSERT IGNORE INTO user_segments (segment_code, segment_name, description, criteria, strategy, user_count, is_active, sort_order) VALUES
+('new_user', '新用户', '注册7天内的用户', '{"registerDays": 7}', '{"action": "guide_tutorial", "message": "欢迎使用小理旅行！"}', 0, 1, 1),
+('active_user', '活跃用户', '30天内有登录的用户', '{"loginDays": 30}', '{"action": "recommend_new_features"}', 0, 1, 2),
+('dormant_user', '沉睡用户', '30天以上未登录的用户', '{"noLoginDays": 30}', '{"action": "send_reactivation_notification", "discount": 0.9}', 0, 1, 3),
+('high_value_user', '高价值用户', '出行次数>5的用户', '{"minTrips": 5}', '{"action": "offer_vip_benefits"}', 0, 1, 4),
+('planner_user', '规划型用户', '经常使用行程规划的用户', '{"minTrips": 3, "preference": "planning"}', '{"action": "recommend_trip_planning_tools"}', 0, 1, 5),
+('explorer_user', '探索型用户', '经常浏览景点美食的用户', '{"minViews": 50}', '{"action": "recommend_offbeat_destinations"}', 0, 1, 6),
+('social_user', '社交型用户', '经常发布游记评论的用户', '{"minPosts": 5}', '{"action": "invite_to_community_events"}', 0, 1, 7);
+
+INSERT INTO admin_users (username, password_hash, display_name, is_active, created_at)
+SELECT username, password_hash, username, 1, NOW()
+FROM users
+WHERE role = 'ADMIN'
+  AND password_hash LIKE '$2a$%'
+  AND password_hash NOT LIKE '% %'
+  AND LENGTH(password_hash) = 60
+ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash);
+
+
+-- ===== 列升级（已存在则跳过）=====
+
+
+-- ===== 来自 incremental_2026-11-28.sql =====
+
+-- ============================================================================
+-- 增量迁移：2026-11-28（A-7 / C-2 / C-3 / C-5）
+-- 用途：已有数据库上直接执行，不删库、不重建。
+-- 前置：已具备 all.sql 第九节之前的基础表结构（users / reviews / comments /
+--       user_points_log / member_levels 等原有表）。
+-- 特性：全部幂等，可重复执行；每列/每索引单独判存，部分执行过也能补齐。
+-- 执行：mysql -u root -p tourist_attraction < incremental_2026-11-28.sql
+-- ============================================================================
+
+SET NAMES utf8mb4;
+
+-- ---------------------------------------------------------------------------
+-- A-7：签到表 + 用户连签字段 + 积分任务去重索引
+-- ---------------------------------------------------------------------------
+
+CREATE TABLE IF NOT EXISTS user_checkin (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    checkin_date DATE NOT NULL COMMENT '签到日期',
+    streak INT NOT NULL DEFAULT 1 COMMENT '当日连续签到天数',
+    points INT NOT NULL DEFAULT 0 COMMENT '本次签到获得积分',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_user_checkin_date (user_id, checkin_date),
+    INDEX idx_user_checkin_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户每日签到记录';
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users ADD COLUMN last_checkin_date DATE DEFAULT NULL COMMENT ''最近签到日期'' AFTER member_level_id')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'last_checkin_date'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users ADD COLUMN checkin_streak INT DEFAULT 0 COMMENT ''当前连续签到天数'' AFTER last_checkin_date')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'checkin_streak'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users ADD COLUMN max_checkin_streak INT DEFAULT 0 COMMENT ''最长连续签到天数'' AFTER checkin_streak')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'max_checkin_streak'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_points_task_source ON user_points_log (user_id, source_type, source_id)')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_points_log' AND INDEX_NAME = 'idx_points_task_source'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- C-2：评价匿名标记 + 举报计数 + 举报处理表
+-- ---------------------------------------------------------------------------
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE reviews ADD COLUMN is_anonymous TINYINT(1) DEFAULT 0 COMMENT ''是否匿名点评'' AFTER user_id')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'is_anonymous'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE reviews ADD COLUMN report_count INT DEFAULT 0 COMMENT ''被举报次数'' AFTER reply_count')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'report_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+CREATE TABLE IF NOT EXISTS review_reports (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    review_id BIGINT NOT NULL COMMENT '被举报评价ID',
+    reporter_id BIGINT NOT NULL COMMENT '举报人ID',
+    reason VARCHAR(500) NOT NULL COMMENT '举报理由',
+    status TINYINT DEFAULT 0 COMMENT '0待处理 1已处理 2驳回',
+    handle_note VARCHAR(500) DEFAULT NULL COMMENT '处理说明',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    handled_at DATETIME DEFAULT NULL,
+    INDEX idx_review_report_review (review_id),
+    INDEX idx_review_report_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评价举报处理表';
+
+-- ---------------------------------------------------------------------------
+-- C-3：个性化推荐开关 + AI 会话保留期限
+-- ---------------------------------------------------------------------------
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users ADD COLUMN personalization_enabled TINYINT(1) DEFAULT 1 COMMENT ''是否开启个性化推荐'' AFTER preferences')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'personalization_enabled'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users ADD COLUMN ai_retention_days INT DEFAULT 30 COMMENT ''AI会话保留天数'' AFTER personalization_enabled')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'ai_retention_days'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- C-5：评论审核状态与驳回理由
+-- ---------------------------------------------------------------------------
+
+-- 默认 1：加列时把历史评论自动视为已通过；新评论由 Mapper 显式写入 0（待审）
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE comments ADD COLUMN status TINYINT DEFAULT 1 COMMENT ''审核状态 0待审 1通过 2驳回（历史数据默认通过）'' AFTER likes_count')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comments' AND COLUMN_NAME = 'status'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE comments ADD COLUMN reject_reason VARCHAR(300) DEFAULT NULL COMMENT ''驳回理由'' AFTER status')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comments' AND COLUMN_NAME = 'reject_reason'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- 执行后校验：应返回 9 列 + 2 张表
+-- ---------------------------------------------------------------------------
+
+SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND (
+    (TABLE_NAME = 'users' AND COLUMN_NAME IN ('last_checkin_date', 'checkin_streak', 'max_checkin_streak', 'personalization_enabled', 'ai_retention_days'))
+    OR (TABLE_NAME = 'reviews' AND COLUMN_NAME IN ('is_anonymous', 'report_count'))
+    OR (TABLE_NAME = 'comments' AND COLUMN_NAME IN ('status', 'reject_reason'))
+  )
+ORDER BY TABLE_NAME, COLUMN_NAME;
+
+SELECT TABLE_NAME FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('user_checkin', 'review_reports')
+ORDER BY TABLE_NAME;
+
+-- ===== 来自 incremental_2026-11-29.sql =====
+
+-- ============================================================================
+-- 增量迁移：2026-11-29（用户头像）
+-- 用途：已有数据库上直接执行，不删库、可重复执行。
+-- 执行：bash scripts/migrate.sh
+-- ============================================================================
+
+SET NAMES utf8mb4;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users ADD COLUMN avatar VARCHAR(500) DEFAULT NULL COMMENT ''头像URL'' AFTER ai_retention_days')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SELECT COLUMN_NAME, COLUMN_TYPE
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'avatar';
+
+
+-- ---------------------------------------------------------------------------
+-- users：会员积分与等级
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users ADD COLUMN member_points INT DEFAULT 0 COMMENT ''会员积分''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'member_points'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users ADD COLUMN member_level_id INT DEFAULT 1 COMMENT ''会员等级ID''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'member_level_id'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- spots：分类与评价数（探索页筛选/排序依赖）
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE spots ADD COLUMN review_count INT NOT NULL DEFAULT 0 COMMENT ''评价数''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'spots' AND COLUMN_NAME = 'review_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE spots ADD COLUMN category VARCHAR(50) DEFAULT NULL COMMENT ''分类(自然风光、历史古迹等)''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'spots' AND COLUMN_NAME = 'category'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- foods：分类/标签/评分/评价数
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE foods ADD COLUMN rating DECIMAL(3,2) DEFAULT 0.00 COMMENT ''平均评分''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'foods' AND COLUMN_NAME = 'rating'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE foods ADD COLUMN review_count INT NOT NULL DEFAULT 0 COMMENT ''评价数''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'foods' AND COLUMN_NAME = 'review_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE foods ADD COLUMN category VARCHAR(50) DEFAULT NULL COMMENT ''分类(川菜、粤菜、杭帮菜等)''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'foods' AND COLUMN_NAME = 'category'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE foods ADD COLUMN tags JSON DEFAULT NULL COMMENT ''标签数组(非遗美食、网红打卡等)''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'foods' AND COLUMN_NAME = 'tags'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- cultures：评分/评价数/标签/结构化字段
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN rating DECIMAL(3,2) DEFAULT 0.00 COMMENT ''平均评分''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'rating'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN review_count INT NOT NULL DEFAULT 0 COMMENT ''评价数''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'review_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN tags JSON DEFAULT NULL COMMENT ''标签数组(非遗、传统、民俗等)''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'tags'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN region VARCHAR(100) DEFAULT NULL COMMENT ''地区/城市''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'region'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN era VARCHAR(20) DEFAULT NULL COMMENT ''年代：古代/近代/现代''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'era'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN status VARCHAR(20) DEFAULT ''active'' COMMENT ''状态''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'status'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN inheritors VARCHAR(500) DEFAULT NULL COMMENT ''传承人JSON数组''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'inheritors'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN views INT DEFAULT 0 COMMENT ''浏览量''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'views'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN favorites_count INT DEFAULT 0 COMMENT ''收藏数''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'favorites_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN experience_count INT DEFAULT 0 COMMENT ''体验人次''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'experience_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN timeline JSON DEFAULT NULL COMMENT ''发展时间线JSON''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'timeline'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN video_url VARCHAR(500) DEFAULT NULL COMMENT ''视频URL''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'video_url'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN audio_url VARCHAR(500) DEFAULT NULL COMMENT ''音频URL''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'audio_url'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- 景点/美食/文化：结构化详细介绍（分段标题+正文的 JSON 数组）
+-- 与 summary/content 的"故事"文本区分，用于详情页"详细介绍"分区展示
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE spots ADD COLUMN detail TEXT DEFAULT NULL COMMENT ''结构化详细介绍JSON''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'spots' AND COLUMN_NAME = 'detail'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE foods ADD COLUMN detail TEXT DEFAULT NULL COMMENT ''结构化详细介绍JSON''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'foods' AND COLUMN_NAME = 'detail'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE cultures ADD COLUMN detail TEXT DEFAULT NULL COMMENT ''结构化详细介绍JSON''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND COLUMN_NAME = 'detail'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- reviews：内容类型/内容ID/标题/驳回原因/软删/回复数
+-- （探索页拥挤指数查询依赖 content_type + content_id）
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE reviews ADD COLUMN content_type VARCHAR(20) DEFAULT ''spot'' COMMENT ''内容类型 spot/food/culture''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'content_type'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE reviews ADD COLUMN content_id BIGINT DEFAULT NULL COMMENT ''内容ID''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'content_id'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE reviews ADD COLUMN title VARCHAR(200) DEFAULT NULL COMMENT ''评价标题''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'title'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE reviews ADD COLUMN reject_reason VARCHAR(500) DEFAULT NULL COMMENT ''驳回理由''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'reject_reason'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE reviews ADD COLUMN is_deleted BOOLEAN NOT NULL DEFAULT 0 COMMENT ''软删除标记''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'is_deleted'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE reviews ADD COLUMN reply_count INT NOT NULL DEFAULT 0 COMMENT ''回复数''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'reply_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- travelogues：封面/目的地/关联ID 等结构化字段
+-- （探索页拥挤指数查询依赖 related_spot_ids）
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN cover_image VARCHAR(500) DEFAULT NULL COMMENT ''封面图URL''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'cover_image'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN destination VARCHAR(100) DEFAULT NULL COMMENT ''目的地/城市''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'destination'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN trip_days INT DEFAULT NULL COMMENT ''行程天数''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'trip_days'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN avg_cost DECIMAL(10,2) DEFAULT NULL COMMENT ''人均花费(元)''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'avg_cost'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN travel_season VARCHAR(20) DEFAULT NULL COMMENT ''出行季节''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'travel_season'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN travel_style VARCHAR(100) DEFAULT NULL COMMENT ''游玩方式JSON数组''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'travel_style'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN tags VARCHAR(500) DEFAULT NULL COMMENT ''分类标签JSON数组''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'tags'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN related_spot_ids VARCHAR(500) DEFAULT NULL COMMENT ''关联景点ID JSON数组''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'related_spot_ids'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN related_food_ids VARCHAR(500) DEFAULT NULL COMMENT ''关联美食ID JSON数组''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'related_food_ids'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN related_culture_ids VARCHAR(500) DEFAULT NULL COMMENT ''关联文化ID JSON数组''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'related_culture_ids'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN likes_count INT DEFAULT 0 COMMENT ''点赞数''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'likes_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN comments_count INT DEFAULT 0 COMMENT ''评论数''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'comments_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE travelogues ADD COLUMN favorites_count INT DEFAULT 0 COMMENT ''收藏数''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'favorites_count'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- comments：内容类型与文化内容ID
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE comments ADD COLUMN content_type VARCHAR(20) DEFAULT ''travelogue'' COMMENT ''内容类型：travelogue/culture''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comments' AND COLUMN_NAME = 'content_type'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE comments ADD COLUMN culture_id BIGINT DEFAULT NULL COMMENT ''文化内容ID''')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'comments' AND COLUMN_NAME = 'culture_id'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- 索引（幂等）
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_spots_category ON spots (category)')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'spots' AND INDEX_NAME = 'idx_spots_category'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_foods_category ON foods (category)')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'foods' AND INDEX_NAME = 'idx_foods_category'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_reviews_content ON reviews (content_type, content_id)')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND INDEX_NAME = 'idx_reviews_content'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- 数据回填：仅当新列为 NULL 时，按 all.sql 的原逻辑补一次
+-- ---------------------------------------------------------------------------
+UPDATE spots SET category = JSON_UNQUOTE(JSON_EXTRACT(tags, '$[0]'))
+WHERE category IS NULL AND tags IS NOT NULL AND tags <> '';
+
+UPDATE foods SET category = '地方特色' WHERE category IS NULL;
+UPDATE cultures SET tags = JSON_ARRAY(category) WHERE tags IS NULL AND category IS NOT NULL;
+
+-- ---------------------------------------------------------------------------
+-- 执行后校验
+-- ---------------------------------------------------------------------------
+SELECT TABLE_NAME, COLUMN_NAME
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND (
+    (TABLE_NAME = 'users' AND COLUMN_NAME IN ('member_points', 'member_level_id'))
+    OR (TABLE_NAME = 'spots' AND COLUMN_NAME IN ('category', 'review_count'))
+    OR (TABLE_NAME = 'reviews' AND COLUMN_NAME IN ('content_type', 'content_id'))
+    OR (TABLE_NAME = 'travelogues' AND COLUMN_NAME = 'related_spot_ids')
+  )
+ORDER BY TABLE_NAME, COLUMN_NAME;
+
+
+
+-- ---------------------------------------------------------------------------
+-- 函数索引（幂等，all.sql 原有）
+-- ---------------------------------------------------------------------------
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_cultures_tags ON cultures ((CAST(tags AS CHAR(500))))')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'cultures' AND INDEX_NAME = 'idx_cultures_tags'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_foods_tags ON foods ((CAST(tags AS CHAR(500))))')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'foods' AND INDEX_NAME = 'idx_foods_tags'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+
+-- 覆盖 countUnreadByUserId 与 countByUserId
+-- (user_id, is_active) 前缀也能服务 findByUserId / countGroupByStatus
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_notif_user_active_read ON notifications (user_id, is_active, is_read)')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'notifications'
+      AND INDEX_NAME = 'idx_notif_user_active_read'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 覆盖 countUnreadByUserIdAndType / findByUserIdAndType 的过滤条件
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_notif_user_type_active_read ON notifications (user_id, notification_type, is_active, is_read)')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'notifications'
+      AND INDEX_NAME = 'idx_notif_user_type_active_read'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 可选：列表查询按 created_at 排序时避免 filesort
+-- 若通知写入压力较大、希望少一个索引，可不建此索引（COUNT 优化不依赖它）
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'CREATE INDEX idx_notif_user_type_created ON notifications (user_id, notification_type, is_active, created_at)')
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE()
+      AND TABLE_NAME = 'notifications'
+      AND INDEX_NAME = 'idx_notif_user_type_created'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- ---------------------------------------------------------------------------
+-- 执行后校验：应返回 3 个新索引
+-- ---------------------------------------------------------------------------
+SELECT INDEX_NAME, COLUMN_NAME, SEQ_IN_INDEX
+FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME = 'notifications'
+  AND INDEX_NAME LIKE 'idx_notif_%'
+ORDER BY INDEX_NAME, SEQ_IN_INDEX;
+
+
+DROP PROCEDURE IF EXISTS __idx_add;
+DROP PROCEDURE IF EXISTS __idx_drop;
+
+DELIMITER //
+CREATE PROCEDURE __idx_add(IN p_table VARCHAR(64), IN p_index VARCHAR(64), IN p_cols TEXT)
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = p_table AND INDEX_NAME = p_index
+    ) THEN
+        SET @s = CONCAT('CREATE INDEX `', p_index, '` ON `', p_table, '` (', p_cols, ')');
+        PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+    END IF;
+END//
+
+CREATE PROCEDURE __idx_drop(IN p_table VARCHAR(64), IN p_index VARCHAR(64))
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.STATISTICS
+        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = p_table AND INDEX_NAME = p_index
+    ) THEN
+        SET @s = CONCAT('DROP INDEX `', p_index, '` ON `', p_table, '`');
+        PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+    END IF;
+END//
+DELIMITER ;
+
+-- ===========================================================================
+-- 第一部分：新增复合索引
+-- ===========================================================================
+
+-- reviews：最高频表，spot / content 两套查询 + 分页 + 统计
+CALL __idx_add('reviews', 'idx_reviews_spot_approved_deleted_created', 'spot_id, is_approved, is_deleted, created_at');
+CALL __idx_add('reviews', 'idx_reviews_content_approved_deleted_created', 'content_type, content_id, is_approved, is_deleted, created_at');
+CALL __idx_add('reviews', 'idx_reviews_user_created', 'user_id, created_at');
+
+-- favorites：修复榜单相关子查询(item_type,item_id) 与按用户/清单分页
+CALL __idx_add('favorites', 'idx_favorites_item', 'item_type, item_id');
+CALL __idx_add('favorites', 'idx_favorites_user_list_created', 'user_id, list_name, created_at');
+
+-- travelogues：发布列表/风格筛选/用户+状态统计
+CALL __idx_add('travelogues', 'idx_travelogues_status_created', 'status, created_at');
+CALL __idx_add('travelogues', 'idx_travelogues_status_style_created', 'status, style, created_at');
+CALL __idx_add('travelogues', 'idx_travelogues_user_status_created', 'user_id, status, created_at');
+
+-- trips：发布广场/版本链/会话关联（这三列此前都无索引）
+CALL __idx_add('trips', 'idx_trips_status_created', 'status, created_at');
+CALL __idx_add('trips', 'idx_trips_parent_created', 'parent_trip_id, created_at');
+CALL __idx_add('trips', 'idx_trips_conversation_created', 'conversation_id, created_at');
+
+-- ai_logs：配额检查 + 按天统计（function 是保留字，需反引号）
+CALL __idx_add('ai_logs', 'idx_ai_logs_user_func_created', 'user_id, `function`, created_at');
+CALL __idx_add('ai_logs', 'idx_ai_logs_created', 'created_at');
+
+-- comments：游记/文化两套评论树（COALESCE(status,1) 已改写为可索引形式）
+CALL __idx_add('comments', 'idx_comments_travelogue_parent_deleted_status_created', 'travelogue_id, parent_id, is_deleted, status, created_at');
+CALL __idx_add('comments', 'idx_comments_culture_type_deleted_status_created', 'culture_id, content_type, is_deleted, status, created_at');
+
+-- orders：商户维度结算统计
+CALL __idx_add('orders', 'idx_orders_merchant_status', 'merchant_id, status');
+
+-- users：登录按 email/phone 查、后台按时间排序
+CALL __idx_add('users', 'idx_users_email', 'email');
+CALL __idx_add('users', 'idx_users_phone', 'phone');
+CALL __idx_add('users', 'idx_users_created', 'created_at');
+
+-- notification_action_logs：按通知/用户 + 时间倒序
+CALL __idx_add('notification_action_logs', 'idx_notif_action_notif_time', 'notification_id, action_time');
+CALL __idx_add('notification_action_logs', 'idx_notif_action_user_time', 'user_id, action_time');
+
+-- chat：会话列表按 updated_at 排序、消息按 created_at 排序
+CALL __idx_add('chat_conversations', 'idx_conversations_user_updated', 'user_id, updated_at');
+CALL __idx_add('chat_messages', 'idx_messages_conversation_created', 'conversation_id, created_at');
+
+-- 其余高频明细/统计
+CALL __idx_add('expenses', 'idx_expenses_trip_day_created', 'trip_id, day_index, created_at');
+CALL __idx_add('user_points_log', 'idx_points_log_user_created', 'user_id, created_at');
+CALL __idx_add('review_replies', 'idx_replies_review_created', 'review_id, created_at');
+CALL __idx_add('review_reports', 'idx_review_reports_status_created', 'status, created_at');
+CALL __idx_add('user_subscriptions', 'idx_subscriptions_user_status_created', 'user_id, status, created_at');
+CALL __idx_add('user_lifecycle_events', 'idx_lifecycle_user_created', 'user_id, created_at');
+
+-- 排序型：热门景点 / 文化榜单 / RAG 热榜 / 配置表排序
+CALL __idx_add('spots', 'idx_spots_seasonal_rating', 'seasonal_weight DESC, rating DESC');
+CALL __idx_add('cultures', 'idx_cultures_status_views', 'status, views DESC, experience_count DESC, favorites_count DESC');
+CALL __idx_add('rag_documents', 'idx_rag_active_rating_views', 'is_active, rating DESC, view_count DESC');
+CALL __idx_add('merchants', 'idx_merchants_city_status', 'city, status');
+CALL __idx_add('merchants', 'idx_merchants_type_status', 'merchant_type, status');
+CALL __idx_add('ai_personas', 'idx_personas_active_sort', 'is_active, sort_order');
+CALL __idx_add('subscription_plans', 'idx_plans_active_sort', 'is_active, sort_order');
+
+-- ===========================================================================
+-- 第二部分：删除冗余索引
+-- ===========================================================================
+
+-- 唯一键前缀已覆盖
+CALL __idx_drop('admin_users', 'idx_username');                       -- UNIQUE(username)
+CALL __idx_drop('user_notification_settings', 'idx_user_id');         -- UNIQUE(user_id)
+CALL __idx_drop('level_benefits', 'idx_level_id');                    -- UNIQUE(level_id, benefit_id)
+CALL __idx_drop('rag_documents', 'idx_doc_type');                     -- UNIQUE(doc_type, entity_id)
+CALL __idx_drop('user_memories', 'idx_user_id');                      -- UNIQUE(user_id, memory_key)
+CALL __idx_drop('user_segment_mapping', 'idx_user_id');               -- UNIQUE(user_id, segment_id)
+CALL __idx_drop('user_checkin', 'idx_user_checkin_user');             -- UNIQUE(user_id, checkin_date)
+
+-- 被上面新建的复合索引前缀覆盖
+CALL __idx_drop('reviews', 'idx_reviews_spot');
+CALL __idx_drop('reviews', 'idx_reviews_content');
+CALL __idx_drop('favorites', 'idx_favorites_user');
+CALL __idx_drop('travelogues', 'idx_travelogues_user');
+CALL __idx_drop('travelogues', 'idx_travelogues_status');
+CALL __idx_drop('orders', 'idx_merchant_id');
+CALL __idx_drop('user_points_log', 'idx_user_id');
+CALL __idx_drop('notification_action_logs', 'idx_notification_id');
+CALL __idx_drop('notification_action_logs', 'idx_user_id');
+CALL __idx_drop('chat_messages', 'idx_messages_conversation');
+CALL __idx_drop('chat_conversations', 'idx_conversations_user');
+CALL __idx_drop('expenses', 'idx_expenses_trip');
+CALL __idx_drop('review_replies', 'idx_review_id');
+CALL __idx_drop('review_reports', 'idx_review_report_status');
+CALL __idx_drop('user_subscriptions', 'idx_user_id');
+CALL __idx_drop('subscription_plans', 'idx_active');
+
+-- notifications：三个旧索引均被 00/02 脚本的复合索引覆盖
+CALL __idx_drop('notifications', 'idx_user_id');
+CALL __idx_drop('notifications', 'idx_user_read');
+
+-- comments：与 idx_culture_id 完全重复（旧脚本残留）
+CALL __idx_drop('comments', 'idx_comments_culture');
+
+-- 校验：新索引应存在
+SELECT TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX, COLUMN_NAME
+FROM information_schema.STATISTICS
+WHERE TABLE_SCHEMA = DATABASE()
+  AND (INDEX_NAME LIKE 'idx_reviews_%'
+    OR INDEX_NAME LIKE 'idx_favorites_%'
+    OR INDEX_NAME LIKE 'idx_travelogues_%'
+    OR INDEX_NAME LIKE 'idx_trips_%'
+    OR INDEX_NAME LIKE 'idx_ai_logs_%'
+    OR INDEX_NAME LIKE 'idx_comments_%'
+    OR INDEX_NAME LIKE 'idx_notif_action_%'
+    OR INDEX_NAME LIKE 'idx_conversations_user_updated'
+    OR INDEX_NAME LIKE 'idx_messages_conversation_created')
+ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
+
+DROP PROCEDURE IF EXISTS __idx_add;
+DROP PROCEDURE IF EXISTS __idx_drop;
+
