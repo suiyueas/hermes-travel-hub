@@ -21,7 +21,7 @@
             <p>{{ trip.startDate || '日期未定' }} · {{ trip.days || 0 }} 天</p>
             <div class="card-actions">
               <button @click="router.push(`/trips/share/${trip.id}`)">查看详情</button>
-              <button class="copy-btn" @click="handleCopy(trip.id)">复制行程</button>
+              <button v-if="!isGuest" class="copy-btn" @click="handleCopy(trip.id)">复制行程</button>
             </div>
           </div>
         </div>
@@ -47,7 +47,7 @@
             <h2>{{ trip.title }}</h2>
             <p>{{ trip.startDate || '日期未定' }} · {{ trip.days || 0 }} 天 · 预算 ¥{{ trip.budgetTotal || 0 }}</p>
           </div>
-          <button class="copy-btn" @click="handleCopy(trip.id)">复制到我的行程</button>
+          <button v-if="!isGuest" class="copy-btn" @click="handleCopy(trip.id)">复制到我的行程</button>
         </div>
         <div v-for="(day, idx) in plan" :key="idx" class="day-block">
           <h3>第 {{ idx + 1 }} 天</h3>
@@ -81,6 +81,8 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+// 游客只读：公开行程可看，复制等个人操作不可用
+const isGuest = computed(() => !userStore.isLoggedIn)
 
 const tripId = computed(() => route.params.id)
 const trips = ref([])

@@ -6,9 +6,14 @@
         <span class="label-line" />
         <span class="label-text">Explore</span>
       </div>
-      <h1 class="page-title">探索</h1>
-      <p class="page-desc">发现景点、美食、文化的精彩</p>
+      <h1 class="page-title">{{ pageMode === 'crowd' ? '避开人潮' : pageMode === 'nearby' ? '附近推荐' : '探索' }}</h1>
+      <p class="page-desc">{{ pageMode === 'crowd' ? '按预测拥挤指数筛选清净景点' : pageMode === 'nearby' ? '发现你身边 3km 内的景点' : '发现景点、美食、文化的精彩' }}</p>
     </header>
+
+    <div v-if="pageMode !== 'normal'" class="mode-banner">
+      <span v-if="pageMode === 'crowd'">🌿 已开启「避开人潮」模式 · 列表按预测拥挤指数由低到高排序，指数为估算值，非实时人流</span>
+      <span v-else>📍 已开启「附近推荐」模式 · 列表按距离排序；位置仅用于本次筛选，不会上传或保存</span>
+    </div>
 
     <!-- 全局搜索 -->
     <div class="search-section">
@@ -289,6 +294,13 @@ const sortOptions = [
   { label: '最新', value: 'newest' }
 ]
 
+// 首页三条入口的专属落地状态：/avoid-crowd、/nearby 不再复用通用探索页外观
+const pageMode = computed(() => {
+  if (route.path === '/avoid-crowd') return 'crowd'
+  if (route.path === '/nearby') return 'nearby'
+  return 'normal'
+})
+
 const activeModule = ref('spots')
 const activeTag = ref('全部')
 const activeSort = ref('default')
@@ -562,16 +574,36 @@ function onScroll() {
 }
 
 onMounted(() => {
-  if (route.query.avoidCrowd === '1') {
+  if (pageMode.value === 'crowd' || route.query.avoidCrowd === '1') {
     activeModule.value = 'spots'
     activeTag.value = '全部'
     avoidCrowd.value = true
     activeSort.value = 'crowd'
   }
   loadModuleData()
-  if (route.query.nearby === '1') toggleNearby()
+  if (pageMode.value === 'nearby' || route.query.nearby === '1') toggleNearby()
   window.addEventListener('scroll', onScroll)
 })
+// 同一组件实例在两个专属路由间切换时，重新应用对应模式
+watch(pageMode, (mode) => {
+  if (mode === 'crowd') {
+    activeModule.value = 'spots'
+    activeTag.value = '全部'
+    avoidCrowd.value = true
+    activeSort.value = 'crowd'
+    loadModuleData()
+  } else if (mode === 'nearby') {
+    avoidCrowd.value = false
+    activeSort.value = 'default'
+    loadModuleData()
+    toggleNearby()
+  } else {
+    avoidCrowd.value = false
+    activeSort.value = 'default'
+    loadModuleData()
+  }
+})
+
 onUnmounted(() => { window.removeEventListener('scroll', onScroll) })
 </script>
 
@@ -591,6 +623,12 @@ onUnmounted(() => { window.removeEventListener('scroll', onScroll) })
 .label-text { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.18em; color: var(--accent); }
 .page-title { font-size: 32px; font-weight: 500; color: #1A1614; margin: 0 0 6px; }
 .page-desc { font-size: 15px; color: #9A9590; }
+.mode-banner {
+  max-width: 1200px; margin: 0 auto 16px; padding: 12px 18px;
+  border-radius: 12px; font-size: 13px; line-height: 1.6;
+  background: linear-gradient(135deg, #eef7f4, #f7fbf9);
+  border: 1px solid rgba(42,157,143,.25); color: #2A9D8F;
+}
 
 .search-section { margin-bottom: 24px; }
 .search-bar { display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid rgba(0,0,0,0.08); border-radius: 16px; padding: 12px 18px; }

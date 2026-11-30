@@ -55,10 +55,11 @@ public class AdminStatsController {
         stats.put("pendingReviewCount", count("SELECT COUNT(*) FROM reviews WHERE is_approved = 0 AND is_deleted = 0"));
 
         // 2. 趋势：近 7 天新增用户 / 新建行程（按天补齐，便于前端画图）
+        // 注意：MySQL 8 默认 ONLY_FULL_GROUP_BY，SELECT 表达式必须与 GROUP BY 一致
         Map<String, Long> userTrend = queryDaily("SELECT DATE_FORMAT(created_at, '%m-%d') d, COUNT(*) c FROM users " +
-                "WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) GROUP BY DATE(created_at)");
+                "WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) GROUP BY DATE_FORMAT(created_at, '%m-%d')");
         Map<String, Long> tripTrend = queryDaily("SELECT DATE_FORMAT(created_at, '%m-%d') d, COUNT(*) c FROM trips " +
-                "WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) GROUP BY DATE(created_at)");
+                "WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) GROUP BY DATE_FORMAT(created_at, '%m-%d')");
         List<Map<String, Object>> trend = new ArrayList<>();
         for (int i = 6; i >= 0; i--) {
             String day = new java.text.SimpleDateFormat("MM-dd").format(

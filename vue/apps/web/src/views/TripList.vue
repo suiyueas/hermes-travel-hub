@@ -8,17 +8,17 @@
             <polyline points="15 18 9 12 15 6"/>
           </svg>
         </button>
-        <h1 class="nav-title">我的行程</h1>
+        <h1 class="nav-title">{{ isGuest ? '公共行程广场' : '我的行程' }}</h1>
       </div>
       <div class="nav-right">
         <button class="share-square-btn" @click="router.push('/trips/share')">{{ t('trip.square') }}</button>
-        <button class="create-btn" @click="showActionSheet = true">
+        <button v-if="!isGuest" class="create-btn" @click="showActionSheet = true">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
           <span>{{ t('trip.newTrip') }}</span>
         </button>
-        <button class="more-btn" @click="showMoreMenu = !showMoreMenu">
+        <button v-if="!isGuest" class="more-btn" @click="showMoreMenu = !showMoreMenu">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>
           </svg>
@@ -43,8 +43,14 @@
       </div>
     </header>
 
+    <!-- 游客只读模式提示：仅展示公开数据，个人数据隔离 -->
+    <div v-if="isGuest" class="guest-banner">
+      <span>👀 当前为游客只读模式，仅展示公开行程；个人行程、收藏与订单不会加载。登录后可创建和管理自己的行程。</span>
+      <button @click="router.push({ path: '/login', query: { redirect: '/trips' } })">去登录</button>
+    </div>
+
     <!-- ═══ 状态分类Tab ═══ -->
-    <div class="status-tabs">
+    <div v-if="!isGuest" class="status-tabs">
       <div
         v-for="tab in tabs"
         :key="tab.value"
@@ -88,7 +94,7 @@
         >
           <div class="trip-card" :style="{ transform: `translateX(${getSwipeOffset(trip.id)}px)` }">
             <!-- 封面大图 -->
-            <div class="card-cover" @click="router.push(`/trips/${trip.id}`)">
+            <div class="card-cover" @click="openTrip(trip)">
               <div class="cover-placeholder" :class="getStatusClass(trip)">
                 <img v-if="trip.coverImage" :src="trip.coverImage" alt="" class="cover-img" />
                 <template v-else>
@@ -105,7 +111,7 @@
             </div>
 
             <!-- 信息区 -->
-            <div class="card-info" @click="router.push(`/trips/${trip.id}`)">
+            <div class="card-info" @click="openTrip(trip)">
               <h3 class="trip-title">{{ trip.title || '未命名行程' }}</h3>
 
               <div class="trip-meta">
@@ -149,6 +155,8 @@
 
               <!-- 操作按钮 -->
               <div class="card-actions">
+                <button v-if="isGuest" class="action-btn" @click.stop="openTrip(trip)">查看详情</button>
+                <template v-if="!isGuest">
                 <button class="action-btn edit" @click.stop="editTrip(trip)">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
@@ -179,12 +187,13 @@
                   </svg>
                   删除
                 </button>
+                </template>
               </div>
             </div>
           </div>
 
           <!-- 左滑删除按钮 -->
-          <div class="swipe-delete" v-if="getSwipeOffset(trip.id) < -50">
+          <div class="swipe-delete" v-if="!isGuest && getSwipeOffset(trip.id) < -50">
             <button @click.stop="confirmDelete(trip)">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
                 <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
@@ -207,10 +216,13 @@
           <circle cx="60" cy="90" r="3" fill="#E8E4DF"/>
         </svg>
       </div>
-      <h3 class="empty-title">{{ activeTab === 'all' ? '还没有行程' : '没有符合条件的行程' }}</h3>
-      <p class="empty-desc">{{ activeTab === 'all' ? '开始规划你的下一段旅程吧' : '试试切换其他状态查看' }}</p>
+      <h3 class="empty-title">{{ isGuest ? '暂无公开行程' : (activeTab === 'all' ? '还没有行程' : '没有符合条件的行程') }}</h3>
+      <p class="empty-desc">{{ isGuest ? '登录后可创建并分享自己的行程' : (activeTab === 'all' ? '开始规划你的下一段旅程吧' : '试试切换其他状态查看') }}</p>
 
-      <div class="empty-actions">
+      <div v-if="isGuest" class="empty-actions">
+        <button class="empty-btn ai" @click="router.push({ path: '/login', query: { redirect: '/trips' } })">去登录</button>
+      </div>
+      <div v-else class="empty-actions">
         <button class="empty-btn ai" @click="showGenerateDialog = true">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>
@@ -441,7 +453,10 @@
 <script setup>
 import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getTrips, generateTrip, deleteTrip as apiDeleteTrip, publishTrip as apiPublishTrip, copyTrip as apiCopyTrip } from '@tourist/api/trip'
+import {
+  getTrips, getPublishedTrips, generateTrip,
+  deleteTrip as apiDeleteTrip, publishTrip as apiPublishTrip, copyTrip as apiCopyTrip
+} from '@tourist/api/trip'
 import { getProfile, updatePreferences } from '@tourist/api/user'
 import { useI18n } from 'vue-i18n'
 
@@ -452,6 +467,8 @@ const { t } = useI18n()
 
 const router = useRouter()
 const userStore = useUserStore()
+// 游客只读模式：只看公开行程，不加载任何个人数据
+const isGuest = computed(() => !userStore.isLoggedIn)
 const trips = ref([])
 const loading = ref(false)
 const generating = ref(false)
@@ -789,11 +806,23 @@ function quickCreate(destination) {
   showGenerateDialog.value = true
 }
 
+// 游客不进入个人行程详情（该接口有归属校验），改走公开分享页
+function openTrip(trip) {
+  router.push(isGuest.value ? `/trips/share/${trip.id}` : `/trips/${trip.id}`)
+}
+
 onMounted(async () => {
   loading.value = true
   try {
-    const res = await getTrips()
-    trips.value = res.data || []
+    if (isGuest.value) {
+      // 只读模式：仅公开行程，个人行程接口不发起请求
+      const res = await getPublishedTrips({ pageNum: 1, pageSize: 100 })
+      const data = res.data || {}
+      trips.value = Array.isArray(data) ? data : (data.rows || data.list || [])
+    } else {
+      const res = await getTrips()
+      trips.value = res.data || []
+    }
   } catch (e) {
     // 忽略
   } finally {
@@ -877,6 +906,18 @@ async function doGenerate() {
 }
 
 /* ═══════════════════════════════════════════════════ */
+.guest-banner {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  padding: 14px 18px; margin-bottom: 20px; border-radius: 14px;
+  background: linear-gradient(135deg, #eef7f4, #f7fbf9);
+  border: 1px solid rgba(42,157,143,.25); color: #2A9D8F; font-size: 13px; line-height: 1.6;
+}
+.guest-banner span { flex: 1; min-width: 260px; }
+.guest-banner button {
+  border: none; border-radius: 999px; padding: 8px 18px; cursor: pointer;
+  background: #2A9D8F; color: #fff; font-size: 13px;
+}
+
 /* 顶部导航 */
 /* ═══════════════════════════════════════════════════ */
 .page-nav {

@@ -80,6 +80,12 @@ export const useUserStore = defineStore('user', () => {
     return data.accessToken
   }
 
+  // 更新头像（同时持久化，保证顶部导航与刷新后都同步）
+  function updateAvatar(avatar) {
+    userInfo.value = { ...(userInfo.value || {}), avatar }
+    localStorage.setItem(STORAGE_KEYS.userInfo, JSON.stringify(userInfo.value))
+  }
+
   // 登出
   function logout() {
     token.value = ''
@@ -98,6 +104,7 @@ export const useUserStore = defineStore('user', () => {
     isAdmin,
     login,
     refresh,
+    updateAvatar,
     logout
   }
 })

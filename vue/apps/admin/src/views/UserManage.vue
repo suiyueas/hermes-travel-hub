@@ -29,8 +29,8 @@ onMounted(() => fetchUsers())
 .search-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(200,85,61,0.08); }
 .search-box svg { color: #8A8580; flex-shrink: 0; }
 .search-box input { flex: 1; border: none; outline: none; font-family: var(--font-body); font-size: 14px; color: #1A1614; background: transparent; }
-.btn-search { padding: 10px 22px; border-radius: 10px; border: none; background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-search:hover { background: #2a2520; }
+.btn-search { padding: 10px 22px; border-radius: 10px; border: none; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
+.btn-search:hover { background: linear-gradient(135deg, #B9472F, #A63C27); }
 .table-wrapper { background: #fff; border-radius: 14px; border: 1px solid rgba(0,0,0,0.04); overflow-x: auto; animation: revealUp 0.6s cubic-bezier(0.16,1,0.3,1) 0.15s both; }
 .data-table { width: 100%; border-collapse: collapse; min-width: 700px; }
 .data-table th { text-align: left; padding: 14px 16px; font-family: var(--font-body); font-size: 12px; color: #8A8580; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid rgba(0,0,0,0.06); background: #FAF9F7; }

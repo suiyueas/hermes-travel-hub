@@ -6,6 +6,7 @@
         <span class="page-subtitle">共 {{ total }} 个景点</span>
       </div>
       <div class="header-right">
+        <button class="btn-ai-batch" :disabled="batching" @click="batchGenerateDetail"><span class="ai-spark">✦</span>{{ batching ? '补全中...' : 'AI 补全介绍' }}</button>
         <button class="btn-add" @click="openDialog()">+ 新增景点</button>
       </div>
     </div>
@@ -138,6 +139,7 @@
                 <label>简介</label>
                 <textarea v-model="form.summary" rows="3" placeholder="景点简介..." maxlength="500"></textarea>
               </div>
+              <DetailSectionEditor v-model="form.detail" type="spot" :id="editingId" />
             </div>
           </div>
         </div>
@@ -165,6 +167,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import request from '@tourist/api/request'
+import DetailSectionEditor from '../components/DetailSectionEditor.vue'
 
 const spots = ref([])
 const total = ref(0)
@@ -172,6 +175,7 @@ const pageNum = ref(1)
 const pageSize = 20
 const loading = ref(false)
 const saving = ref(false)
+const batching = ref(false)
 const showDialog = ref(false)
 const editingId = ref(null)
 const keyword = ref('')
@@ -179,14 +183,22 @@ const deleteTarget = ref(null)
 
 const totalPages = computed(() => Math.ceil(total.value / pageSize) || 1)
 
-const form = reactive({ name: '', province: '', city: '', address: '', rating: 0, ticketPrice: 0, openingHours: '', suggestedDuration: null, summary: '' })
+const form = reactive({ name: '', province: '', city: '', address: '', rating: 0, ticketPrice: 0, openingHours: '', suggestedDuration: null, summary: '', detail: '' })
 const uploading = ref(false)
 const uploadedImages = ref([])
 
+// 管理端 base 为 /admin/，数据里存的 /cultures、/foods、/images 等静态路径需补前缀
+function assetUrl(url) {
+  if (!url || typeof url !== 'string' || !url.startsWith('/')) return url
+  if (!/^\/(cultures|foods|images|icons)\//.test(url)) return url
+  if (url.startsWith(import.meta.env.BASE_URL)) return url
+  return import.meta.env.BASE_URL.replace(/\/$/, '') + url
+}
+
 function getImageUrl(row) {
-  if (row.images && Array.isArray(row.images) && row.images.length) return row.images[0]
+  if (row.images && Array.isArray(row.images) && row.images.length) return assetUrl(row.images[0])
   if (typeof row.images === 'string' && row.images) {
-    try { const arr = JSON.parse(row.images); return arr?.[0] || null } catch { return null }
+    try { const arr = JSON.parse(row.images); return arr?.length ? assetUrl(arr[0]) : null } catch { return null }
   }
   return null
 }
@@ -202,18 +214,29 @@ async function fetchSpots() {
   } catch (e) { /* ignore */ } finally { loading.value = false }
 }
 
+async function batchGenerateDetail() {
+  if (batching.value) return
+  batching.value = true
+  try {
+    const res = await request.post('/admin/content/spot/generate-missing')
+    alert(`已补全 ${res.data ?? 0} 条景点详细介绍`)
+    fetchSpots()
+  } catch (e) { alert(e?.response?.data?.message || e?.message || '补全失败，请稍后重试') }
+  finally { batching.value = false }
+}
+
 function openDialog() { resetForm(); showDialog.value = true }
 function resetForm() {
   editingId.value = null
-  Object.assign(form, { name: '', province: '', city: '', address: '', rating: 0, ticketPrice: 0, openingHours: '', suggestedDuration: null, summary: '' })
+  Object.assign(form, { name: '', province: '', city: '', address: '', rating: 0, ticketPrice: 0, openingHours: '', suggestedDuration: null, summary: '', detail: '' })
   uploadedImages.value = []
 }
 
 function editSpot(row) {
   editingId.value = row.id
-  Object.assign(form, { name: row.name || '', province: row.province || '', city: row.city || '', address: row.address || '', rating: row.rating || 0, ticketPrice: row.ticketPrice ?? 0, openingHours: row.openingHours || '', suggestedDuration: row.suggestedDuration, summary: row.summary || '' })
-  if (row.images && Array.isArray(row.images)) uploadedImages.value = [...row.images]
-  else if (typeof row.images === 'string' && row.images) { try { uploadedImages.value = JSON.parse(row.images) } catch { uploadedImages.value = [] } }
+  Object.assign(form, { name: row.name || '', province: row.province || '', city: row.city || '', address: row.address || '', rating: row.rating || 0, ticketPrice: row.ticketPrice ?? 0, openingHours: row.openingHours || '', suggestedDuration: row.suggestedDuration, summary: row.summary || '', detail: row.detail || '' })
+  if (row.images && Array.isArray(row.images)) uploadedImages.value = row.images.map(assetUrl)
+  else if (typeof row.images === 'string' && row.images) { try { uploadedImages.value = JSON.parse(row.images).map(assetUrl) } catch { uploadedImages.value = [] } }
   else uploadedImages.value = []
   showDialog.value = true
 }
@@ -264,16 +287,28 @@ onMounted(() => fetchSpots())
 .page-title { font-family: var(--font-display); font-size: 32px; color: #1A1614; margin: 0 0 6px; position: relative; display: inline-block; }
 .page-title::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 48px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
 .page-subtitle { display: block; font-family: var(--font-body); font-size: 15px; color: #8A8580; margin-top: 10px; }
-.btn-add { padding: 10px 22px; border-radius: 10px; border: none; background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; transition: background 0.2s; }
-.btn-add:hover { background: #2a2520; }
+.btn-add { padding: 10px 22px; border-radius: 10px; border: none; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; transition: background 0.2s; }
+.btn-add:hover { background: linear-gradient(135deg, #B9472F, #A63C27); }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.btn-ai-batch {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 18px; border-radius: 10px;
+  border: 1px solid rgba(200,85,61,.32);
+  background: linear-gradient(135deg, rgba(200,85,61,.10), rgba(242,143,59,.06));
+  color: var(--primary); font-family: var(--font-body); font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: all .2s ease;
+}
+.btn-ai-batch:hover { border-color: var(--primary); background: rgba(200,85,61,.16); box-shadow: 0 4px 14px rgba(200,85,61,.12); transform: translateY(-1px); }
+.btn-ai-batch:disabled { opacity: .6; cursor: wait; transform: none; box-shadow: none; }
+.ai-spark { font-size: 15px; line-height: 1; }
 
 .filter-bar { display: flex; gap: 12px; margin-bottom: 20px; animation: revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both; }
 .search-box { display: flex; align-items: center; gap: 8px; flex: 1; background: #fff; border: 1px solid rgba(0,0,0,0.08); border-radius: 10px; padding: 10px 14px; }
 .search-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(200,85,61,0.08); }
 .search-box svg { color: #8A8580; flex-shrink: 0; }
 .search-box input { flex: 1; border: none; outline: none; font-family: var(--font-body); font-size: 14px; color: #1A1614; background: transparent; }
-.btn-search { padding: 10px 22px; border-radius: 10px; border: none; background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-search:hover { background: #2a2520; }
+.btn-search { padding: 10px 22px; border-radius: 10px; border: none; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
+.btn-search:hover { background: linear-gradient(135deg, #B9472F, #A63C27); }
 
 .table-wrapper { background: #fff; border-radius: 14px; border: 1px solid rgba(0,0,0,0.04); overflow-x: auto; animation: revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both; }
 .data-table { width: 100%; border-collapse: collapse; min-width: 800px; }
@@ -284,13 +319,13 @@ onMounted(() => fetchSpots())
 .spot-name { font-weight: 600; }
 .thumb-img { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; }
 .text-muted { color: #A8A29E; }
-.rating-badge { display: inline-flex; align-items: center; gap: 3px; background: #1A1614; color: #fff; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; }
+.rating-badge { display: inline-flex; align-items: center; gap: 3px; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; }
 .star-icon { color: #F28F3B; }
 .price-tag { font-weight: 600; color: var(--primary); }
 .empty-row { text-align: center; padding: 48px; color: #8A8580; }
 .action-btns { display: flex; gap: 6px; }
 .action-btn { padding: 5px 10px; border-radius: 6px; font-family: var(--font-body); font-size: 12px; border: 1px solid rgba(0,0,0,0.08); background: #fff; cursor: pointer; transition: all 0.2s; }
-.action-btn.edit:hover { background: #1A1614; border-color: #1A1614; color: #fff; }
+.action-btn.edit:hover { background: rgba(200,85,61,.10); border-color: var(--primary); color: var(--primary); }
 .action-btn.del { color: #C8553D; border-color: rgba(200,85,61,0.2); }
 .action-btn.del:hover { background: #C8553D; color: #fff; }
 
@@ -329,8 +364,8 @@ onMounted(() => fetchSpots())
 .upload-hint { display: block; margin-top: 8px; font-size: 12px; color: #999; }
 
 .btn-cancel { padding: 10px 22px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.12); background: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-submit:hover { background: #2a2520; }
+.btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
+.btn-submit:hover { background: linear-gradient(135deg, #B9472F, #A63C27); }
 .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-submit.danger { background: #E63946; }
 .btn-submit.danger:hover { background: #c62828; }

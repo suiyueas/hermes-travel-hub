@@ -90,7 +90,13 @@
             <el-dropdown trigger="click">
               <span class="user-dropdown">
                 <div class="user-avatar">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <img
+                    v-if="userStore.userInfo?.avatar"
+                    :src="userStore.userInfo.avatar"
+                    alt="我的头像"
+                    class="avatar-img"
+                  />
+                  <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                     <circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
                   </svg>
                 </div>
@@ -191,15 +197,16 @@ const navItems = [
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'
   },
   {
-    path: '/profile',
-    label: '我的', i18nKey: 'nav.mine',
-    icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></svg>'
+    path: '/leaderboard',
+    label: '榜单', i18nKey: 'nav.leaderboard',
+    simple: false,
+    icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3"/></svg>'
   }
 ]
 
 const hotTags = ['三亚', '云南', '故宫', '火锅']
 
-// 长辈模式只保留首页 / 探索 / 行程 / 我的，减少选择负担
+// 长辈模式只保留首页 / 探索 / 行程，减少选择负担
 const visibleNavItems = computed(() => elderMode.value ? navItems.filter(item => item.simple !== false) : navItems)
 
 function isActive(path) {
@@ -591,6 +598,9 @@ body {
   color: #fff;
 }
 .user-avatar svg { width: 16px; height: 16px; }
+.user-avatar .avatar-img {
+  width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block;
+}
 .username {
   font-family: var(--font-body);
   font-size: 14px;

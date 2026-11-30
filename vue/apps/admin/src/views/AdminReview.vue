@@ -77,7 +77,7 @@
                 <div v-if="r.title" class="review-title-sm">{{ r.title }}</div>
                 <div class="review-text">{{ r.content }}</div>
                 <div v-if="r.images" class="review-imgs">
-                  <img v-for="(img, idx) in parseImages(r.images)" :key="idx" :src="img" class="thumb" />
+                  <img v-for="(img, idx) in parseImages(r.images)" :key="idx" :src="assetUrl(img)" class="thumb" @error="onImgError" />
                 </div>
               </div>
             </td>
@@ -270,6 +270,17 @@ const parseImages = (images) => {
   try { return JSON.parse(images) } catch { return images.split(',').filter(Boolean) }
 }
 
+// 管理端 base 为 /admin/，数据里的 /images、/cultures 等静态路径需要补前缀
+const assetUrl = (url) => {
+  if (!url || typeof url !== 'string' || !url.startsWith('/')) return url
+  if (!/^\/(images|cultures|foods|icons)\//.test(url)) return url
+  if (url.startsWith(import.meta.env.BASE_URL)) return url
+  return import.meta.env.BASE_URL.replace(/\/$/, '') + url
+}
+
+// 历史假数据（如 example.com）加载失败时直接隐藏，避免出现破图占位
+const onImgError = (e) => { e.target.style.display = 'none' }
+
 const formatDate = (d) => {
   if (!d) return ''
   const dt = new Date(d)
@@ -458,10 +469,10 @@ onMounted(() => {
 }
 .btn-search {
   padding: 10px 22px; border-radius: 10px; border: none;
-  background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer;
+  background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer;
   transition: background 0.2s;
 }
-.btn-search:hover { background: #2a2520; }
+.btn-search:hover { background: linear-gradient(135deg, #B9472F, #A63C27); }
 
 /* 表格 */
 .table-wrapper { background: #fff; border-radius: 14px; border: 1px solid rgba(0,0,0,0.04); overflow-x: auto; animation: revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both; }
@@ -531,8 +542,8 @@ onMounted(() => {
 .ctx-label { color: #8A8580; flex-shrink: 0; }
 .ctx-text { color: #4A4540; }
 .btn-cancel { padding: 10px 22px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.12); background: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-submit:hover { background: #2a2520; }
+.btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
+.btn-submit:hover { background: linear-gradient(135deg, #B9472F, #A63C27); }
 .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-submit.danger { background: #E63946; }
 .btn-submit.danger:hover { background: #c62828; }

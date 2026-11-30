@@ -99,7 +99,8 @@
 
     <!-- ====== 避开人潮入口 ====== -->
     <div class="quick-entries">
-      <button class="quick-entry" @click="router.push({ path: '/spots', query: { avoidCrowd: '1' } })">
+     <div class="quick-entries-inner">
+      <button class="quick-entry" @click="router.push('/avoid-crowd')">
         <span class="quick-entry-icon">🌿</span>
         <span class="quick-entry-text">
           <strong>{{ t('home.avoidCrowd') }}</strong>
@@ -107,7 +108,7 @@
         </span>
         <span class="quick-entry-arrow">→</span>
       </button>
-      <button class="quick-entry" @click="router.push({ path: '/spots', query: { nearby: '1' } })">
+      <button class="quick-entry" @click="router.push('/nearby')">
         <span class="quick-entry-icon">📍</span>
         <span class="quick-entry-text">
           <strong>{{ t('home.nearby') }}</strong>
@@ -123,6 +124,7 @@
         </span>
         <span class="quick-entry-arrow">→</span>
       </button>
+     </div>
     </div>
 
     <!-- ====== 热门景点推荐 ====== -->
@@ -176,7 +178,9 @@
         </div>
       </div>
       <div class="leaderboard-wrap">
-        <LeaderboardPanel :limit="8" />
+        <div class="leaderboard-inner">
+          <LeaderboardPanel :limit="8" />
+        </div>
       </div>
     </section>
 
@@ -903,6 +907,7 @@ async function submitFeedback(reason) {
 .module-leaderboard .leaderboard-wrap { background: #FAF8F5; border-radius: 18px; padding: 20px; }
 
 .quick-entries { padding: 24px 24px 0; }
+.quick-entries-inner, .leaderboard-inner { max-width: 1200px; margin: 0 auto; }
 .quick-entry { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 16px 20px; border: 1px solid rgba(42,157,143,.2); border-radius: 16px; background: linear-gradient(135deg, #eef7f4, #f7fbf9); cursor: pointer; transition: transform .2s, box-shadow .2s; }
 .quick-entry:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(42,157,143,.12); }
 .quick-entry-icon { font-size: 26px; }

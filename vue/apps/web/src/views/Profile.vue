@@ -760,8 +760,8 @@ async function handleAvatarFile(event) {
     if (!url) throw new Error('上传失败')
     await updateProfile({ avatar: url })
     form.avatar = url
-    userStore.userInfo = { ...userStore.userInfo, avatar: url }
-    localStorage.setItem('web.userInfo', JSON.stringify(userStore.userInfo))
+    // 统一走 store action，顶部导航头像与本地缓存同步更新
+    userStore.updateAvatar(url)
     ElMessage.success('头像已更新')
   } catch (e) {
     ElMessage.error('头像更新失败，请稍后重试')

@@ -6,6 +6,7 @@
         <span class="page-subtitle">共 {{ total }} 条美食</span>
       </div>
       <div class="header-right">
+        <button class="btn-ai-batch" :disabled="batching" @click="batchGenerateDetail"><span class="ai-spark">✦</span>{{ batching ? '补全中...' : 'AI 补全介绍' }}</button>
         <button class="btn-add" @click="openDialog()">+ 新增美食</button>
       </div>
     </div>
@@ -50,6 +51,7 @@
           <div class="form-group"><label>城市</label><input v-model="form.city" placeholder="如：杭州" /></div>
           <div class="form-group"><label>图片上传</label><div class="image-upload-area"><div v-for="(img, idx) in uploadedImages" :key="idx" class="image-preview"><img :src="img" /><button class="remove-img-btn" @click="removeImage(idx)">×</button></div><label v-if="uploadedImages.length < 5" class="upload-btn"><input type="file" accept="image/*" hidden @change="handleFileSelect" /><span>+</span></label></div><span v-if="uploading" class="upload-hint">上传中...</span></div>
           <div class="form-group"><label>简介</label><textarea v-model="form.summary" rows="3" placeholder="美食简介..." maxlength="500"></textarea></div>
+          <DetailSectionEditor v-model="form.detail" type="food" :id="editingId" />
         </div>
         <div class="modal-footer"><button class="btn-cancel" @click="showDialog = false">取消</button><button class="btn-submit" @click="handleSave" :disabled="saving">{{ saving ? '保存中...' : editingId ? '保存修改' : '发布美食' }}</button></div>
       </div>
@@ -64,22 +66,39 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import request from '@tourist/api/request'
+import DetailSectionEditor from '../components/DetailSectionEditor.vue'
 const foods = ref([]); const total = ref(0); const pageNum = ref(1); const pageSize = 20; const loading = ref(false)
-const saving = ref(false); const showDialog = ref(false); const editingId = ref(null); const keyword = ref(''); const deleteTarget = ref(null)
+const saving = ref(false); const batching = ref(false); const showDialog = ref(false); const editingId = ref(null); const keyword = ref(''); const deleteTarget = ref(null)
 const totalPages = computed(() => Math.ceil(total.value / pageSize) || 1)
-const form = reactive({ name: '', city: '', summary: '' })
+const form = reactive({ name: '', city: '', summary: '', detail: '' })
 const uploading = ref(false); const uploadedImages = ref([])
 
+function assetUrl(url) {
+  if (!url || typeof url !== 'string' || !url.startsWith('/')) return url
+  if (!/^\/(cultures|foods|images|icons)\//.test(url)) return url
+  if (url.startsWith(import.meta.env.BASE_URL)) return url
+  return import.meta.env.BASE_URL.replace(/\/$/, '') + url
+}
 function getImageUrl(row) {
-  if (row.images && Array.isArray(row.images) && row.images.length) return row.images[0]
-  if (typeof row.images === 'string' && row.images) { try { const arr = JSON.parse(row.images); return arr?.[0] || null } catch { return null } }
+  if (row.images && Array.isArray(row.images) && row.images.length) return assetUrl(row.images[0])
+  if (typeof row.images === 'string' && row.images) { try { const arr = JSON.parse(row.images); return arr?.length ? assetUrl(arr[0]) : null } catch { return null } }
   return null
 }
 const search = () => { pageNum.value = 1; fetchFoods() }
 async function fetchFoods() { loading.value = true; try { const res = await request.get('/admin/foods', { params: { pageNum: pageNum.value, pageSize, keyword: keyword.value || undefined } }); foods.value = res.data?.rows || []; total.value = res.data?.total || 0 } catch {} finally { loading.value = false } }
+async function batchGenerateDetail() {
+  if (batching.value) return
+  batching.value = true
+  try {
+    const res = await request.post('/admin/content/food/generate-missing')
+    alert(`已补全 ${res.data ?? 0} 条美食详细介绍`)
+    fetchFoods()
+  } catch (e) { alert(e?.response?.data?.message || e?.message || '补全失败，请稍后重试') }
+  finally { batching.value = false }
+}
 function openDialog() { resetForm(); showDialog.value = true }
-function resetForm() { editingId.value = null; Object.assign(form, { name: '', city: '', summary: '' }); uploadedImages.value = [] }
-function editItem(row) { editingId.value = row.id; Object.assign(form, { name: row.name || '', city: row.city || '', summary: row.summary || '' }); uploadedImages.value = Array.isArray(row.images) ? [...row.images] : typeof row.images === 'string' ? (() => { try { return JSON.parse(row.images) } catch { return [] } })() : []; showDialog.value = true }
+function resetForm() { editingId.value = null; Object.assign(form, { name: '', city: '', summary: '', detail: '' }); uploadedImages.value = [] }
+function editItem(row) { editingId.value = row.id; Object.assign(form, { name: row.name || '', city: row.city || '', summary: row.summary || '', detail: row.detail || '' }); uploadedImages.value = Array.isArray(row.images) ? row.images.map(assetUrl) : typeof row.images === 'string' ? (() => { try { return JSON.parse(row.images).map(assetUrl) } catch { return [] } })() : []; showDialog.value = true }
 async function handleFileSelect(e) { const file = e.target.files?.[0]; if (!file) return; e.target.value = ''; if (!file.type.startsWith('image/')) return alert('只能上传图片'); if (file.size > 5*1024*1024) return alert('图片不超过5MB'); uploading.value = true; try { const fd = new FormData(); fd.append('file', file); const res = await request.post('/upload/image', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); if (res.data?.url) uploadedImages.value.push(res.data.url) } catch { alert('上传失败') } finally { uploading.value = false } }
 function removeImage(idx) { uploadedImages.value.splice(idx, 1) }
 async function handleSave() { if (!form.name.trim()) return alert('请输入美食名称'); saving.value = true; try { const data = { ...form, images: uploadedImages.value.length > 0 ? JSON.stringify(uploadedImages.value) : null }; if (editingId.value) { await request.put('/admin/foods/' + editingId.value, data) } else { await request.post('/admin/foods', data) }; showDialog.value = false; fetchFoods() } catch { alert('保存失败') } finally { saving.value = false } }
@@ -95,15 +114,27 @@ onMounted(() => fetchFoods())
 .page-title { font-family: var(--font-display); font-size: 32px; color: #1A1614; margin: 0 0 6px; position: relative; display: inline-block; }
 .page-title::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 48px; height: 3px; border-radius: 2px; background: linear-gradient(90deg,var(--primary),var(--accent)); }
 .page-subtitle { display: block; font-family: var(--font-body); font-size: 15px; color: #8A8580; margin-top: 10px; }
-.btn-add { padding: 10px 22px; border-radius: 10px; border: none; background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; transition: background 0.2s; }
-.btn-add:hover { background: #2a2520; }
+.btn-add { padding: 10px 22px; border-radius: 10px; border: none; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; transition: background 0.2s; }
+.btn-add:hover { background: linear-gradient(135deg, #B9472F, #A63C27); }
+.header-right { display: flex; align-items: center; gap: 12px; }
+.btn-ai-batch {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 18px; border-radius: 10px;
+  border: 1px solid rgba(200,85,61,.32);
+  background: linear-gradient(135deg, rgba(200,85,61,.10), rgba(242,143,59,.06));
+  color: var(--primary); font-family: var(--font-body); font-size: 14px; font-weight: 600;
+  cursor: pointer; transition: all .2s ease;
+}
+.btn-ai-batch:hover { border-color: var(--primary); background: rgba(200,85,61,.16); box-shadow: 0 4px 14px rgba(200,85,61,.12); transform: translateY(-1px); }
+.btn-ai-batch:disabled { opacity: .6; cursor: wait; transform: none; box-shadow: none; }
+.ai-spark { font-size: 15px; line-height: 1; }
 .filter-bar { display: flex; gap: 12px; margin-bottom: 20px; animation: revealUp 0.6s cubic-bezier(0.16,1,0.3,1) 0.1s both; }
 .search-box { display: flex; align-items: center; gap: 8px; flex: 1; background: #fff; border: 1px solid rgba(0,0,0,0.08); border-radius: 10px; padding: 10px 14px; }
 .search-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(200,85,61,0.08); }
 .search-box svg { color: #8A8580; flex-shrink: 0; }
 .search-box input { flex: 1; border: none; outline: none; font-family: var(--font-body); font-size: 14px; color: #1A1614; background: transparent; }
-.btn-search { padding: 10px 22px; border-radius: 10px; border: none; background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-search:hover { background: #2a2520; }
+.btn-search { padding: 10px 22px; border-radius: 10px; border: none; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
+.btn-search:hover { background: linear-gradient(135deg, #B9472F, #A63C27); }
 .table-wrapper { background: #fff; border-radius: 14px; border: 1px solid rgba(0,0,0,0.04); overflow-x: auto; animation: revealUp 0.6s cubic-bezier(0.16,1,0.3,1) 0.15s both; }
 .data-table { width: 100%; border-collapse: collapse; min-width: 700px; }
 .data-table th { text-align: left; padding: 14px 16px; font-family: var(--font-body); font-size: 12px; color: #8A8580; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid rgba(0,0,0,0.06); background: #FAF9F7; }
@@ -114,12 +145,12 @@ onMounted(() => fetchFoods())
 .thumb-img { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; }
 .text-muted { color: #A8A29E; }
 .summary-cell { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rating-badge { display: inline-flex; align-items: center; gap: 3px; background: #1A1614; color: #fff; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; }
+.rating-badge { display: inline-flex; align-items: center; gap: 3px; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 6px; }
 .star-icon { color: #F28F3B; }
 .empty-row { text-align: center; padding: 48px; color: #8A8580; }
 .action-btns { display: flex; gap: 6px; }
 .action-btn { padding: 5px 10px; border-radius: 6px; font-family: var(--font-body); font-size: 12px; border: 1px solid rgba(0,0,0,0.08); background: #fff; cursor: pointer; transition: all 0.2s; }
-.action-btn.edit:hover { background: #1A1614; border-color: #1A1614; color: #fff; }
+.action-btn.edit:hover { background: rgba(200,85,61,.10); border-color: var(--primary); color: var(--primary); }
 .action-btn.del { color: #C8553D; border-color: rgba(200,85,61,0.2); }
 .action-btn.del:hover { background: #C8553D; color: #fff; }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 24px; }
@@ -151,8 +182,8 @@ onMounted(() => fetchFoods())
 .upload-btn span { font-size: 28px; color: #ccc; }
 .upload-hint { display: block; margin-top: 8px; font-size: 12px; color: #999; }
 .btn-cancel { padding: 10px 22px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.12); background: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: #1A1614; color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
-.btn-submit:hover { background: #2a2520; }
+.btn-submit { padding: 10px 22px; border-radius: 10px; border: none; background: linear-gradient(135deg, #C8553D, #B9472F); color: #fff; font-family: var(--font-body); font-size: 14px; cursor: pointer; }
+.btn-submit:hover { background: linear-gradient(135deg, #B9472F, #A63C27); }
 .btn-submit:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-submit.danger { background: #E63946; }
 .btn-submit.danger:hover { background: #c62828; }

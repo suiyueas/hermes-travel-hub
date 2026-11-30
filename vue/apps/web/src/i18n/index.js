@@ -5,7 +5,7 @@ const messages = {
   zh: {
     nav: {
       home: '首页', guide: 'AI 导游', explore: '探索', trips: '行程',
-      community: '社区', mine: '我的', search: '搜索景点、美食、游记...',
+      community: '社区', leaderboard: '榜单', mine: '我的', search: '搜索景点、美食、游记...',
       login: '登录', register: '注册', elder: '长辈模式', normal: '标准模式',
       skip: '跳到主要内容'
     },
@@ -52,7 +52,7 @@ const messages = {
   en: {
     nav: {
       home: 'Home', guide: 'AI Guide', explore: 'Explore', trips: 'Trips',
-      community: 'Community', mine: 'Me', search: 'Search spots, food, travel notes...',
+      community: 'Community', leaderboard: 'Rankings', mine: 'Me', search: 'Search spots, food, travel notes...',
       login: 'Log in', register: 'Sign up', elder: 'Senior mode', normal: 'Standard mode',
       skip: 'Skip to main content'
     },
