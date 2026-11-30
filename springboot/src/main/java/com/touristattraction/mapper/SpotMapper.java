@@ -4,6 +4,7 @@ import com.touristattraction.entity.Spot;
 import com.touristattraction.entity.dto.SpotQueryDTO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -14,6 +15,10 @@ import java.util.List;
 public interface SpotMapper {
 
     Spot findById(@Param("id") Long id);
+
+    /** 查询尚无结构化详细介绍的景点 ID（用于批量补全） */
+    @Select("SELECT id FROM spots WHERE detail IS NULL OR detail = '' ORDER BY id LIMIT #{limit}")
+    List<Long> findIdsWithoutDetail(@Param("limit") int limit);
 
     List<Spot> findByCondition(SpotQueryDTO query);
 

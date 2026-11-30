@@ -6,6 +6,7 @@ import com.touristattraction.entity.vo.FoodVO;
 import com.touristattraction.mapper.FoodMapper;
 import com.touristattraction.service.FoodService;
 import com.touristattraction.service.RagService;
+import com.touristattraction.service.ContentDetailService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.Result;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +23,7 @@ public class AdminFoodController {
     private final FoodMapper foodMapper;
     private final FoodService foodService;
     private final RagService ragService;
+    private final ContentDetailService contentDetailService;
 
     @GetMapping
     public Result<PageResult<FoodVO>> listFoods(FoodQueryDTO query) {
@@ -39,6 +41,7 @@ public class AdminFoodController {
     public Result<Food> updateFood(@PathVariable Long id, @RequestBody Food food) {
         food.setId(id);
         foodMapper.update(food);
+        contentDetailService.evictCache("food", id);
         ragService.syncEntity("food", id);
         return Result.success(foodMapper.findById(id));
     }

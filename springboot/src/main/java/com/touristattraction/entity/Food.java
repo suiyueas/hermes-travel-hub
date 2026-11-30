@@ -17,6 +17,8 @@ public class Food {
     private String tags;             // JSON 数组（非遗美食、网红打卡等）
     private String city;
     private String summary;
+    /** 结构化详细介绍：[{title, body}] JSON */
+    private String detail;
     private BigDecimal rating;       // 平均评分
     private Integer reviewCount;     // 评价数
     private String images;           // JSON 数组

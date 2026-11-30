@@ -22,7 +22,9 @@ public class Culture {
     private Integer views;           // 浏览量
     private Integer favoritesCount;  // 收藏数
     private Integer experienceCount; // 体验人次
-    private String content;          // 图文内容
+    private String content;          // 图文内容（文化故事）
+    /** 结构化详细介绍：[{title, body}] JSON */
+    private String detail;
     private BigDecimal rating;       // 平均评分
     private Integer reviewCount;     // 评价数
     private String images;           // JSON 数组

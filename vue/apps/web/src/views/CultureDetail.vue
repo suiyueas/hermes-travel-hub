@@ -39,6 +39,12 @@
         </div>
         <div class="hero-overlay" />
 
+        <div class="hero-title-block">
+          <span class="hero-kicker">{{ culture.category || '文化遗产' }} · {{ culture.region || '在地文化' }}</span>
+          <h1 class="hero-display">{{ culture.title }}</h1>
+          <p class="hero-tagline">{{ heroTagline }}</p>
+        </div>
+
         <!-- 左上角返回 -->
         <button class="back-btn" @click="goBack" aria-label="返回">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -89,7 +95,7 @@
       <div class="content-wrapper">
         <ReviewSummaryCard content-type="culture" :content-id="cultureId" />
         <!-- 1. 名称、标签与统计 -->
-        <section class="info-card reveal-up">
+        <section class="info-card dossier-card reveal-up">
           <div class="name-section">
             <div class="tags-row">
               <span class="tag">{{ culture.category }}</span>
@@ -142,6 +148,9 @@
             </svg>
           </button>
         </section>
+
+        <!-- 结构化详细介绍 -->
+        <ContentDetailSections :detail="culture.detail" />
 
         <!-- 3. 传承信息 -->
         <section class="info-card reveal-up" v-if="(culture.inheritors && culture.inheritors.length) || relatedSpots.length">
@@ -260,6 +269,7 @@ import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 import CommentSection from '../components/CommentSection.vue'
 import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
+import ContentDetailSections from '../components/ContentDetailSections.vue'
 import { sanitizeHtml } from '../utils/sanitize'
 const { t } = useI18n()
 
@@ -334,6 +344,11 @@ const favoritesCount = ref(0)
 const wantGoCount = ref(0)
 const isWantGo = ref(false)
 const isStoryExpanded = ref(false)
+const heroTagline = computed(() => {
+  const text = String(culture.value?.content || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+  if (!text) return '一段正在被延续的在地记忆'
+  return text.length > 54 ? text.slice(0, 54) + '…' : text
+})
 const cultureReviews = ref([])
 const reviewImages = ref([])
 const previewVisible = ref(false)
@@ -1370,5 +1385,55 @@ async function submitReview() {
   .info-card { padding: 20px; margin-bottom: 12px; }
   .detail-name { font-size: 26px; }
   .bottom-bar { padding: 12px 16px; }
+}
+
+/* ═══ 旅行档案视觉改版 ═══ */
+.culture-detail .hero { height: 70vh; min-height: 460px; max-height: 740px; }
+.culture-detail .hero-overlay {
+  background: linear-gradient(to bottom,
+    rgba(10, 12, 10, .04) 0%, rgba(10, 12, 10, .22) 42%,
+    rgba(10, 12, 10, .7) 76%, rgba(10, 12, 10, .9) 100%) !important;
+}
+.culture-detail .hero-title-block {
+  position: absolute; left: max(24px, calc((100% - 1200px) / 2)); bottom: 94px;
+  z-index: 4; max-width: 760px; color: #fff;
+}
+.culture-detail .hero-kicker {
+  display: inline-block; font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
+  color: rgba(255,255,255,.78); padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.45);
+}
+.culture-detail .hero-display {
+  font-family: var(--font-display, serif); font-size: clamp(40px, 5.4vw, 72px);
+  line-height: 1.06; font-weight: 600; letter-spacing: .03em; margin: 16px 0 12px;
+  text-shadow: 0 2px 24px rgba(0,0,0,.3);
+}
+.culture-detail .hero-tagline { margin: 0; max-width: 560px; font-size: 14px; line-height: 1.7; color: rgba(255,255,255,.84); }
+.culture-detail .content-wrapper { max-width: 1200px; margin-top: 0 !important; }
+.culture-detail .breadcrumb { position: relative; z-index: 4; padding-bottom: 28px; }
+.culture-detail .dossier-card { margin-top: -22px; position: relative; z-index: 3; }
+.culture-detail .info-card {
+  border: 1px solid rgba(31,42,38,.07); border-radius: 20px;
+  box-shadow: 0 10px 36px rgba(31,42,38,.05); padding: 26px 30px;
+}
+.culture-detail .dossier-card {
+  background: #1f2a26; border: none; color: #fff;
+  display: flex; align-items: center; gap: 28px; flex-wrap: wrap; padding: 24px 32px;
+}
+.culture-detail .dossier-card .detail-name, .culture-detail .dossier-card h1 { display: none; }
+.culture-detail .dossier-card .name-section { margin: 0; flex: 1; min-width: 240px; }
+.culture-detail .dossier-card .tag { background: rgba(255,255,255,.12); color: #fff; border-color: transparent; }
+.culture-detail .dossier-card .stat-item { color: rgba(255,255,255,.78); }
+.culture-detail .dossier-card .location-info {
+  width: 100%; border-top: 1px solid rgba(255,255,255,.14); padding-top: 14px;
+  color: rgba(255,255,255,.72); font-size: 13px;
+}
+.culture-detail .story-card { border-left: 3px solid #E76F51; }
+.culture-detail .story-content :deep(p) { font-family: var(--font-display, serif); font-size: 17px; line-height: 1.95; color: #403a34; }
+@media (max-width: 768px) {
+  .culture-detail .hero { height: 56vh; min-height: 380px; }
+  .culture-detail .hero-title-block { left: 20px; right: 20px; bottom: 86px; }
+  .culture-detail .hero-display { font-size: 38px; }
+  .culture-detail .info-card { padding: 20px; }
+  .culture-detail .dossier-card { padding: 20px; gap: 16px; }
 }
 </style>

@@ -25,6 +25,8 @@ public class CultureVO {
     private BigDecimal rating;             // 平均评分
     private Integer reviewCount;           // 评价数
     private String content;
+    /** 结构化详细介绍 JSON：[{title, body}] */
+    private String detail;
     private List<String> images;           // 已解析为 List
     private List<Long> relatedSpots;       // 已解析为 List
     private List<Object> timeline;         // 时间线

@@ -6,6 +6,7 @@ import com.touristattraction.entity.vo.CultureVO;
 import com.touristattraction.mapper.CultureMapper;
 import com.touristattraction.service.CultureService;
 import com.touristattraction.service.RagService;
+import com.touristattraction.service.ContentDetailService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.Result;
 import com.touristattraction.system.utils.HtmlSanitizer;
@@ -23,6 +24,7 @@ public class AdminCultureController {
     private final CultureMapper cultureMapper;
     private final CultureService cultureService;
     private final RagService ragService;
+    private final ContentDetailService contentDetailService;
 
     @GetMapping
     public Result<PageResult<CultureVO>> listCultures(CultureQueryDTO query) {
@@ -42,6 +44,7 @@ public class AdminCultureController {
         culture.setId(id);
         culture.setContent(HtmlSanitizer.rich(culture.getContent()));
         cultureMapper.update(culture);
+        contentDetailService.evictCache("culture", id);
         ragService.syncEntity("culture", id);
         return Result.success(cultureMapper.findById(id));
     }

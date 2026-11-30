@@ -9,6 +9,7 @@
         <result property="tags" column="tags"/>
         <result property="city" column="city"/>
         <result property="summary" column="summary"/>
+        <result property="detail" column="detail"/>
         <result property="rating" column="rating"/>
         <result property="reviewCount" column="review_count"/>
         <result property="images" column="images"/>
@@ -18,7 +19,7 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        id, name, category, tags, city, summary, images, related_spots, created_at, updated_at
+        id, name, category, tags, city, summary, detail, rating, review_count, images, related_spots, created_at, updated_at
     </sql>
 
     <select id="findById" resultMap="BaseResultMap">
@@ -90,8 +91,8 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO foods (name, city, summary, images, related_spots, created_at, updated_at)
-        VALUES (#{name}, #{city}, #{summary}, #{images}, #{relatedSpots}, NOW(), NOW())
+        INSERT INTO foods (name, city, summary, detail, images, related_spots, created_at, updated_at)
+        VALUES (#{name}, #{city}, #{summary}, #{detail}, #{images}, #{relatedSpots}, NOW(), NOW())
     </insert>
 
     <update id="update">
@@ -100,6 +101,7 @@
             <if test="name != null">name = #{name},</if>
             <if test="city != null">city = #{city},</if>
             <if test="summary != null">summary = #{summary},</if>
+            <if test="detail != null">detail = #{detail},</if>
             <if test="images != null">images = #{images},</if>
             <if test="relatedSpots != null">related_spots = #{relatedSpots},</if>
             updated_at = NOW()

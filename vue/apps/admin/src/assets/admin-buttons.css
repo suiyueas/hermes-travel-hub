@@ -1,0 +1,28 @@
+/* 管理端按钮统一质感：轻微阴影 + 悬浮反馈。
+   各页面自身定义颜色/渐变，这里只补充不冲突的交互属性。 */
+.btn-add,
+.btn-search,
+.btn-submit,
+.btn-primary,
+.btn-ai-batch {
+  box-shadow: 0 2px 8px rgba(200, 85, 61, .16);
+  transition: transform .18s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease;
+}
+
+.btn-add:hover,
+.btn-search:hover,
+.btn-submit:hover,
+.btn-primary:hover,
+.btn-ai-batch:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(200, 85, 61, .22);
+}
+
+.btn-add:active,
+.btn-search:active,
+.btn-submit:active,
+.btn-primary:active,
+.btn-ai-batch:active {
+  transform: translateY(0);
+  box-shadow: 0 1px 4px rgba(200, 85, 61, .16);
+}

@@ -26,6 +26,8 @@ public class SpotVO {
     private BigDecimal ticketPrice;
     private List<String> images;
     private String summary;
+    /** 结构化详细介绍 JSON：[{title, body}] */
+    private String detail;
     private Integer suggestedDuration;
     private Integer seasonalWeight;
     private LocalDateTime createdAt;

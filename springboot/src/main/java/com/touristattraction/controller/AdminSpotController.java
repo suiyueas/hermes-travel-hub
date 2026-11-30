@@ -6,6 +6,7 @@ import com.touristattraction.entity.vo.SpotVO;
 import com.touristattraction.mapper.SpotMapper;
 import com.touristattraction.service.SpotService;
 import com.touristattraction.service.RagService;
+import com.touristattraction.service.ContentDetailService;
 import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.Result;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ public class AdminSpotController {
     private final SpotMapper spotMapper;
     private final SpotService spotService;
     private final RagService ragService;
+    private final ContentDetailService contentDetailService;
 
     @GetMapping
     public Result<PageResult<SpotVO>> listSpots(SpotQueryDTO query) {
@@ -42,6 +44,7 @@ public class AdminSpotController {
     public Result<Spot> updateSpot(@PathVariable Long id, @RequestBody Spot spot) {
         spot.setId(id);
         spotMapper.update(spot);
+        contentDetailService.evictCache("spot", id);
         ragService.syncEntity("spot", id);
         return Result.success(spotMapper.findById(id));
     }

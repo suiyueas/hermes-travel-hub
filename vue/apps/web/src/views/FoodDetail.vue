@@ -42,6 +42,12 @@
         <!-- 渐变遮罩 -->
         <div class="hero-overlay" />
 
+        <div class="hero-title-block">
+          <span class="hero-kicker">{{ food.category || '当地美食' }} · {{ food.city }}</span>
+          <h1 class="hero-display">{{ food.name }}</h1>
+          <p class="hero-tagline">{{ heroTagline }}</p>
+        </div>
+
         <!-- 左上角返回按钮 -->
         <button class="back-btn" @click="goBack" aria-label="返回">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -100,7 +106,7 @@
       <div class="content-wrapper">
         <ReviewSummaryCard content-type="food" :content-id="foodId" />
         <!-- 1. 名称 & 标签区 -->
-        <section class="info-card reveal-up">
+        <section class="info-card dossier-card reveal-up">
           <div class="name-section">
             <h1 class="food-name">{{ food.name }}</h1>
             <div class="rating-price">
@@ -137,6 +143,9 @@
             </svg>
           </button>
         </section>
+
+        <!-- 结构化详细介绍 -->
+        <ContentDetailSections :detail="food.detail" />
 
         <!-- 3. 关联景点 -->
         <section class="info-card reveal-up" style="animation-delay: 0.15s" v-if="relatedSpots.length">
@@ -285,6 +294,7 @@ import { checkFavoriteItem, addFavoriteItem, removeFavoriteItem } from '@tourist
 import { getContentReviews, addContentReview, reportReview } from '@tourist/api/review'
 import { getContentStats } from '@tourist/api/stats'
 import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
+import ContentDetailSections from '../components/ContentDetailSections.vue'
 import { useUserStore } from '../stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ReviewImageUploader from '../components/ReviewImageUploader.vue'
@@ -344,6 +354,11 @@ const relatedSpots = ref([])
 const isFavorited = ref(false)
 const loading = ref(false)
 const isStoryExpanded = ref(false)
+const heroTagline = computed(() => {
+  const text = String(food.value?.summary || '').replace(/\s+/g, ' ').trim()
+  if (!text) return '一口尝到当地人的生活'
+  return text.length > 54 ? text.slice(0, 54) + '…' : text
+})
 const activeReviewTab = ref('hot')
 const reviews = ref([])
 const reviewImages = ref([])
@@ -1329,5 +1344,55 @@ async function handleReviewLike(review) {
   background: var(--c-bg);
   border-color: var(--c-accent);
   color: var(--c-accent);
+}
+
+/* ═══ 旅行档案视觉改版 ═══ */
+.food-detail .hero { height: 68vh; min-height: 440px; max-height: 720px; }
+.food-detail .hero-overlay {
+  background: linear-gradient(to bottom,
+    rgba(10, 12, 10, .04) 0%, rgba(10, 12, 10, .22) 42%,
+    rgba(10, 12, 10, .7) 76%, rgba(10, 12, 10, .9) 100%) !important;
+}
+.food-detail .hero-title-block {
+  position: absolute; left: max(24px, calc((100% - 1200px) / 2)); bottom: 94px;
+  z-index: 4; max-width: 760px; color: #fff;
+}
+.food-detail .hero-kicker {
+  display: inline-block; font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
+  color: rgba(255,255,255,.78); padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,.45);
+}
+.food-detail .hero-display {
+  font-family: var(--font-display, serif); font-size: clamp(40px, 5.4vw, 72px);
+  line-height: 1.06; font-weight: 600; letter-spacing: .03em; margin: 16px 0 12px;
+  text-shadow: 0 2px 24px rgba(0,0,0,.3);
+}
+.food-detail .hero-tagline { margin: 0; max-width: 560px; font-size: 14px; line-height: 1.7; color: rgba(255,255,255,.84); }
+.food-detail .content-wrapper { max-width: 1200px; margin-top: 0 !important; }
+.food-detail .breadcrumb { position: relative; z-index: 4; padding-bottom: 28px; }
+.food-detail .dossier-card { margin-top: -22px; position: relative; z-index: 3; }
+.food-detail .info-card {
+  border: 1px solid rgba(31,42,38,.07); border-radius: 20px;
+  box-shadow: 0 10px 36px rgba(31,42,38,.05); padding: 26px 30px;
+}
+.food-detail .dossier-card {
+  background: #1f2a26; border: none; color: #fff;
+  display: flex; align-items: center; gap: 28px; flex-wrap: wrap; padding: 24px 32px;
+}
+.food-detail .dossier-card .food-name, .food-detail .dossier-card h1 { display: none; }
+.food-detail .dossier-card .name-section { margin: 0; flex: 1; min-width: 220px; }
+.food-detail .dossier-card .price { color: #ffb08a; font-size: 20px; font-weight: 700; }
+.food-detail .dossier-card .tag { background: rgba(255,255,255,.12); color: #fff; border-color: transparent; }
+.food-detail .dossier-card .location-info {
+  width: 100%; border-top: 1px solid rgba(255,255,255,.14); padding-top: 14px;
+  color: rgba(255,255,255,.72); font-size: 13px;
+}
+.food-detail .story-card { border-left: 3px solid #E76F51; }
+.food-detail .story-content p { font-family: var(--font-display, serif); font-size: 17px; line-height: 1.95; color: #403a34; }
+@media (max-width: 768px) {
+  .food-detail .hero { height: 54vh; min-height: 360px; }
+  .food-detail .hero-title-block { left: 20px; right: 20px; bottom: 86px; }
+  .food-detail .hero-display { font-size: 38px; }
+  .food-detail .info-card { padding: 20px; }
+  .food-detail .dossier-card { padding: 20px; gap: 16px; }
 }
 </style>

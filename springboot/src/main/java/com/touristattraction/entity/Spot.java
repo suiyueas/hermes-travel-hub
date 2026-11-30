@@ -32,6 +32,8 @@ public class Spot {
     private BigDecimal ticketPrice;
     private String images;           // JSON 数组
     private String summary;
+    /** 结构化详细介绍：[{title, body}] JSON */
+    private String detail;
     private Integer suggestedDuration; // 建议游玩时长(小时)
     private Integer seasonalWeight;    // 季节推荐权重
     private LocalDateTime createdAt;

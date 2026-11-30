@@ -120,6 +120,9 @@ public class CultureServiceImpl implements CultureService {
         vo.setFavoritesCount(culture.getFavoritesCount() != null ? culture.getFavoritesCount() : 0);
         vo.setExperienceCount(culture.getExperienceCount() != null ? culture.getExperienceCount() : 0);
         vo.setContent(culture.getContent());
+        vo.setDetail(culture.getDetail());
+        vo.setRating(culture.getRating());
+        vo.setReviewCount(culture.getReviewCount());
         vo.setCreatedAt(culture.getCreatedAt());
         // 解析 inheritors JSON
         if (culture.getInheritors() != null && !culture.getInheritors().isEmpty()) {

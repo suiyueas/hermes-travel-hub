@@ -18,6 +18,7 @@
         <result property="ticketPrice" column="ticket_price"/>
         <result property="images" column="images"/>
         <result property="summary" column="summary"/>
+        <result property="detail" column="detail"/>
         <result property="suggestedDuration" column="suggested_duration"/>
         <result property="seasonalWeight" column="seasonal_weight"/>
         <result property="createdAt" column="created_at"/>
@@ -26,7 +27,7 @@
 
     <sql id="Base_Column_List">
         id, name, category, province, city, address, longitude, latitude, tags, rating,
-        review_count, opening_hours, ticket_price, images, summary, suggested_duration,
+        review_count, opening_hours, ticket_price, images, summary, detail, suggested_duration,
         seasonal_weight, created_at, updated_at
     </sql>
 
@@ -141,9 +142,9 @@
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO spots (name, province, city, address, longitude, latitude, tags, rating,
-            opening_hours, ticket_price, images, summary, suggested_duration, seasonal_weight)
+            opening_hours, ticket_price, images, summary, detail, suggested_duration, seasonal_weight)
         VALUES (#{name}, #{province}, #{city}, #{address}, #{longitude}, #{latitude}, #{tags}, #{rating},
-            #{openingHours}, #{ticketPrice}, #{images}, #{summary}, #{suggestedDuration}, #{seasonalWeight})
+            #{openingHours}, #{ticketPrice}, #{images}, #{summary}, #{detail}, #{suggestedDuration}, #{seasonalWeight})
     </insert>
 
     <update id="update">
@@ -158,6 +159,7 @@
             <if test="ticketPrice != null">ticket_price = #{ticketPrice},</if>
             <if test="images != null">images = #{images},</if>
             <if test="summary != null">summary = #{summary},</if>
+            <if test="detail != null">detail = #{detail},</if>
             <if test="suggestedDuration != null">suggested_duration = #{suggestedDuration},</if>
             <if test="tags != null">tags = #{tags},</if>
             <if test="seasonalWeight != null">seasonal_weight = #{seasonalWeight},</if>

@@ -107,6 +107,9 @@ public class FoodServiceImpl implements FoodService {
         vo.setName(food.getName());
         vo.setCity(food.getCity());
         vo.setSummary(food.getSummary());
+        vo.setDetail(food.getDetail());
+        vo.setRating(food.getRating());
+        vo.setReviewCount(food.getReviewCount());
         vo.setCreatedAt(food.getCreatedAt());
         // 解析 images JSON
         if (food.getImages() != null && !food.getImages().isEmpty()) {

@@ -15,6 +15,7 @@
         <result property="favoritesCount" column="favorites_count"/>
         <result property="experienceCount" column="experience_count"/>
         <result property="content" column="content"/>
+        <result property="detail" column="detail"/>
         <result property="rating" column="rating"/>
         <result property="reviewCount" column="review_count"/>
         <result property="images" column="images"/>
@@ -26,7 +27,7 @@
 
     <sql id="Base_Column_List">
         id, title, category, tags, region, era, status, inheritors, views, 
-        favorites_count, experience_count, content, images, related_spots, 
+        favorites_count, experience_count, content, detail, images, related_spots, 
         timeline, created_at, updated_at
     </sql>
 
@@ -117,9 +118,9 @@
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO cultures (title, category, region, era, status, inheritors, 
-            content, images, related_spots, timeline)
+            content, detail, images, related_spots, timeline)
         VALUES (#{title}, #{category}, #{region}, #{era}, #{status}, #{inheritors}, 
-            #{content}, #{images}, #{relatedSpots}, #{timeline})
+            #{content}, #{detail}, #{images}, #{relatedSpots}, #{timeline})
     </insert>
 
     <update id="update">
@@ -132,6 +133,7 @@
             <if test="status != null">status = #{status},</if>
             <if test="inheritors != null">inheritors = #{inheritors},</if>
             <if test="content != null">content = #{content},</if>
+            <if test="detail != null">detail = #{detail},</if>
             <if test="images != null">images = #{images},</if>
             <if test="relatedSpots != null">related_spots = #{relatedSpots},</if>
             <if test="timeline != null">timeline = #{timeline},</if>

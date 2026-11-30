@@ -16,6 +16,8 @@ public class FoodVO {
     private String name;
     private String city;
     private String summary;
+    /** 结构化详细介绍 JSON：[{title, body}] */
+    private String detail;
     private BigDecimal rating;           // 平均评分
     private Integer reviewCount;         // 评价数
     private List<String> images;           // 已解析为 List

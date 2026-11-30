@@ -38,6 +38,13 @@
         </div>
         <div class="hero-overlay" />
 
+        <!-- 图面标题：让首屏直接讲故事，不再是一张空旷的大图 -->
+        <div class="hero-title-block">
+          <span class="hero-kicker">{{ spot.category || '景点' }} · {{ spot.province }}{{ spot.city }}</span>
+          <h1 class="hero-display">{{ spot.name }}</h1>
+          <p class="hero-tagline">{{ heroTagline }}</p>
+        </div>
+
         <!-- 左上角返回 -->
         <button class="back-btn" @click="goBack" aria-label="返回">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -88,7 +95,7 @@
       <div class="content-wrapper">
         <ReviewSummaryCard content-type="spot" :content-id="spotId" />
         <!-- 1. 名称、评分与标签 -->
-        <section class="info-card reveal-up">
+        <section class="info-card dossier-card reveal-up">
           <div class="name-section">
             <h1 class="detail-name">{{ spot.name }}</h1>
             <div class="rating-price">
@@ -134,6 +141,9 @@
             </svg>
           </button>
         </section>
+
+        <!-- 结构化详细介绍 -->
+        <ContentDetailSections :detail="spot.detail" />
 
         <!-- 3. 实用信息 -->
         <section class="info-card reveal-up">
@@ -206,6 +216,7 @@ import { useUserStore } from '../stores/user'
 import { ElMessage } from 'element-plus'
 import ReviewSection from '../components/ReviewSection.vue'
 import ReviewSummaryCard from '../components/ReviewSummaryCard.vue'
+import ContentDetailSections from '../components/ContentDetailSections.vue'
 import { speak, stopSpeaking, speechSynthesisSupported } from '../utils/speech'
 const { t } = useI18n()
 
@@ -307,6 +318,13 @@ const wantGoCount = ref(0)
 const isWantGo = ref(false)
 const isStoryExpanded = ref(false)
 const listeningGuide = ref(false)
+
+// 首屏一句话导语：取简介首句，避免大标题下方空荡
+const heroTagline = computed(() => {
+  const text = String(spot.value?.summary || '').replace(/\s+/g, ' ').trim()
+  if (!text) return '一处值得慢慢走的地方'
+  return text.length > 54 ? text.slice(0, 54) + '…' : text
+})
 
 function toggleGuideSpeech() {
   if (listeningGuide.value) {
@@ -1232,5 +1250,71 @@ async function toggleFavorite() {
   .info-card { padding: 20px; margin-bottom: 12px; }
   .detail-name { font-size: 26px; }
   .bottom-bar { padding: 12px 16px; }
+}
+
+/* ═══ 旅行档案视觉改版（覆盖上方旧样式） ═══ */
+.spot-detail .hero { height: 72vh; min-height: 480px; max-height: 780px; }
+.spot-detail .hero-overlay {
+  background: linear-gradient(to bottom,
+    rgba(10, 14, 13, .04) 0%,
+    rgba(10, 14, 13, .22) 42%,
+    rgba(10, 14, 13, .72) 76%,
+    rgba(10, 14, 13, .9) 100%) !important;
+}
+.spot-detail .hero-title-block {
+  position: absolute; left: max(24px, calc((100% - 1200px) / 2)); bottom: 96px;
+  z-index: 4; max-width: 760px; color: #fff;
+}
+.spot-detail .hero-kicker {
+  display: inline-block; font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
+  color: rgba(255, 255, 255, .78); padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, .45);
+}
+.spot-detail .hero-display {
+  font-family: var(--font-display, serif); font-size: clamp(40px, 5.4vw, 72px);
+  line-height: 1.06; font-weight: 600; letter-spacing: .03em;
+  margin: 16px 0 12px; text-shadow: 0 2px 24px rgba(0, 0, 0, .3);
+}
+.spot-detail .hero-tagline {
+  margin: 0; max-width: 560px; font-size: 14px; line-height: 1.7;
+  color: rgba(255, 255, 255, .84);
+}
+.spot-detail .content-wrapper { max-width: 1200px; margin-top: 0 !important; }
+.spot-detail .breadcrumb { position: relative; z-index: 4; padding-bottom: 28px; }
+.spot-detail .dossier-card { margin-top: -22px; position: relative; z-index: 3; }
+.spot-detail .info-card {
+  border: 1px solid rgba(31, 42, 38, .07); border-radius: 20px;
+  box-shadow: 0 10px 36px rgba(31, 42, 38, .05); padding: 26px 30px;
+}
+.spot-detail .dossier-card {
+  background: #1f2a26; border: none; color: #fff;
+  display: flex; align-items: center; gap: 28px; flex-wrap: wrap;
+  padding: 24px 32px;
+}
+.spot-detail .dossier-card .detail-name,
+.spot-detail .dossier-card .name-section h1 { display: none; }
+.spot-detail .dossier-card .name-section { margin: 0; flex: 1; min-width: 240px; }
+.spot-detail .dossier-card .rating-badge { background: #fff; color: #1f2a26; }
+.spot-detail .dossier-card .review-count-inline { color: rgba(255,255,255,.66); }
+.spot-detail .dossier-card .price { color: #ffb08a; font-size: 18px; font-weight: 700; }
+.spot-detail .dossier-card .tag { background: rgba(255,255,255,.12); color: #fff; border-color: transparent; }
+.spot-detail .dossier-card .location-info {
+  width: 100%; border-top: 1px solid rgba(255,255,255,.14); padding-top: 14px;
+  color: rgba(255,255,255,.72); font-size: 13px;
+}
+.spot-detail .card-title {
+  font-family: var(--font-display, serif); font-size: 19px; letter-spacing: .04em;
+}
+.spot-detail .story-card { border-left: 3px solid #E76F51; }
+.spot-detail .story-content p {
+  font-family: var(--font-display, serif); font-size: 17px; line-height: 1.95; color: #403a34;
+}
+.spot-detail .practical-row strong { font-weight: 600; }
+@media (max-width: 768px) {
+  .spot-detail .hero { height: 56vh; min-height: 380px; }
+  .spot-detail .hero-title-block { left: 20px; right: 20px; bottom: 88px; }
+  .spot-detail .hero-display { font-size: 38px; }
+  .spot-detail .info-card { padding: 20px; }
+  .spot-detail .dossier-card { padding: 20px; gap: 16px; }
 }
 </style>

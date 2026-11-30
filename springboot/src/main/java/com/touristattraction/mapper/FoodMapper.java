@@ -4,6 +4,7 @@ import com.touristattraction.entity.Food;
 import com.touristattraction.entity.dto.FoodQueryDTO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -14,6 +15,10 @@ import java.util.List;
 public interface FoodMapper {
 
     Food findById(@Param("id") Long id);
+
+    /** 查询尚无结构化详细介绍的美食 ID（用于批量补全） */
+    @Select("SELECT id FROM foods WHERE detail IS NULL OR detail = '' ORDER BY id LIMIT #{limit}")
+    List<Long> findIdsWithoutDetail(@Param("limit") int limit);
 
     List<Food> findByCondition(FoodQueryDTO query);
 
