@@ -30,26 +30,26 @@
 
     <select id="findTopLevelByTravelogueId" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/> FROM comments
-        WHERE travelogue_id = #{travelogueId} AND parent_id IS NULL AND is_deleted = 0 AND COALESCE(status,1) = 1
+        WHERE travelogue_id = #{travelogueId} AND parent_id IS NULL AND is_deleted = 0 AND (status = 1 OR status IS NULL)
         ORDER BY likes_count DESC, created_at DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <select id="countTopLevelByTravelogueId" resultType="long">
         SELECT COUNT(*) FROM comments
-        WHERE travelogue_id = #{travelogueId} AND parent_id IS NULL AND is_deleted = 0 AND COALESCE(status,1) = 1
+        WHERE travelogue_id = #{travelogueId} AND parent_id IS NULL AND is_deleted = 0 AND (status = 1 OR status IS NULL)
     </select>
 
     <select id="findChildrenByParentId" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/> FROM comments
-        WHERE parent_id = #{parentId} AND is_deleted = 0 AND COALESCE(status,1) = 1
+        WHERE parent_id = #{parentId} AND is_deleted = 0 AND (status = 1 OR status IS NULL)
         ORDER BY created_at ASC
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <select id="countChildrenByParentId" resultType="long">
         SELECT COUNT(*) FROM comments
-        WHERE parent_id = #{parentId} AND is_deleted = 0 AND COALESCE(status,1) = 1
+        WHERE parent_id = #{parentId} AND is_deleted = 0 AND (status = 1 OR status IS NULL)
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
@@ -74,30 +74,30 @@
     </update>
 
     <select id="countByTravelogueId" resultType="long">
-        SELECT COUNT(*) FROM comments WHERE travelogue_id = #{travelogueId} AND is_deleted = 0 AND COALESCE(status,1) = 1
+        SELECT COUNT(*) FROM comments WHERE travelogue_id = #{travelogueId} AND is_deleted = 0 AND (status = 1 OR status IS NULL)
     </select>
 
     <select id="findByUserId" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/> FROM comments
-        WHERE user_id = #{userId} AND is_deleted = 0 AND COALESCE(status,1) = 1
+        WHERE user_id = #{userId} AND is_deleted = 0 AND (status = 1 OR status IS NULL)
         ORDER BY created_at DESC
     </select>
 
     <!-- 文化内容评论查询 -->
     <select id="findTopLevelByCultureId" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/> FROM comments
-        WHERE culture_id = #{cultureId} AND content_type = 'culture' AND parent_id IS NULL AND is_deleted = 0 AND COALESCE(status,1) = 1
+        WHERE culture_id = #{cultureId} AND content_type = 'culture' AND parent_id IS NULL AND is_deleted = 0 AND (status = 1 OR status IS NULL)
         ORDER BY likes_count DESC, created_at DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
     <select id="countTopLevelByCultureId" resultType="long">
         SELECT COUNT(*) FROM comments
-        WHERE culture_id = #{cultureId} AND content_type = 'culture' AND parent_id IS NULL AND is_deleted = 0 AND COALESCE(status,1) = 1
+        WHERE culture_id = #{cultureId} AND content_type = 'culture' AND parent_id IS NULL AND is_deleted = 0 AND (status = 1 OR status IS NULL)
     </select>
 
     <select id="countByCultureId" resultType="long">
-        SELECT COUNT(*) FROM comments WHERE culture_id = #{cultureId} AND content_type = 'culture' AND is_deleted = 0 AND COALESCE(status,1) = 1
+        SELECT COUNT(*) FROM comments WHERE culture_id = #{cultureId} AND content_type = 'culture' AND is_deleted = 0 AND (status = 1 OR status IS NULL)
     </select>
 
 </mapper>

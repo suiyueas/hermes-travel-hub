@@ -25,7 +25,7 @@ public interface AiLogMapper {
     /** 近 7 天每日 AI 调用量（看板趋势图） */
     @Select("SELECT DATE_FORMAT(created_at, '%m-%d') AS day, COUNT(*) AS count " +
             "FROM ai_logs WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) " +
-            "GROUP BY DATE(created_at) ORDER BY DATE(created_at)")
+            "GROUP BY DATE_FORMAT(created_at, '%m-%d') ORDER BY DATE_FORMAT(created_at, '%m-%d')")
     List<Map<String, Object>> countByDayLast7();
 
     /** 今日 AI 调用量 */

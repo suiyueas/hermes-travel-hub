@@ -153,6 +153,8 @@ public class TripServiceImpl implements TripService {
 
     @Override
     public List<Trip> getTripsByUserId(Long userId) {
+        // 未登录/无 user_id 时绝不返回任何个人行程，避免个人数据泄露
+        if (userId == null) return java.util.Collections.emptyList();
         List<Trip> trips = tripMapper.findByUserId(userId);
         fillCoverImages(trips);
         return trips;
@@ -552,14 +554,21 @@ public class TripServiceImpl implements TripService {
     }
 
     @Override
-    public List<Trip> getTripVersions(Long tripId) {
+    public List<Trip> getTripVersions(Long userId, Long tripId) {
+        Trip root = tripMapper.findById(tripId);
+        if (root == null) {
+            throw new BusinessException(404, "行程不存在");
+        }
+        if (root.getUserId() == null || !root.getUserId().equals(userId)) {
+            throw new BusinessException(403, "无权查看他人行程版本");
+        }
         List<Trip> versions = new ArrayList<>();
         // 获取当前trip的所有子版本
         List<Trip> children = tripMapper.findByParentId(tripId);
         for (Trip child : children) {
             versions.add(child);
             // 递归获取孙子版本
-            versions.addAll(getTripVersions(child.getId()));
+            versions.addAll(getTripVersions(userId, child.getId()));
         }
         return versions;
     }

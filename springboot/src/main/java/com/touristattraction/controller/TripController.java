@@ -87,7 +87,14 @@ public class TripController {
 
     @GetMapping("/{id}")
     public Result<Trip> getTrip(@PathVariable Long id) {
-        return Result.success(tripService.getTripById(id));
+        Trip trip = tripService.getTripById(id);
+        if (trip == null) throw new BusinessException(404, "行程不存在");
+        Long userId = SecurityUtil.getCurrentUserId();
+        // 个人行程读取必须校验归属；公开行程走 /api/trips/published/{id}
+        if (userId == null || trip.getUserId() == null || !trip.getUserId().equals(userId)) {
+            throw new BusinessException(403, "无权访问该行程");
+        }
+        return Result.success(trip);
     }
 
     @GetMapping
@@ -119,6 +126,6 @@ public class TripController {
      */
     @GetMapping("/{id}/versions")
     public Result<List<Trip>> getTripVersions(@PathVariable Long id) {
-        return Result.success(tripService.getTripVersions(id));
+        return Result.success(tripService.getTripVersions(SecurityUtil.getCurrentUserId(), id));
     }
 }

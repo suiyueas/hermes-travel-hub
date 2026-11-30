@@ -109,7 +109,7 @@ public class UserLifecycleServiceImpl implements UserLifecycleService {
 
             // 检查是否有游记发布
             Integer travelogueCount = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM travelogues WHERE user_id = ? AND status = 'approved'",
+                "SELECT COUNT(*) FROM travelogues WHERE user_id = ? AND status = 'PUBLISHED'",
                 Integer.class, userId);
             if (travelogueCount != null && travelogueCount > 5) {
                 segments.add("social_user");

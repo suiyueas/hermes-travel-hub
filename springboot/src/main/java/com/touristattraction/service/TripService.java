@@ -24,7 +24,7 @@ public interface TripService {
 
     SseEmitter adjustTrip(Long userId, Long tripId, String instruction);
 
-    List<Trip> getTripVersions(Long tripId);
+    List<Trip> getTripVersions(Long userId, Long tripId);
 
     /** 发布行程（仅所有者） */
     Trip publishTrip(Long userId, Long tripId);

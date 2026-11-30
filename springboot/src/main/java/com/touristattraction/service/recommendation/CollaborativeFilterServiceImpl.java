@@ -342,7 +342,7 @@ public class CollaborativeFilterServiceImpl implements CollaborativeFilterServic
 
             // 3. 游记关联数据
             List<Map<String, Object>> travelogues = jdbcTemplate.queryForList(
-                    "SELECT user_id, related_spot_ids FROM travelogues WHERE status = 'approved' AND related_spot_ids IS NOT NULL");
+                    "SELECT user_id, related_spot_ids FROM travelogues WHERE status = 'PUBLISHED' AND related_spot_ids IS NOT NULL");
             for (Map<String, Object> row : travelogues) {
                 Long userId = ((Number) row.get("user_id")).longValue();
                 String spotIdsJson = (String) row.get("related_spot_ids");
