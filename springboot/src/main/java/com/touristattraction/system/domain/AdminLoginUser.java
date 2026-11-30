@@ -53,6 +53,8 @@ public class AdminLoginUser implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return isActive != null && isActive;
+        // 只有显式置 0 才视为禁用；历史数据/迁移导致 is_active 为 NULL 时按启用处理，
+        // 避免登录误判为 DisabledException(403)
+        return isActive == null || isActive;
     }
 }

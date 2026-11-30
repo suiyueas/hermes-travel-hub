@@ -9,8 +9,7 @@ const messages = {
       reviews: '评价管理', comments: '评论审核'
     },
     header: {
-      brand: '小理旅行', admin: '管理后台', backSite: '返回前台',
-      backUser: '返回用户站', logout: '退出', language: '中 / EN'
+      brand: '小理旅行', admin: '管理后台', logout: '退出', language: '中 / EN'
     }
   },
   en: {
@@ -20,8 +19,7 @@ const messages = {
       reviews: 'Reviews', comments: 'Comments'
     },
     header: {
-      brand: 'Xiaoli Travel', admin: 'Admin', backSite: 'Back to site',
-      backUser: 'User site', logout: 'Log out', language: '中 / EN'
+      brand: 'Xiaoli Travel', admin: 'Admin', logout: 'Log out', language: '中 / EN'
     }
   }
 }

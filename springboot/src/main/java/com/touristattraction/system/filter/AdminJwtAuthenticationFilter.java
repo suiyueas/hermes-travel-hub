@@ -28,6 +28,23 @@ public class AdminJwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final AdminJwtUtil adminJwtUtil;
 
+    /**
+     * 仅管理端路径（以及需要 ROLE_ADMIN 的监控/文档路径）才用 admin 密钥校验。
+     * 用户端请求携带的是用户 JWT，若也走这里校验，会因签名密钥不同
+     * 产生大量 "JWT signature does not match" 的 WARN 噪音。
+     * 与 JwtAuthenticationFilter 跳过 /api/admin/** 的处理对称。
+     */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        return !(path.startsWith("/api/admin/")
+                || path.startsWith("/actuator/")
+                || path.equals("/doc.html")
+                || path.startsWith("/swagger-ui/")
+                || path.startsWith("/v3/api-docs")
+                || path.startsWith("/webjars/"));
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,

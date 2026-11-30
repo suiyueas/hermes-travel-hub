@@ -95,9 +95,7 @@
               </el-form-item>
             </el-form>
 
-            <div class="form-footer">
-              仅限管理员使用 · <a :href="webUrl">返回用户端 →</a>
-            </div>
+            <div class="form-footer">仅限管理员使用</div>
           </div>
         </div>
       </div>
@@ -127,12 +125,6 @@ const rules = {
   username: [{ required: true, message: '请输入管理员账号', trigger: 'blur' }],
   password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
 }
-
-// 用户端地址（普通超链接，两端各自独立部署）
-// 生产环境两端同源部署在 /，开发环境跑在 5173 端口（见 vite.config.js）
-// 如需自定义，可建本地 .env.development 配置 VITE_WEB_URL（该文件已被 gitignore）
-const webUrl = import.meta.env.VITE_WEB_URL
-  || (import.meta.env.DEV ? 'http://localhost:5173/' : '/')
 
 onMounted(() => {
   if (adminStore.isLoggedIn) {
@@ -524,25 +516,13 @@ async function handleLogin() {
   to { transform: rotate(360deg); }
 }
 
-/* --- 底部链接 --- */
+/* --- 底部说明 --- */
 .form-footer {
   text-align: center;
   font-family: var(--font-body);
   font-size: 14px;
   color: var(--c-text3);
   margin-top: 20px;
-}
-
-.form-footer a {
-  color: var(--c-primary);
-  text-decoration: none;
-  font-weight: 600;
-  cursor: pointer;
-  transition: color 0.2s;
-}
-
-.form-footer a:hover {
-  color: var(--c-accent);
 }
 
 /* ═══════════════════════════════════════════════════ */

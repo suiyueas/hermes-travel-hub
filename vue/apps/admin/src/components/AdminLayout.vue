@@ -32,16 +32,6 @@
         </router-link>
       </nav>
 
-      <div class="sidebar-footer">
-        <a :href="webUrl" class="nav-item back-link">
-          <span class="nav-icon">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M19 12H5"/><polyline points="12 19 5 12 12 5"/>
-            </svg>
-          </span>
-          <span v-show="!sidebarCollapsed" class="nav-label">{{ t('header.backSite') }}</span>
-        </a>
-      </div>
     </aside>
 
     <!-- 主内容区 -->
@@ -55,12 +45,6 @@
         </button>
 
         <div class="header-right">
-          <a class="switch-view-btn" :href="webUrl">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
-            </svg>
-            {{ t('header.backUser') }} /
-          </a>
           <span class="admin-user">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
@@ -145,12 +129,6 @@ const menuItems = [
 function isActive(path) {
   return route.path === path
 }
-
-// 用户端地址（普通超链接跳转，不再走 viewMode 切换）
-// 生产环境两端同源部署在 /，开发环境跑在 5173 端口（见 vite.config.js）
-// 如需自定义，可建本地 .env.development 配置 VITE_WEB_URL（该文件已被 gitignore）
-const webUrl = import.meta.env.VITE_WEB_URL
-  || (import.meta.env.DEV ? 'http://localhost:5173/' : '/')
 
 function handleLogout() {
   adminStore.logout()
@@ -328,23 +306,6 @@ function handleLogout() {
   font-size: 15px;
 }
 
-/* 底部 */
-.sidebar-footer {
-  padding: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  position: relative;
-  z-index: 1;
-}
-
-.back-link {
-  color: rgba(255, 255, 255, 0.35);
-  text-decoration: none;
-}
-
-.back-link:hover {
-  color: rgba(255, 255, 255, 0.7);
-}
-
 /* ═══ 主内容区 ═══ */
 .admin-main {
   flex: 1;
@@ -439,28 +400,6 @@ function handleLogout() {
 
 .lang-btn:hover {
   color: var(--primary);
-  border-color: var(--primary);
-}
-
-.switch-view-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--primary);
-  background: rgba(200, 85, 61, 0.08);
-  border: 1px solid rgba(200, 85, 61, 0.2);
-  padding: 6px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  text-decoration: none;
-  transition: all 0.2s;
-}
-
-.switch-view-btn:hover {
-  background: rgba(200, 85, 61, 0.15);
   border-color: var(--primary);
 }
 

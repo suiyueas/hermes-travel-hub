@@ -46,7 +46,9 @@ public class SecurityConfig {
     private final UserDetailsServiceImpl userDetailsService;
 
     /** 允许跨域的前端来源，逗号分隔；生产环境通过 CORS_ALLOWED_ORIGINS 覆盖 */
-    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:8080,http://localhost}")
+    // 默认包含用户端 5173 与管理端 5174 两个 dev 端口（含 127.0.0.1 写法），
+    // 生产通过 CORS_ALLOWED_ORIGINS 覆盖
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174,http://localhost:8080,http://localhost}")
     private String allowedOrigins;
 
     @Bean
