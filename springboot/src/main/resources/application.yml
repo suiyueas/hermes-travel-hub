@@ -107,6 +107,9 @@ deepseek:
 weather:
   api-key: ${WEATHER_API_KEY:}
   base-url: https://restapi.amap.com/v3
+  # 每日调用硬上限（防止超出高德配额），本地缓存分钟数（Redis 故障时兜底）
+  daily-quota: ${WEATHER_DAILY_QUOTA:3000}
+  local-cache-minutes: ${WEATHER_LOCAL_CACHE_MINUTES:5}
 
 # 文件存储配置（本地开发用本地存储，生产切换 OSS）
 storage:

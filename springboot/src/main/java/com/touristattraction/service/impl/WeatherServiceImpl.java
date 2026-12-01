@@ -13,9 +13,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Slf4j
 @Service
@@ -31,6 +34,20 @@ public class WeatherServiceImpl implements WeatherService {
     private static final Duration WEATHER_TTL = Duration.ofMinutes(10);
     /** 穿搭建议依赖 DeepSeek（付费），按城市+天气状况缓存 1 小时 */
     private static final Duration OUTFIT_TTL = Duration.ofHours(1);
+
+    /** 一级本地缓存：Redis 故障时仍能命中，避免直接打爆高德配额 */
+    private static class LocalEntry {
+        final Map<String, Object> data;
+        final long expireAt;
+        LocalEntry(Map<String, Object> data, long ttlMillis) {
+            this.data = data;
+            this.expireAt = System.currentTimeMillis() + ttlMillis;
+        }
+    }
+    private final ConcurrentHashMap<String, LocalEntry> localCache = new ConcurrentHashMap<>();
+    /** Redis 不可用时的本地每日计数兜底 */
+    private final AtomicInteger localDailyCount = new AtomicInteger();
+    private volatile String localQuotaDay = LocalDate.now().toString();
 
     @Override
     public Map<String, Object> getWeatherBySpotId(Long spotId) {
@@ -69,6 +86,13 @@ public class WeatherServiceImpl implements WeatherService {
 
     private Map<String, Object> fetchWeather(String city) {
         String cacheKey = "weather:city:" + city;
+
+        // 一级缓存：本地内存（Redis 故障时仍生效）
+        LocalEntry local = localCache.get(cacheKey);
+        long localTtl = Duration.ofMinutes(Math.max(1, weatherConfig.getLocalCacheMinutes())).toMillis();
+        if (local != null && System.currentTimeMillis() < local.expireAt) return local.data;
+
+        // 二级缓存：Redis
         try {
             Object cached = redisTemplate.opsForValue().get(cacheKey);
             if (cached instanceof Map<?, ?> map) {
@@ -76,10 +100,17 @@ public class WeatherServiceImpl implements WeatherService {
                 for (Map.Entry<?, ?> e : map.entrySet()) {
                     hit.put(String.valueOf(e.getKey()), e.getValue());
                 }
+                localCache.put(cacheKey, new LocalEntry(hit, localTtl));
                 return hit;
             }
         } catch (Exception e) {
             log.debug("天气缓存读取失败，回源高德 API: {}", e.getMessage());
+        }
+
+        // 配额硬上限：当日已超限则不再请求高德，返回本地过期缓存或 null
+        if (!acquireQuota()) {
+            log.warn("今日高德天气 API 调用已达上限 {} 次，已停止调用", weatherConfig.getDailyQuota());
+            return local != null ? local.data : null;
         }
 
         try {
@@ -106,6 +137,7 @@ public class WeatherServiceImpl implements WeatherService {
                     weatherInfo.put("windDirection", liveData.get("winddirection"));
                     weatherInfo.put("windPower", liveData.get("windpower"));
                     weatherInfo.put("humidity", liveData.get("humidity"));
+                    localCache.put(cacheKey, new LocalEntry(weatherInfo, localTtl));
                     try {
                         redisTemplate.opsForValue().set(cacheKey, weatherInfo, WEATHER_TTL);
                     } catch (Exception e) {
@@ -118,6 +150,31 @@ public class WeatherServiceImpl implements WeatherService {
             log.error("调用高德天气 API 失败: {}", e.getMessage());
         }
         return null;
+    }
+
+    /** 每次真实调用高德前先占一个配额；Redis 计数为主，本地计数兜底 */
+    private boolean acquireQuota() {
+        String today = LocalDate.now().toString();
+        if (!today.equals(localQuotaDay)) {
+            synchronized (this) {
+                if (!today.equals(localQuotaDay)) {
+                    localQuotaDay = today;
+                    localDailyCount.set(0);
+                }
+            }
+        }
+
+        String quotaKey = "weather:quota:" + today;
+        try {
+            Long count = redisTemplate.opsForValue().increment(quotaKey);
+            if (count != null) {
+                if (count == 1) redisTemplate.expire(quotaKey, Duration.ofDays(2));
+                return count <= weatherConfig.getDailyQuota();
+            }
+        } catch (Exception e) {
+            log.debug("Redis 配额计数不可用，改用本地计数: {}", e.getMessage());
+        }
+        return localDailyCount.incrementAndGet() <= weatherConfig.getDailyQuota();
     }
 
     private String generateOutfitAdvice(String city, Map<String, Object> weatherData) {
