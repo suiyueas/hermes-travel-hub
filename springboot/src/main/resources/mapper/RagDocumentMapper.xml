@@ -66,6 +66,20 @@
         LIMIT #{limit}
     </select>
 
+    <!-- 模糊检索：中文兜底（默认全文索引按空格分词，中文无法命中） -->
+    <select id="searchByLike" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM rag_documents
+        WHERE is_active = 1
+        AND (title LIKE CONCAT('%', #{keyword}, '%')
+             OR content LIKE CONCAT('%', #{keyword}, '%')
+             OR summary LIKE CONCAT('%', #{keyword}, '%')
+             OR tags LIKE CONCAT('%', #{keyword}, '%'))
+        ORDER BY
+            CASE WHEN title LIKE CONCAT('%', #{keyword}, '%') THEN 0 ELSE 1 END,
+            rating DESC, view_count DESC
+        LIMIT #{limit}
+    </select>
+
     <!-- 按类型全文检索 -->
     <select id="searchByType" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/> FROM rag_documents

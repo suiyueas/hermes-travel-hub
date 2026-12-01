@@ -46,19 +46,16 @@ public class RagServiceImpl implements RagService {
                 return results;
             }
 
-            // 2. 向量检索无结果或未启用时，回退到MySQL全文检索
-            List<RagDocument> results = ragDocumentMapper.searchByContent(query, limit);
+            // 2. 向量检索无结果或未启用时，回退到 MySQL 全文检索（对英文有效，对中文常为 0）
+            List<RagDocument> results = new ArrayList<>(ragDocumentMapper.searchByContent(query, limit));
 
-            // 3. 如果全文检索结果不足，补充关键词匹配
+            // 3. 中文兜底：默认全文索引按空格分词，中文无法命中，改用 LIKE 模糊检索。
+            //    整句先查一次，再拆成关键词分别查，提升"杭州美食推荐"这类组合查询的召回率。
             if (results.size() < limit) {
-                List<RagDocument> additionalResults = searchByKeywords(query, limit - results.size());
-                Set<Long> existingIds = results.stream()
-                        .map(RagDocument::getId)
-                        .collect(Collectors.toSet());
-                for (RagDocument doc : additionalResults) {
-                    if (!existingIds.contains(doc.getId())) {
-                        results.add(doc);
-                    }
+                Set<Long> seen = results.stream().map(RagDocument::getId).collect(Collectors.toSet());
+                appendUnique(results, ragDocumentMapper.searchByLike(query.trim(), limit), seen, limit);
+                if (results.size() < limit) {
+                    appendUnique(results, searchByKeywordsLike(query, limit - results.size()), seen, limit);
                 }
             }
 
@@ -328,25 +325,31 @@ public class RagServiceImpl implements RagService {
     /**
      * 通过关键词匹配搜索（全文检索的补充）
      */
-    private List<RagDocument> searchByKeywords(String query, int limit) {
+    /** 去重追加，最多保留 limit 条 */
+    private void appendUnique(List<RagDocument> target, List<RagDocument> source,
+                              Set<Long> seen, int limit) {
+        if (source == null) return;
+        for (RagDocument doc : source) {
+            if (target.size() >= limit) break;
+            if (doc.getId() != null && !seen.add(doc.getId())) continue;
+            target.add(doc);
+        }
+    }
+
+    /**
+     * 中文关键词兜底检索：按标点/空格拆词，逐词 LIKE 模糊查询。
+     * MySQL 默认全文索引不支持中文分词，这是中文召回的主要路径。
+     */
+    private List<RagDocument> searchByKeywordsLike(String query, int limit) {
         try {
-            // 提取关键词
             String[] keywords = query.split("[\\s,，、]+");
             List<RagDocument> results = new ArrayList<>();
-            Set<Long> seenIds = new HashSet<>();
-
+            Set<Long> seen = new HashSet<>();
             for (String keyword : keywords) {
                 if (keyword.length() < 2) continue;
-                List<RagDocument> docs = ragDocumentMapper.searchByContent(keyword, limit);
-                for (RagDocument doc : docs) {
-                    if (!seenIds.contains(doc.getId())) {
-                        seenIds.add(doc.getId());
-                        results.add(doc);
-                    }
-                }
+                appendUnique(results, ragDocumentMapper.searchByLike(keyword, limit), seen, limit);
                 if (results.size() >= limit) break;
             }
-
             return results;
         } catch (Exception e) {
             return Collections.emptyList();

@@ -26,6 +26,11 @@ public interface RagDocumentMapper {
     List<RagDocument> searchByContent(@Param("keyword") String keyword, @Param("limit") int limit);
 
     /**
+     * 模糊检索文档（中文兜底：MySQL 默认全文索引不支持中文分词）
+     */
+    List<RagDocument> searchByLike(@Param("keyword") String keyword, @Param("limit") int limit);
+
+    /**
      * 按类型检索文档
      */
     List<RagDocument> searchByType(@Param("docType") String docType, @Param("keyword") String keyword, @Param("limit") int limit);
