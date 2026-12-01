@@ -91,10 +91,11 @@
               <span class="user-dropdown">
                 <div class="user-avatar">
                   <img
-                    v-if="userStore.userInfo?.avatar"
+                    v-if="userStore.userInfo?.avatar && !avatarLoadFailed"
                     :src="userStore.userInfo.avatar"
                     alt="我的头像"
                     class="avatar-img"
+                    @error="avatarLoadFailed = true"
                   />
                   <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                     <circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/>
@@ -148,7 +149,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '../stores/user'
 import { useNotificationStore } from '../stores/notification'
@@ -164,6 +165,9 @@ const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 const notificationStore = useNotificationStore()
+// 头像 URL 加载失败时回退到默认图标；URL 变化后重置
+const avatarLoadFailed = ref(false)
+watch(() => userStore.userInfo?.avatar, () => { avatarLoadFailed.value = false })
 const searchQuery = ref('')
 const suggestions = ref([])
 const showSuggestions = ref(false)

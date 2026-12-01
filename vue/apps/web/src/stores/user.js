@@ -80,6 +80,20 @@ export const useUserStore = defineStore('user', () => {
     return data.accessToken
   }
 
+  // 用服务端最新资料刷新本地缓存（头像等字段在数据库变更后本地缓存会过期）
+  async function syncProfile() {
+    if (!token.value) return
+    try {
+      const profileRes = await getProfile()
+      if (profileRes.data) {
+        userInfo.value = { ...(userInfo.value || {}), ...profileRes.data }
+        localStorage.setItem(STORAGE_KEYS.userInfo, JSON.stringify(userInfo.value))
+      }
+    } catch (e) {
+      // 刷新失败保留本地缓存，不阻断页面
+    }
+  }
+
   // 更新头像（同时持久化，保证顶部导航与刷新后都同步）
   function updateAvatar(avatar) {
     userInfo.value = { ...(userInfo.value || {}), avatar }
@@ -104,6 +118,7 @@ export const useUserStore = defineStore('user', () => {
     isAdmin,
     login,
     refresh,
+    syncProfile,
     updateAvatar,
     logout
   }

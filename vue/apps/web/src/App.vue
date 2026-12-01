@@ -6,8 +6,14 @@
 import { onMounted } from 'vue'
 import './assets/theme.css'
 import { elderMode, applyElderMode } from './utils/theme'
+import { useUserStore } from './stores/user'
 
-onMounted(() => applyElderMode(elderMode.value))
+onMounted(() => {
+  applyElderMode(elderMode.value)
+  // 登录后用服务端资料刷新本地缓存（头像/会员等级等在数据库变更后缓存会过期）
+  const userStore = useUserStore()
+  if (userStore.isLoggedIn) userStore.syncProfile()
+})
 </script>
 
 <style>
