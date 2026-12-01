@@ -1,80 +1,77 @@
 <template>
   <div class="food-list-page">
-    <!-- 页头 -->
-    <header class="page-head">
-      <div class="head-label">
-        <span class="label-line" />
-        <span class="label-text">Food Discovery</span>
+    <!-- ===== 页面头部（与文化页统一） ===== -->
+    <header class="page-hero">
+      <div class="hero-content">
+        <div class="hero-label">
+          <span class="label-line"></span>
+          <span class="label-text">Food Discovery</span>
+        </div>
+        <h1 class="hero-title">{{ t('page.foodTitle') }}</h1>
+        <p class="hero-desc">发现各地特色美食，开启味蕾之旅</p>
       </div>
-      <h1 class="page-title">{{ t('page.foodTitle') }}</h1>
-      <p class="page-desc">发现各地特色美食，开启味蕾之旅</p>
+      <div class="hero-stats" v-if="total > 0">
+        <div class="stat-item">
+          <span class="stat-num">{{ total }}</span>
+          <span class="stat-label">道特色美食</span>
+        </div>
+      </div>
     </header>
 
-    <!-- 智能筛选栏 -->
-    <div class="filter-section">
-      <!-- 搜索框 -->
-      <div class="search-bar">
-        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-        </svg>
-        <input
-          v-model="query.keyword"
-          type="text"
-          placeholder="搜索美食名称、城市..."
-          @keyup.enter="doSearch"
-        />
-        <button v-if="query.keyword" class="clear-btn" @click="query.keyword = ''; doSearch()">×</button>
+    <!-- ===== 分类导航（沿用文化页的胶囊标签） ===== -->
+    <nav class="category-nav">
+      <div class="nav-scroll">
+        <button
+          v-for="cat in categories"
+          :key="cat.value"
+          class="nav-item"
+          :class="{ active: query.category === cat.value }"
+          @click="selectCategory(cat.value)"
+        >
+          <span class="nav-icon">{{ cat.icon }}</span>
+          <span class="nav-label">{{ cat.label }}</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ===== 筛选栏（单行白底卡片，与文化页统一） ===== -->
+    <div class="filter-bar">
+      <div class="filter-left">
+        <select v-model="query.city" class="filter-select" @change="doSearch">
+          <option value="">全部城市</option>
+          <option v-for="city in hotCities" :key="city" :value="city">{{ city }}</option>
+        </select>
+        <select v-model="sortBy" class="filter-select" @change="doSearch">
+          <option value="default">综合排序</option>
+          <option value="rating">评分优先</option>
+          <option value="newest">最新收录</option>
+          <option value="quiet">小众优先</option>
+        </select>
       </div>
 
-      <!-- 城市标签 -->
-      <div class="tag-row">
-        <span class="tag-label">城市</span>
-        <div class="tag-scroll">
-          <button
-            v-for="city in hotCities"
-            :key="city"
-            class="filter-tag"
-            :class="{ active: query.city === city }"
-            @click="toggleCity(city)"
-          >
-            {{ city }}
-          </button>
-        </div>
-      </div>
-
-      <!-- 快捷筛选 -->
-      <div class="tag-row">
-        <span class="tag-label">发现</span>
-        <div class="tag-scroll">
-          <button
-            v-for="f in quickFilters"
-            :key="f.value"
-            class="filter-tag accent"
-            :class="{ active: activeFilter === f.value }"
-            @click="toggleFilter(f.value)"
-          >
-            <span class="tag-emoji">{{ f.icon }}</span>
-            {{ f.label }}
-          </button>
-        </div>
-      </div>
-
-      <!-- 列表 / 地图切换 -->
-      <div class="view-switch-row">
+      <div class="filter-right">
+        <!-- 视图切换 -->
         <div class="view-switch" role="group" aria-label="视图切换">
-          <button class="view-btn" :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'">
+          <button class="view-btn" :class="{ active: viewMode === 'list' }" @click="viewMode = 'list'" title="列表">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
-            列表
           </button>
-          <button class="view-btn" :class="{ active: viewMode === 'map' }" @click="viewMode = 'map'">
+          <button class="view-btn" :class="{ active: viewMode === 'map' }" @click="viewMode = 'map'" title="地图">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21 3 6"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
-            地图
           </button>
-          <button class="view-btn" :class="{ active: viewMode === 'rank' }" @click="viewMode = 'rank'">🏆 榜单</button>
+          <button class="view-btn" :class="{ active: viewMode === 'rank' }" @click="viewMode = 'rank'" title="榜单">🏆</button>
         </div>
-        <span class="view-hint" v-if="viewMode === 'map'">美食按首个关联景点定位</span>
+        <!-- 搜索框 -->
+        <div class="search-box">
+          <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input v-model="query.keyword" class="search-input" placeholder="搜索美食名称、城市..." @keyup.enter="doSearch" />
+          <button v-if="query.keyword" class="search-clear" @click="query.keyword = ''; doSearch"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+        </div>
+        <button class="search-btn" @click="doSearch">搜索</button>
       </div>
     </div>
+
+    <!-- 视图提示（仅地图） -->
+    <div class="view-hint-bar" v-if="viewMode === 'map'">美食按首个关联景点定位</div>
 
     <!-- 地图视图：与瀑布流共用同一份筛选结果 -->
     <div v-if="viewMode === 'map'" class="map-view">
@@ -122,14 +119,12 @@
       <LeaderboardPanel type="food" :city="query.city" :cities="hotCities" :show-type-tabs="false" :limit="12" />
     </div>
 
-    <!-- 双列瀑布流 -->
-    <div class="masonry-container" ref="masonryRef" v-else>
-      <div class="masonry-col" v-for="col in 2" :key="col">
+    <!-- 三列网格（与文化页统一） -->
+    <div class="food-grid" ref="masonryRef" v-else>
         <div
-          v-for="(food, idx) in getColumnFoods(col - 1)"
+          v-for="(food, idx) in foods"
           :key="food.id"
           class="food-card"
-          :class="{ 'card-tall': idx % 3 === 0 }"
           :style="{ animationDelay: `${(idx * 0.05)}s` }"
           @click="goDetail(food.id)"
         >
@@ -171,18 +166,15 @@
             </div>
           </div>
         </div>
-      </div>
 
       <!-- 骨架屏 -->
       <template v-if="loading && foods.length === 0">
-        <div class="masonry-col" v-for="col in 2" :key="'sk-' + col">
-          <div class="food-card skeleton" v-for="i in 4" :key="i">
-            <div class="card-image-wrap"><div class="sk-img" /></div>
-            <div class="card-body">
-              <div class="sk-line w60" />
-              <div class="sk-line w80" />
-              <div class="sk-line w40" />
-            </div>
+        <div class="food-card skeleton" v-for="i in 6" :key="'sk-' + i">
+          <div class="card-image-wrap"><div class="sk-img" /></div>
+          <div class="card-body">
+            <div class="sk-line w60" />
+            <div class="sk-line w80" />
+            <div class="sk-line w40" />
           </div>
         </div>
       </template>
@@ -244,6 +236,17 @@ let mapRefreshSeq = 0
 
 const hotCities = ['北京', '杭州', '成都', '重庆', '西安', '三亚', '丽江', '厦门']
 
+// 分类导航（与文化页统一风格），对应 foods.category 字段
+const categories = [
+  { value: '', label: '全部', icon: '🍽️' },
+  { value: '杭帮菜', label: '杭帮菜', icon: '🥢' },
+  { value: '川菜', label: '川菜', icon: '🌶️' },
+  { value: '粤菜', label: '粤菜', icon: '🍲' },
+  { value: '云南菜', label: '云南菜', icon: '🍄' },
+  { value: '甜品', label: '甜品', icon: '🍰' },
+  { value: '小吃', label: '地方小吃', icon: '🍜' }
+]
+
 const quickFilters = [
   { icon: '🔥', label: '热门必吃', value: 'hot' },
   { icon: '📸', label: '拍照圣地', value: 'photo' },
@@ -254,8 +257,15 @@ const quickFilters = [
 const query = reactive({
   keyword: '',
   city: '',
+  category: '',
+  sortBy: '',
   pageNum: 1,
   pageSize: 20
+})
+
+const sortBy = computed({
+  get: () => query.sortBy || 'default',
+  set: v => { query.sortBy = v === 'default' ? '' : v }
 })
 
 const filterLabel = computed(() => quickFilters.find(f => f.value === activeFilter.value)?.label || '')
@@ -355,7 +365,14 @@ function onListItemSelect(food) {
 function resetFilters() {
   query.keyword = ''
   query.city = ''
+  query.category = ''
+  query.sortBy = ''
   activeFilter.value = ''
+  doSearch()
+}
+
+function selectCategory(cat) {
+  query.category = query.category === cat ? '' : cat
   doSearch()
 }
 
@@ -446,10 +463,70 @@ onUnmounted(() => {
   --accent: #F28F3B;
   --font-display: 'DM Serif Display', 'Noto Serif SC', Georgia, serif;
   --font-body: 'Crimson Pro', 'Noto Serif SC', Georgia, serif;
-  max-width: 900px;
+  max-width: 1280px;
   margin: 0 auto;
-  padding: 0 24px 80px;
+  padding: 0 40px 80px;
 }
+
+/* ===== 页面头部（与文化页统一） ===== */
+.page-hero {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  padding: 40px 0 28px; border-bottom: 1px solid rgba(0,0,0,0.07);
+  margin-bottom: 24px; animation: revealUp 0.5s both;
+}
+.hero-content { flex: 1; }
+.hero-label { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.label-line { width: 32px; height: 2px; background: var(--primary); }
+.label-text { font-family: var(--font-body); font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--primary); }
+.hero-title { font-family: var(--font-display); font-size: 36px; font-weight: 600; color: #1A1614; margin: 0 0 8px; }
+.hero-desc { font-family: var(--font-body); font-size: 15px; color: #8A8580; margin: 0; }
+.hero-stats { display: flex; gap: 24px; }
+.stat-item { text-align: center; }
+.stat-num { display: block; font-family: var(--font-display); font-size: 28px; font-weight: 600; color: var(--primary); }
+.stat-label { font-family: var(--font-body); font-size: 12px; color: #8A8580; }
+
+/* ===== 分类导航 ===== */
+.category-nav { margin-bottom: 24px; overflow-x: auto; -webkit-overflow-scrolling: touch; animation: revealUp 0.5s 0.05s both; }
+.nav-scroll { display: flex; gap: 10px; padding-bottom: 4px; }
+.nav-item {
+  display: flex; align-items: center; gap: 6px; padding: 10px 20px;
+  border: 1px solid rgba(0,0,0,0.08); border-radius: 100px; background: #fff;
+  font-family: var(--font-body); font-size: 14px; color: #4A4540;
+  cursor: pointer; transition: all 0.25s; white-space: nowrap;
+}
+.nav-item:hover { border-color: var(--primary); color: var(--primary); }
+.nav-item.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+.nav-icon { font-size: 16px; }
+
+/* ===== 筛选栏 ===== */
+.filter-bar {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  margin-bottom: 24px; padding: 16px 20px; background: #fff;
+  border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+  animation: revealUp 0.5s 0.1s both; flex-wrap: wrap;
+}
+.filter-left { display: flex; gap: 12px; flex-wrap: wrap; }
+.filter-select {
+  padding: 8px 32px 8px 14px; border: 1px solid rgba(0,0,0,0.1); border-radius: 8px;
+  font-family: var(--font-body); font-size: 13px; color: #4A4540; background: #fff;
+  cursor: pointer; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%238A8580' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+}
+.filter-right { display: flex; align-items: center; gap: 10px; flex: 1; justify-content: flex-end; }
+.view-switch { display: inline-flex; gap: 2px; background: #FAF9F7; border-radius: 100px; padding: 4px; border: 1px solid rgba(0,0,0,0.07); }
+.view-btn { padding: 6px 12px; border: none; background: none; border-radius: 100px; font-family: var(--font-body); font-size: 13px; color: #9A9590; cursor: pointer; }
+.view-btn:hover { color: #1A1614; }
+.view-btn.active { background: var(--primary); color: #fff; }
+.search-box { display: flex; align-items: center; gap: 8px; flex: 1; max-width: 320px; background: #FAF9F7; border: 1px solid rgba(0,0,0,0.08); border-radius: 8px; padding: 8px 12px; }
+.search-box:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(200,85,61,0.08); }
+.search-icon { color: #9A9590; flex-shrink: 0; }
+.search-input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-family: var(--font-body); font-size: 13px; color: #1A1614; }
+.search-input::placeholder { color: #B0A8A0; }
+.search-clear { background: none; border: none; cursor: pointer; color: #9A9590; padding: 0; display: flex; }
+.search-btn { padding: 8px 20px; border: none; border-radius: 8px; background: var(--primary); color: #fff; font-family: var(--font-body); font-size: 13px; cursor: pointer; white-space: nowrap; }
+.search-btn:hover { background: #B9472F; }
+.view-hint-bar { font-family: var(--font-body); font-size: 12px; color: #9A9590; margin: -12px 0 16px; }
 
 /* ===== 页头 ===== */
 .page-head { padding-top: 32px; margin-bottom: 28px; animation: revealUp 0.5s both; }
@@ -525,6 +602,14 @@ onUnmounted(() => {
 .map-list-empty { text-align: center; padding: 60px 0; color: #9A9590; font-family: var(--font-body); font-size: 14px; }
 
 /* ===== 瀑布流 ===== */
+.food-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  animation: revealUp 0.5s 0.15s both;
+}
+
+/* 兼容旧类名（若模板残留） */
 .masonry-container {
   display: flex; gap: 16px; animation: revealUp 0.5s 0.1s both;
 }
@@ -637,13 +722,21 @@ onUnmounted(() => {
 .empty-state p { font-family: var(--font-body); font-size: 14px; }
 
 /* ===== 响应式 ===== */
+@media (max-width: 1024px) {
+  .food-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero-title { font-size: 30px; }
+}
 @media (max-width: 640px) {
   .food-list-page { padding: 0 16px 60px; }
+  .page-hero { flex-direction: column; align-items: flex-start; padding-top: 28px; }
+  .hero-title { font-size: 26px; }
+  .filter-bar { padding: 12px; }
+  .filter-right { justify-content: flex-start; }
+  .search-box { max-width: none; }
+  .food-grid { grid-template-columns: 1fr; gap: 12px; }
   .map-layout { grid-template-columns: 1fr; }
   .map-side-list { max-height: 300px; }
-  .masonry-container { gap: 12px; }
   .card-body { padding: 10px 12px; }
   .card-name { font-size: 14px; }
-  .food-card.card-tall .card-image-wrap { aspect-ratio: 4/3; }
 }
 </style>
