@@ -69,6 +69,7 @@
             <when test="sortBy == 'price'">ORDER BY ticket_price ASC, id DESC</when>
             <when test="sortBy == 'rating'">ORDER BY rating DESC, id DESC</when>
             <when test="sortBy == 'quiet'">ORDER BY COALESCE(review_count,0) ASC, rating DESC, id DESC</when>
+            <when test="sortBy == 'newest'">ORDER BY id DESC</when>
             <otherwise>ORDER BY id DESC</otherwise>
         </choose>
         LIMIT #{pageSize} OFFSET #{offset}

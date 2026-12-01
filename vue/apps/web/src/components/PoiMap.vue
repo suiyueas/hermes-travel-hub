@@ -14,6 +14,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { MAP_TILE_URL, MAP_TILE_OPTIONS, toMapCoord } from '../utils/map'
 
 const props = defineProps({
   // [{ id, rawId, name, city, type, lat, lng }]
@@ -82,7 +83,7 @@ function drawMarkers() {
   // 按屏幕像素网格聚合，缩放后自动重新分组
   const buckets = new Map()
   for (const p of points) {
-    const pos = map.latLngToContainerPoint([Number(p.lat), Number(p.lng)])
+    const pos = map.latLngToContainerPoint(toMapCoord(p.lat, p.lng))
     const key = `${Math.floor(pos.x / 56)}:${Math.floor(pos.y / 56)}`
     if (!buckets.has(key)) buckets.set(key, [])
     buckets.get(key).push(p)
@@ -92,21 +93,22 @@ function drawMarkers() {
   for (const group of buckets.values()) {
     if (group.length === 1) {
       const p = group[0]
-      const marker = L.marker([Number(p.lat), Number(p.lng)], { icon: makePinIcon(p) }).addTo(markerLayer)
+      const marker = L.marker(toMapCoord(p.lat, p.lng), { icon: makePinIcon(p) }).addTo(markerLayer)
       const city = p.city ? ` · ${escapeHtml(p.city)}` : ''
       marker.bindTooltip(`<strong>${escapeHtml(p.name)}</strong>${city}`, { direction: 'top' })
       marker.on('click', () => emit('select', p))
     } else {
+      const coords = group.map(p => toMapCoord(p.lat, p.lng))
       const center = [
-        group.reduce((sum, p) => sum + Number(p.lat), 0) / group.length,
-        group.reduce((sum, p) => sum + Number(p.lng), 0) / group.length
+        coords.reduce((sum, c) => sum + c[0], 0) / coords.length,
+        coords.reduce((sum, c) => sum + c[1], 0) / coords.length
       ]
       const marker = L.marker(center, { icon: makeClusterIcon(group.length) }).addTo(markerLayer)
       const names = group.slice(0, 5).map(p => escapeHtml(p.name)).join('、')
       marker.bindTooltip(`${group.length} 个点位：${names}${group.length > 5 ? '…' : ''}`, { direction: 'top' })
       // 点击聚合点放大到该组，逐步展开
       marker.on('click', () => {
-        map.fitBounds(L.latLngBounds(group.map(p => [Number(p.lat), Number(p.lng)])).pad(0.35), { maxZoom: 16 })
+        map.fitBounds(L.latLngBounds(group.map(p => toMapCoord(p.lat, p.lng))).pad(0.35), { maxZoom: 16 })
       })
     }
   }
@@ -118,7 +120,7 @@ function fitToPoints() {
   const signature = points.map(p => `${p.id}:${p.lat}:${p.lng}`).join('|')
   if (signature === fittedSignature) return
   fittedSignature = signature
-  map.fitBounds(L.latLngBounds(points.map(p => [Number(p.lat), Number(p.lng)])).pad(0.18), { maxZoom: 14 })
+  map.fitBounds(L.latLngBounds(points.map(p => toMapCoord(p.lat, p.lng))).pad(0.18), { maxZoom: 14 })
   nextTick(() => map.invalidateSize())
 }
 
@@ -135,15 +137,12 @@ watch(() => props.points, () => {
 watch(() => props.activeId, () => {
   drawMarkers()
   const target = validPoints.value.find(p => String(p.id) === String(props.activeId))
-  if (target && map) map.panTo([Number(target.lat), Number(target.lng)], { animate: true })
+  if (target && map) map.panTo(toMapCoord(target.lat, target.lng), { animate: true })
 })
 
 onMounted(() => {
   map = L.map(mapEl.value, { scrollWheelZoom: true, zoomControl: true }).setView([35.8617, 104.1954], 4)
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(map)
+  L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map)
   map.on('moveend zoomend', onViewportChange)
   drawMarkers()
   fitToPoints()

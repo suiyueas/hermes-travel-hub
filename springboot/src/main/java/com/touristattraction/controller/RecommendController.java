@@ -91,7 +91,9 @@ public class RecommendController {
     public Result<List<Map<String, Object>>> leaderboard(
             @RequestParam(defaultValue = "spot") String contentType,
             @RequestParam(required = false) String city,
+            @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "local") String rule,
+            @RequestParam(required = false) String sortBy,
             @RequestParam(defaultValue = "12") Integer limit) {
 
         String type = "food".equals(contentType) ? "food" : "culture".equals(contentType) ? "culture" : "spot";
@@ -116,7 +118,22 @@ public class RecommendController {
             sql.append("AND c.").append(cityCol).append(" = ? ");
             params.add(city);
         }
-        if ("hidden".equals(rule)) {
+        // 分类筛选与探索页一致：按 category / tags 模糊匹配
+        if (category != null && !category.isBlank()) {
+            sql.append("AND (c.category LIKE CONCAT('%', ?, '%') OR c.tags LIKE CONCAT('%', ?, '%')) ");
+            params.add(category);
+            params.add(category);
+        }
+
+        // 用户显式选择排序时优先采用；否则按榜单规则默认排序
+        String userSort = sortBy == null ? "" : sortBy;
+        if ("rating".equals(userSort)) {
+            sql.append("ORDER BY COALESCE(c.rating,0) DESC, c.review_count DESC, c.id DESC ");
+        } else if ("newest".equals(userSort)) {
+            sql.append("ORDER BY c.id DESC ");
+        } else if ("quiet".equals(userSort) || "crowd".equals(userSort)) {
+            sql.append("ORDER BY COALESCE(c.review_count,0) ASC, COALESCE(c.rating,0) DESC, c.id DESC ");
+        } else if ("hidden".equals(rule)) {
             sql.append("AND COALESCE(c.review_count,0) BETWEEN 1 AND 5 AND COALESCE(c.rating,0) >= 4.0 ");
             sql.append("ORDER BY c.rating DESC, c.review_count ASC, c.id DESC ");
         } else if ("verified".equals(rule)) {

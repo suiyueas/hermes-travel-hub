@@ -16,6 +16,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { MAP_TILE_URL, MAP_TILE_OPTIONS, toMapCoord } from '../utils/map'
 
 const props = defineProps({
   // [{ key, dayIdx, spotIdx, name, lat, lng, color }]
@@ -70,18 +71,18 @@ function draw() {
   for (const [dayIdx, dayPoints] of byDay.entries()) {
     if (dayPoints.length > 1) {
       L.polyline(
-        dayPoints.map(p => [Number(p.lat), Number(p.lng)]),
+        dayPoints.map(p => toMapCoord(p.lat, p.lng)),
         { color: dayPoints[0].color || '#2A9D8F', weight: 3, opacity: 0.75, dashArray: '6 6' }
       ).addTo(layerGroup)
     }
     for (const p of dayPoints) {
-      const marker = L.marker([Number(p.lat), Number(p.lng)], { icon: makeIcon(p) }).addTo(layerGroup)
+      const marker = L.marker(toMapCoord(p.lat, p.lng), { icon: makeIcon(p) }).addTo(layerGroup)
       marker.bindTooltip(`第 ${dayIdx + 1} 天 · ${p.name}`, { direction: 'top' })
       marker.on('click', () => emit('select', p))
     }
   }
 
-  const bounds = L.latLngBounds(points.map(p => [Number(p.lat), Number(p.lng)]))
+  const bounds = L.latLngBounds(points.map(p => toMapCoord(p.lat, p.lng)))
   map.fitBounds(bounds.pad(0.18), { maxZoom: 15 })
   // 容器由隐藏变为可见时（例如折叠面板）需要重新计算尺寸
   nextTick(() => map.invalidateSize())
@@ -89,10 +90,7 @@ function draw() {
 
 onMounted(() => {
   map = L.map(mapEl.value, { scrollWheelZoom: false, zoomControl: true }).setView([35.8617, 104.1954], 4)
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-  }).addTo(map)
+  L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(map)
   draw()
 })
 

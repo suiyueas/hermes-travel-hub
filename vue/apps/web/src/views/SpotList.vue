@@ -170,7 +170,13 @@
       </template>
 
       <template v-else-if="viewMode === 'rank'">
-        <LeaderboardPanel :type="activeModule" :show-type-tabs="false" :limit="12" />
+        <LeaderboardPanel
+          :type="activeModule"
+          :category="activeTag === '全部' ? '' : (tagKeywordMap[activeTag] || activeTag)"
+          :sort-by="activeSort === 'default' ? '' : activeSort"
+          :show-type-tabs="false"
+          :limit="12"
+        />
       </template>
 
       <template v-else>
@@ -423,8 +429,10 @@ async function loadModuleData(append = false) {
       if (avoidCrowd.value) params.maxCrowd = 40
     } else if (activeModule.value === 'foods') {
       params.category = categoryKeyword
+      if (activeSort.value !== 'default') params.sortBy = activeSort.value
     } else {
       params.category = categoryKeyword
+      if (activeSort.value !== 'default') params.sortBy = activeSort.value
     }
     
     let res
@@ -456,7 +464,7 @@ async function refreshMapPoints() {
   const seq = ++mapRefreshSeq
   mapLoading.value = true
   try {
-    const points = await buildPoiPoints(currentItems.value, activeModule.value)
+    const points = await buildPoiPoints(displayItems.value, activeModule.value)
     if (seq === mapRefreshSeq) mapPoints.value = points
   } catch (e) {
     console.error('Map points error:', e)
@@ -465,7 +473,7 @@ async function refreshMapPoints() {
     if (seq === mapRefreshSeq) mapLoading.value = false
   }
 }
-watch([viewMode, currentItems, activeModule, activeSort], refreshMapPoints)
+watch([viewMode, displayItems, activeModule, activeSort], refreshMapPoints, { deep: true })
 
 function scrollSideListTo(rawId) {
   nextTick(() => {

@@ -14,6 +14,7 @@ public class CultureQueryDTO {
     private String era;              // 年代筛选：古代/近代/现代
     private String status;           // 状态筛选：活态传承/濒危/已保护
     private String sort;             // 排序方式：latest/hottest/experience/favorites
+    private String sortBy;           // 探索页排序：rating / quiet / newest（优先于 sort）
     private Long spotId;             // 按关联景点筛选
     private Integer pageNum = 1;
     private Integer pageSize = 20;

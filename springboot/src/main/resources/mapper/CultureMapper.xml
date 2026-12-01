@@ -60,6 +60,9 @@
             </if>
         </where>
         <choose>
+            <when test="sortBy == 'rating'">ORDER BY COALESCE(rating,0) DESC, id DESC</when>
+            <when test="sortBy == 'quiet'">ORDER BY COALESCE(review_count,0) ASC, COALESCE(rating,0) DESC, id DESC</when>
+            <when test="sortBy == 'newest'">ORDER BY created_at DESC, id DESC</when>
             <when test="sort == 'hottest'">ORDER BY views DESC, id DESC</when>
             <when test="sort == 'experience'">ORDER BY experience_count DESC, id DESC</when>
             <when test="sort == 'favorites'">ORDER BY favorites_count DESC, id DESC</when>
