@@ -10,9 +10,11 @@
 --   2. notification_templates 通知模板：无 Mapper / 实体 / Service，发送走 notification_tasks。
 --   3. settlement_records     结算记录：无任何读写代码，配套结算业务未实现。
 --
--- 执行：mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < cleanup_unused_tables.sql
--- 容器内：docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < 本文件
--- 注意：本脚本不在 all.sql 中自动执行，需运维显式运行（DROP 属于破坏性操作）。
+-- 位置说明：本脚本特意放在 scripts/ 而非 db/ 目录。
+--   db/ 目录被 docker-compose 挂载为 /docker-entrypoint-initdb.d（MySQL 首次启动会自动执行），
+--   因此含 DROP TABLE 的清理脚本不能放那里；需运维在存量库上按需显式执行。
+-- 执行：mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < scripts/cleanup_unused_tables.sql
+-- 容器内：docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE"' < scripts/cleanup_unused_tables.sql
 -- ============================================================================
 
 SET NAMES utf8mb4;

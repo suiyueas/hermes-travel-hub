@@ -110,7 +110,7 @@ cd vue && npm install && npm run dev
 - 运行方式：`mysql -u root -p --default-character-set=utf8mb4 tourist_attraction < all.sql`
 - **全新库 / 老库升级都用同一个文件**：`all.sql` 不删库、不重建，老库缺表缺列时直接重跑即可，已存在的表和列会自动跳过。
 - 容器内升级用 `bash scripts/migrate.sh`（内部执行 `all.sql`）。
-- 存量库清理冗余表：`springboot/src/main/resources/db/cleanup_unused_tables.sql`
+- 存量库清理冗余表：`scripts/cleanup_unused_tables.sql`
   （幂等 `DROP TABLE IF EXISTS`，删除代码中零引用的 `rag_synonyms` /
   `notification_templates` / `settlement_records`；需显式执行，不会随 `all.sql` 自动运行）。
 
