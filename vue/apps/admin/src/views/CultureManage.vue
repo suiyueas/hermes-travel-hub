@@ -12,6 +12,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import request from '@tourist/api/request'
+import { adminUploadImage } from '@tourist/api/upload'
 import DetailSectionEditor from '../components/DetailSectionEditor.vue'
 const cultures = ref([]); const total = ref(0); const pageNum = ref(1); const pageSize = 20; const loading = ref(false); const saving = ref(false); const batching = ref(false); const showDialog = ref(false); const editingId = ref(null); const keyword = ref(''); const deleteTarget = ref(null)
 const totalPages = computed(() => Math.ceil(total.value / pageSize) || 1)
@@ -35,7 +36,7 @@ async function batchGenerateDetail() {
 function openDialog() { resetForm(); showDialog.value = true }
 function resetForm() { editingId.value = null; Object.assign(form, { title: '', category: '', region: '', era: '', status: '', content: '', detail: '' }); uploadedImages.value = [] }
 function editItem(row) { editingId.value = row.id; Object.assign(form, { title: row.title || '', category: row.category || '', region: row.region || '', era: row.era || '', status: row.status || '', content: row.content || '', detail: row.detail || '' }); uploadedImages.value = Array.isArray(row.images) ? row.images.map(normalizeImageUrl) : typeof row.images === 'string' ? (() => { try { return JSON.parse(row.images).map(normalizeImageUrl) } catch { return [] } })() : []; showDialog.value = true }
-async function handleFileSelect(e) { const file = e.target.files?.[0]; if (!file) return; e.target.value = ''; if (!file.type.startsWith('image/')) return alert('只能上传图片'); if (file.size > 5*1024*1024) return alert('图片不超过5MB'); uploading.value = true; try { const fd = new FormData(); fd.append('file', file); const res = await request.post('/upload/image', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); if (res.data?.url) uploadedImages.value.push(res.data.url) } catch { alert('上传失败') } finally { uploading.value = false } }
+async function handleFileSelect(e) { const file = e.target.files?.[0]; if (!file) return; e.target.value = ''; if (!file.type.startsWith('image/')) return alert('只能上传图片'); if (file.size > 5*1024*1024) return alert('图片不超过5MB'); uploading.value = true; try { const res = await adminUploadImage(file); if (res.data?.url) uploadedImages.value.push(res.data.url) } catch { alert('上传失败') } finally { uploading.value = false } }
 function removeImage(idx) { uploadedImages.value.splice(idx, 1) }
 async function handleSave() { if (!form.title.trim()) return alert('请输入文化标题'); saving.value = true; try { const data = { ...form, images: uploadedImages.value.length > 0 ? JSON.stringify(uploadedImages.value) : null }; if (editingId.value) { await request.put('/admin/cultures/' + editingId.value, data) } else { await request.post('/admin/cultures', data) }; showDialog.value = false; fetchCultures() } catch { alert('保存失败') } finally { saving.value = false } }
 function handleDelete(row) { deleteTarget.value = row }

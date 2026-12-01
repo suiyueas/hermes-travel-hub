@@ -167,6 +167,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import request from '@tourist/api/request'
+import { adminUploadImage } from '@tourist/api/upload'
 import DetailSectionEditor from '../components/DetailSectionEditor.vue'
 
 const spots = ref([])
@@ -256,8 +257,7 @@ async function handleFileSelect(e) {
   if (file.size > 5 * 1024 * 1024) return alert('图片不超过5MB')
   uploading.value = true
   try {
-    const fd = new FormData(); fd.append('file', file)
-    const res = await request.post('/upload/image', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
+    const res = await adminUploadImage(file)
     if (res.data?.url) uploadedImages.value.push(res.data.url)
   } catch { alert('上传失败') }
   finally { uploading.value = false }

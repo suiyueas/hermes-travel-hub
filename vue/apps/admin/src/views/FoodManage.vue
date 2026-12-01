@@ -66,6 +66,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
 import request from '@tourist/api/request'
+import { adminUploadImage } from '@tourist/api/upload'
 import DetailSectionEditor from '../components/DetailSectionEditor.vue'
 const foods = ref([]); const total = ref(0); const pageNum = ref(1); const pageSize = 20; const loading = ref(false)
 const saving = ref(false); const batching = ref(false); const showDialog = ref(false); const editingId = ref(null); const keyword = ref(''); const deleteTarget = ref(null)
@@ -106,7 +107,7 @@ async function batchGenerateDetail() {
 function openDialog() { resetForm(); showDialog.value = true }
 function resetForm() { editingId.value = null; Object.assign(form, { name: '', city: '', summary: '', detail: '' }); uploadedImages.value = [] }
 function editItem(row) { editingId.value = row.id; Object.assign(form, { name: row.name || '', city: row.city || '', summary: row.summary || '', detail: row.detail || '' }); uploadedImages.value = Array.isArray(row.images) ? row.images.map(normalizeImageUrl) : typeof row.images === 'string' ? (() => { try { return JSON.parse(row.images).map(normalizeImageUrl) } catch { return [] } })() : []; showDialog.value = true }
-async function handleFileSelect(e) { const file = e.target.files?.[0]; if (!file) return; e.target.value = ''; if (!file.type.startsWith('image/')) return alert('只能上传图片'); if (file.size > 5*1024*1024) return alert('图片不超过5MB'); uploading.value = true; try { const fd = new FormData(); fd.append('file', file); const res = await request.post('/upload/image', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); if (res.data?.url) uploadedImages.value.push(res.data.url) } catch { alert('上传失败') } finally { uploading.value = false } }
+async function handleFileSelect(e) { const file = e.target.files?.[0]; if (!file) return; e.target.value = ''; if (!file.type.startsWith('image/')) return alert('只能上传图片'); if (file.size > 5*1024*1024) return alert('图片不超过5MB'); uploading.value = true; try { const res = await adminUploadImage(file); if (res.data?.url) uploadedImages.value.push(res.data.url) } catch { alert('上传失败') } finally { uploading.value = false } }
 function removeImage(idx) { uploadedImages.value.splice(idx, 1) }
 async function handleSave() { if (!form.name.trim()) return alert('请输入美食名称'); saving.value = true; try { const data = { ...form, images: uploadedImages.value.length > 0 ? JSON.stringify(uploadedImages.value) : null }; if (editingId.value) { await request.put('/admin/foods/' + editingId.value, data) } else { await request.post('/admin/foods', data) }; showDialog.value = false; fetchFoods() } catch { alert('保存失败') } finally { saving.value = false } }
 function handleDelete(row) { deleteTarget.value = row }
