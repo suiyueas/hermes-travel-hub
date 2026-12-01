@@ -195,6 +195,15 @@ function assetUrl(url) {
   return import.meta.env.BASE_URL.replace(/\/$/, '') + url
 }
 
+// 编辑时把展示用的 /admin/images/... 还原为原始存储路径 /images/...，
+// 避免把管理端 URL 前缀写回数据库，污染前端访问路径。
+function normalizeImageUrl(url) {
+  if (!url || typeof url !== 'string') return url
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+  if (base && url.startsWith(base + '/')) return url.slice(base.length)
+  return url
+}
+
 function getImageUrl(row) {
   if (row.images && Array.isArray(row.images) && row.images.length) return assetUrl(row.images[0])
   if (typeof row.images === 'string' && row.images) {
@@ -235,8 +244,8 @@ function resetForm() {
 function editSpot(row) {
   editingId.value = row.id
   Object.assign(form, { name: row.name || '', province: row.province || '', city: row.city || '', address: row.address || '', rating: row.rating || 0, ticketPrice: row.ticketPrice ?? 0, openingHours: row.openingHours || '', suggestedDuration: row.suggestedDuration, summary: row.summary || '', detail: row.detail || '' })
-  if (row.images && Array.isArray(row.images)) uploadedImages.value = row.images.map(assetUrl)
-  else if (typeof row.images === 'string' && row.images) { try { uploadedImages.value = JSON.parse(row.images).map(assetUrl) } catch { uploadedImages.value = [] } }
+  if (row.images && Array.isArray(row.images)) uploadedImages.value = row.images.map(normalizeImageUrl)
+  else if (typeof row.images === 'string' && row.images) { try { uploadedImages.value = JSON.parse(row.images).map(normalizeImageUrl) } catch { uploadedImages.value = [] } }
   else uploadedImages.value = []
   showDialog.value = true
 }

@@ -79,6 +79,13 @@ function assetUrl(url) {
   if (url.startsWith(import.meta.env.BASE_URL)) return url
   return import.meta.env.BASE_URL.replace(/\/$/, '') + url
 }
+// 编辑时还原为原始存储路径，避免管理端 /admin 前缀写回数据库
+function normalizeImageUrl(url) {
+  if (!url || typeof url !== 'string') return url
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/$/, '')
+  if (base && url.startsWith(base + '/')) return url.slice(base.length)
+  return url
+}
 function getImageUrl(row) {
   if (row.images && Array.isArray(row.images) && row.images.length) return assetUrl(row.images[0])
   if (typeof row.images === 'string' && row.images) { try { const arr = JSON.parse(row.images); return arr?.length ? assetUrl(arr[0]) : null } catch { return null } }
@@ -98,7 +105,7 @@ async function batchGenerateDetail() {
 }
 function openDialog() { resetForm(); showDialog.value = true }
 function resetForm() { editingId.value = null; Object.assign(form, { name: '', city: '', summary: '', detail: '' }); uploadedImages.value = [] }
-function editItem(row) { editingId.value = row.id; Object.assign(form, { name: row.name || '', city: row.city || '', summary: row.summary || '', detail: row.detail || '' }); uploadedImages.value = Array.isArray(row.images) ? row.images.map(assetUrl) : typeof row.images === 'string' ? (() => { try { return JSON.parse(row.images).map(assetUrl) } catch { return [] } })() : []; showDialog.value = true }
+function editItem(row) { editingId.value = row.id; Object.assign(form, { name: row.name || '', city: row.city || '', summary: row.summary || '', detail: row.detail || '' }); uploadedImages.value = Array.isArray(row.images) ? row.images.map(normalizeImageUrl) : typeof row.images === 'string' ? (() => { try { return JSON.parse(row.images).map(normalizeImageUrl) } catch { return [] } })() : []; showDialog.value = true }
 async function handleFileSelect(e) { const file = e.target.files?.[0]; if (!file) return; e.target.value = ''; if (!file.type.startsWith('image/')) return alert('只能上传图片'); if (file.size > 5*1024*1024) return alert('图片不超过5MB'); uploading.value = true; try { const fd = new FormData(); fd.append('file', file); const res = await request.post('/upload/image', fd, { headers: { 'Content-Type': 'multipart/form-data' } }); if (res.data?.url) uploadedImages.value.push(res.data.url) } catch { alert('上传失败') } finally { uploading.value = false } }
 function removeImage(idx) { uploadedImages.value.splice(idx, 1) }
 async function handleSave() { if (!form.name.trim()) return alert('请输入美食名称'); saving.value = true; try { const data = { ...form, images: uploadedImages.value.length > 0 ? JSON.stringify(uploadedImages.value) : null }; if (editingId.value) { await request.put('/admin/foods/' + editingId.value, data) } else { await request.post('/admin/foods', data) }; showDialog.value = false; fetchFoods() } catch { alert('保存失败') } finally { saving.value = false } }
