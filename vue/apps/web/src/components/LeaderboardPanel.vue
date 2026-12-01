@@ -7,7 +7,7 @@
           :key="t.key"
           class="lb-type-btn"
           :class="{ active: currentType === t.key }"
-          @click="currentType = t.key"
+          @click="currentType = t.key; load()"
         >{{ t.label }}</button>
       </div>
       <select v-model="currentCity" class="lb-city-select" @change="load">
@@ -87,6 +87,8 @@ import {
 const props = defineProps({
   type: { type: String, default: 'spot' },
   city: { type: String, default: '' },
+  category: { type: String, default: '' },
+  sortBy: { type: String, default: '' },
   limit: { type: Number, default: 12 },
   showTypeTabs: { type: Boolean, default: true },
   cities: { type: Array, default: () => [] }
@@ -103,20 +105,26 @@ const loading = ref(false)
 const DEFAULT_CITIES = ['北京', '上海', '杭州', '成都', '重庆', '西安', '三亚', '丽江', '厦门', '广州', '南京', '苏州']
 const cityOptions = computed(() => props.cities?.length ? props.cities : DEFAULT_CITIES)
 
+let loadSeq = 0
 async function load() {
+  const seq = ++loadSeq
   loading.value = true
   try {
     const res = await getLeaderboard({
       contentType: currentType.value,
       city: currentCity.value,
+      category: props.category,
       rule: currentRule.value,
+      sortBy: props.sortBy,
       limit: props.limit
     })
+    // 丢弃过期响应，避免快速切换时旧结果覆盖新结果
+    if (seq !== loadSeq) return
     items.value = res.data || []
   } catch {
-    items.value = []
+    if (seq === loadSeq) items.value = []
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -133,6 +141,7 @@ watch(() => props.type, (val) => {
   currentType.value = val
   load()
 })
+watch([() => props.category, () => props.sortBy], load)
 onMounted(load)
 </script>
 
