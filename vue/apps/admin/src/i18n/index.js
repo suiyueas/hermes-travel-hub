@@ -6,7 +6,7 @@ const messages = {
     nav: {
       dashboard: '仪表盘', spots: '景点管理', foods: '美食管理', cultures: '文化管理',
       users: '用户管理', travelogues: '游记审核', notifications: '通知管理',
-      reviews: '评价管理', comments: '评论审核'
+      reviews: '评价管理', comments: '评论审核', rag: '知识库'
     },
     header: {
       brand: '小理旅行', admin: '管理后台', logout: '退出', language: '中 / EN'
@@ -16,7 +16,7 @@ const messages = {
     nav: {
       dashboard: 'Dashboard', spots: 'Spots', foods: 'Food', cultures: 'Culture',
       users: 'Users', travelogues: 'Travel notes', notifications: 'Notifications',
-      reviews: 'Reviews', comments: 'Comments'
+      reviews: 'Reviews', comments: 'Comments', rag: 'Knowledge Base'
     },
     header: {
       brand: 'Xiaoli Travel', admin: 'Admin', logout: 'Log out', language: '中 / EN'

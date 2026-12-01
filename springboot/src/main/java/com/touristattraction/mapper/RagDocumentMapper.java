@@ -4,6 +4,7 @@ import com.touristattraction.entity.RagDocument;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import java.util.List;
+import java.util.Map;
 
 /**
  * RAG知识库Mapper
@@ -56,6 +57,18 @@ public interface RagDocumentMapper {
     int syncFromReviews();
 
     int syncFromTravelogues();
+
+    /** 管理端：分页列出知识文档（可按类型/关键词筛选） */
+    List<RagDocument> selectList(@Param("docType") String docType,
+                                 @Param("keyword") String keyword,
+                                 @Param("offset") int offset,
+                                 @Param("limit") int limit);
+
+    /** 管理端：统计文档总数（可按类型/关键词筛选） */
+    long countList(@Param("docType") String docType, @Param("keyword") String keyword);
+
+    /** 管理端：按类型统计文档数量 */
+    List<Map<String, Object>> countByType();
 
     /** 按实体 UPSERT：实体编辑后刷新已有知识文档（uk_doc_type_entity） */
     int upsertSpot(@Param("entityId") Long entityId);

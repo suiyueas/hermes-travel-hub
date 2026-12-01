@@ -94,6 +94,33 @@
         LIMIT 1
     </select>
 
+    <!-- 管理端：分页列表 -->
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM rag_documents
+        <where>
+            <if test="docType != null and docType != ''">AND doc_type = #{docType}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (title LIKE CONCAT('%', #{keyword}, '%') OR summary LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY updated_at DESC, id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*) FROM rag_documents
+        <where>
+            <if test="docType != null and docType != ''">AND doc_type = #{docType}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (title LIKE CONCAT('%', #{keyword}, '%') OR summary LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
+    <select id="countByType" resultType="java.util.Map">
+        SELECT doc_type AS docType, COUNT(*) AS count FROM rag_documents GROUP BY doc_type
+    </select>
+
     <!-- 批量插入 -->
     <insert id="batchInsert">
         INSERT INTO rag_documents (doc_type, entity_id, title, content, summary, tags, metadata,

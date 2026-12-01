@@ -25,6 +25,7 @@ const routes = [
       { path: 'notifications/edit/:id', name: 'AdminNotificationEdit', component: () => import('../views/AdminNotificationForm.vue') },
       { path: 'notifications/dashboard', name: 'AdminNotificationDashboard', component: () => import('../views/AdminNotificationDashboard.vue') },
       { path: 'notifications/users', name: 'AdminUserNotifications', component: () => import('../views/UserNotifications.vue') },
+      { path: 'rag', name: 'AdminRag', component: () => import('../views/RagManage.vue') },
       { path: 'reviews', name: 'AdminReview', component: () => import('../views/AdminReview.vue') },
       { path: 'comments', name: 'AdminComment', component: () => import('../views/AdminComment.vue') }
     ]

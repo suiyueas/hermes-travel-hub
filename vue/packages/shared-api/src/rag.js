@@ -14,3 +14,30 @@ export function searchKnowledgeBase(query, limit = 5) {
 export function logCitations(data) {
   return request.post('/rag/citations/log', data)
 }
+
+// ============ 管理端：知识库管理 ============
+
+// 分页列出知识文档
+export function getRagDocuments(params) {
+  return request.get('/admin/rag/documents', { params })
+}
+
+// 按类型统计
+export function getRagStats() {
+  return request.get('/admin/rag/stats')
+}
+
+// 全量同步
+export function syncAllRag() {
+  return request.post('/admin/rag/sync')
+}
+
+// 同步单个实体
+export function syncRagEntity(docType, entityId) {
+  return request.post(`/admin/rag/sync/${docType}/${entityId}`)
+}
+
+// 检索测试
+export function searchRag(query, limit = 5) {
+  return request.post('/admin/rag/search', null, { params: { query, limit } })
+}
