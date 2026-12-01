@@ -391,7 +391,8 @@ onMounted(async () => {
     const tasks = []
 
     tasks.push(
-      getWeatherBySpot(spotId).then(res => { weather.value = res.data }).catch(() => {})
+      // 后端返回 { spotId, city, weather, outfitAdvice }，天气详情在 weather 字段
+      getWeatherBySpot(spotId).then(res => { weather.value = res.data?.weather || null }).catch(() => {})
     )
 
     if (userStore.isLoggedIn) {
