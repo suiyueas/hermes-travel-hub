@@ -34,7 +34,7 @@ const request = axios.create({
 })
 
 // 公开接口列表 — 不需要 token（仅匹配 /api/xxx 前缀的非 admin 请求）
-const PUBLIC_PREFIXES = ['/auth/', '/admin/auth/', '/spots', '/recommend/chat', '/travelogue/published', '/trips/published', '/foods', '/cultures', '/rag/search', '/rag/ask', '/rag/hot']
+const PUBLIC_PREFIXES = ['/auth/', '/admin/auth/', '/spots', '/recommend/chat', '/travelogue/published', '/trips/published', '/foods', '/cultures', '/rag/search', '/rag/ask', '/rag/hot', '/ai-persona/list']
 
 function isPublicUrl(url) {
   // admin 请求永远需要 token

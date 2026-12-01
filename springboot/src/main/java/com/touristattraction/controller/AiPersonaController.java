@@ -28,8 +28,8 @@ public class AiPersonaController {
 
     @Operation(summary = "获取所有可用人格")
     @GetMapping("/list")
-    public ResponseEntity<List<AiPersona>> getActivePersonas() {
-        return ResponseEntity.ok(aiPersonaService.getActivePersonas());
+    public Result<List<AiPersona>> getActivePersonas() {
+        return Result.success(aiPersonaService.getActivePersonas());
     }
 
     @Operation(summary = "根据城市获取人格")

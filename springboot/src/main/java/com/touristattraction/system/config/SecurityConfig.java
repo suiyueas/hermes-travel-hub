@@ -79,6 +79,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/travelogue/my").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/travelogue/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/search", "/api/search/**").permitAll()
+                        // AI人格列表与当前人格只读接口：游客可浏览/临时切换（保存仍需登录）
+                        .requestMatchers(HttpMethod.GET, "/api/ai-persona/list", "/api/ai-persona/my").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/rag/search", "/api/rag/search/**", "/api/rag/hot/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/rag/ask").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/search/ai").permitAll()

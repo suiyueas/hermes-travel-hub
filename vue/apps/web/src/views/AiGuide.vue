@@ -256,7 +256,8 @@ function speakAnswer(content) {
 async function loadPersonas() {
   try {
     const [listRes, myRes] = await Promise.all([getPersonas(), getMyPersona()])
-    personas.value = listRes.data || []
+    // /list 曾返回裸数组，兼容 Result 包装与数组两种格式
+    personas.value = Array.isArray(listRes) ? listRes : (listRes?.data || [])
     const mine = myRes.data
     currentPersona.value = mine
     currentPersonaCode.value = mine?.personaCode || ''
