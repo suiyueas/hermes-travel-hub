@@ -20,6 +20,9 @@ const routes = [
     component: () => import('../components/Layout.vue'),
     children: [
       { path: '', name: 'Home', component: () => import('../views/Home.vue'), meta: { public: true } },
+      // /explore：多合一探索界面（景点/美食/文化切换），顶部导航「探索」入口
+      { path: 'explore', name: 'Explore', component: () => import('../views/SpotList.vue'), meta: { public: true } },
+      // /spots：景点专属列表页（与 /foods、/cultures 对称）
       { path: 'spots', name: 'SpotList', component: () => import('../views/SpotExplore.vue'), meta: { public: true } },
       { path: 'spots/:id', name: 'SpotDetail', component: () => import('../views/SpotDetail.vue'), meta: { public: true, hideFooter: true } },
       // 首页三条入口的专属落地页（复用探索列表组件，但拥有独立 URL 与页面状态）
