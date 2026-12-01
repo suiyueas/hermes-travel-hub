@@ -32,7 +32,7 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class UploadCleanupService {
 
-    /** 每张表取一个文本列，从中正则提取 /files/images/ 引用 */
+    /** 每张表取一个文本列，从中正则提取 /files/ 下的图片引用 */
     private static final List<String> REFERENCE_SOURCES = List.of(
             "SELECT images AS v FROM reviews",
             "SELECT images AS v FROM travelogues",
@@ -46,7 +46,14 @@ public class UploadCleanupService {
             "SELECT avatar_url AS v FROM ai_personas"
     );
 
-    private static final Pattern FILE_REF = Pattern.compile("/files/images/([A-Za-z0-9._-]+)");
+    /**
+     * 匹配新旧两种路径：
+     * - 旧：/files/images/xxx
+     * - 新：/files/(admin|user)/images/xxx
+     * 捕获组 1 = 文件名（清理按文件名比对，跨目录同名概率可忽略）
+     */
+    private static final Pattern FILE_REF = Pattern.compile(
+            "/files/(?:(?:admin|user)/)?images/([A-Za-z0-9._-]+)");
 
     private final JdbcTemplate jdbcTemplate;
 
@@ -75,24 +82,32 @@ public class UploadCleanupService {
             }
         }
 
-        Path dir = Paths.get(localPath).toAbsolutePath().normalize().resolve("images");
-        if (!Files.isDirectory(dir)) return;
+        Path root = Paths.get(localPath).toAbsolutePath().normalize();
+        // 同时覆盖 admin/images、user/images 与兼容旧版 images 目录
+        Path[] dirs = {
+                root.resolve("admin").resolve("images"),
+                root.resolve("user").resolve("images"),
+                root.resolve("images")
+        };
 
         long cutoff = System.currentTimeMillis() - TimeUnit.HOURS.toMillis(graceHours);
         int deleted = 0;
-        try (Stream<Path> files = Files.list(dir)) {
-            for (Path file : files.toList()) {
-                String name = file.getFileName().toString();
-                if (referenced.contains(name)) continue;
-                try {
-                    if (Files.getLastModifiedTime(file).toMillis() >= cutoff) continue;
-                    if (Files.deleteIfExists(file)) deleted++;
-                } catch (IOException e) {
-                    log.warn("删除孤儿图片失败: {}", name, e);
+        for (Path dir : dirs) {
+            if (!Files.isDirectory(dir)) continue;
+            try (Stream<Path> files = Files.list(dir)) {
+                for (Path file : files.toList()) {
+                    String name = file.getFileName().toString();
+                    if (referenced.contains(name)) continue;
+                    try {
+                        if (Files.getLastModifiedTime(file).toMillis() >= cutoff) continue;
+                        if (Files.deleteIfExists(file)) deleted++;
+                    } catch (IOException e) {
+                        log.warn("删除孤儿图片失败: {}", name, e);
+                    }
                 }
+            } catch (IOException e) {
+                log.warn("扫描上传目录失败: {}", dir, e);
             }
-        } catch (IOException e) {
-            log.error("扫描上传目录失败: {}", dir, e);
         }
         if (deleted > 0) {
             log.info("清理孤儿图片 {} 张", deleted);

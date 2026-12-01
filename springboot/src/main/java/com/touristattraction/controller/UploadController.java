@@ -1,6 +1,8 @@
 package com.touristattraction.controller;
 
+import com.touristattraction.system.domain.LoginUser;
 import com.touristattraction.system.domain.Result;
+import com.touristattraction.system.utils.SecurityUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
@@ -26,17 +28,20 @@ public class UploadController {
     @Value("${storage.local.url-prefix:/files}")
     private String urlPrefix;
 
-    private Path uploadDir;
+    private Path basePath;
+
+    /** 管理员与用户上传目录互不混用，便于审计、配额与孤儿清理 */
+    private static final String ADMIN_DIR = "admin";
+    private static final String USER_DIR = "user";
 
     @PostConstruct
     public void init() {
-        Path basePath = Paths.get(localPath).toAbsolutePath().normalize();
-        uploadDir = basePath.resolve("images");
+        basePath = Paths.get(localPath).toAbsolutePath().normalize();
         try {
-            Files.createDirectories(uploadDir);
-            log.info("Upload dir ready: {}", uploadDir.toAbsolutePath());
+            Files.createDirectories(basePath);
+            log.info("Upload root ready: {}", basePath.toAbsolutePath());
         } catch (IOException e) {
-            log.error("Failed to create upload dir: {}", uploadDir, e);
+            log.error("Failed to create upload root: {}", basePath, e);
         }
     }
 
@@ -60,17 +65,20 @@ public class UploadController {
             return Result.error(400, "只支持 jpg/png/webp 格式");
         }
 
+        // 按登录角色区分存储目录：管理员 → admin，普通用户 → user
+        LoginUser current = SecurityUtil.getCurrentUser();
+        String scope = (current != null && "ADMIN".equals(current.getRole())) ? ADMIN_DIR : USER_DIR;
+
         try {
-            if (!Files.exists(uploadDir)) {
-                Files.createDirectories(uploadDir);
-            }
+            Path uploadDir = basePath.resolve(scope).resolve("images");
+            Files.createDirectories(uploadDir);
 
             String fileName = UUID.randomUUID().toString().replace("-", "") + ext;
             Path destPath = uploadDir.resolve(fileName);
             file.transferTo(destPath.toFile());
 
-            String url = urlPrefix + "/images/" + fileName;
-            log.info("Upload OK: {} -> {}", originalName, url);
+            String url = urlPrefix + "/" + scope + "/images/" + fileName;
+            log.info("Upload OK [{}]: {} -> {}", scope, originalName, url);
 
             Map<String, String> result = new HashMap<>();
             result.put("url", url);
