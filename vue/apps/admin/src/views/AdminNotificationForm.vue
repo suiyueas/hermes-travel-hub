@@ -39,7 +39,10 @@
         </el-select>
       </el-form-item>
       <el-form-item v-if="form.targetType !== 'all'" label="目标条件">
-        <el-input v-model="form.targetCondition" :placeholder="conditionPlaceholder" />
+        <el-select v-if="form.targetType === 'group'" v-model="form.targetCondition" placeholder="选择用户组" clearable style="width:100%">
+          <el-option v-for="g in groups" :key="g.id" :label="`${g.groupName} (${g.groupCode})`" :value="g.groupCode" />
+        </el-select>
+        <el-input v-else v-model="form.targetCondition" :placeholder="conditionPlaceholder" />
         <div class="form-tip">{{ conditionTip }}</div>
       </el-form-item>
       <el-form-item label="定时发送">
@@ -58,7 +61,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { createTask, getTask, updateTask, executeTask } from '@tourist/api/notification'
+import { createTask, getTask, updateTask, executeTask, getGroups } from '@tourist/api/notification'
 import { ElMessage } from 'element-plus'
 
 const router = useRouter()
@@ -94,6 +97,8 @@ const conditionTip = computed(() => {
   return '支持单个数值，或 JSON 条件：{"role":"USER","memberLevelId":3}'
 })
 
+const groups = ref([])
+
 const form = ref({
   taskName: '', notificationType: 'operate', priority: 'P2',
   title: '', content: '', jumpUrl: '', targetType: 'all', targetCondition: '', scheduledAt: null,
@@ -101,6 +106,7 @@ const form = ref({
 })
 
 onMounted(async () => {
+  try { const res = await getGroups(); groups.value = res.data || [] } catch {}
   if (isEdit.value) {
     loading.value = true
     try {
