@@ -20,7 +20,7 @@ const routes = [
     component: () => import('../components/Layout.vue'),
     children: [
       { path: '', name: 'Home', component: () => import('../views/Home.vue'), meta: { public: true } },
-      { path: 'spots', name: 'SpotList', component: () => import('../views/SpotList.vue'), meta: { public: true } },
+      { path: 'spots', name: 'SpotList', component: () => import('../views/SpotExplore.vue'), meta: { public: true } },
       { path: 'spots/:id', name: 'SpotDetail', component: () => import('../views/SpotDetail.vue'), meta: { public: true, hideFooter: true } },
       // 首页三条入口的专属落地页（复用探索列表组件，但拥有独立 URL 与页面状态）
       { path: 'avoid-crowd', name: 'AvoidCrowd', component: () => import('../views/SpotList.vue'), meta: { public: true } },
