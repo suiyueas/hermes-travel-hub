@@ -79,6 +79,7 @@
     </update>
 
     <update id="updateStatus">UPDATE notification_tasks SET status = #{status} WHERE id = #{id}</update>
+    <update id="updateTargetCount">UPDATE notification_tasks SET target_count = #{count} WHERE id = #{id}</update>
     <update id="incrementSentCount">UPDATE notification_tasks SET sent_count = sent_count + #{count} WHERE id = #{id}</update>
     <update id="incrementReadCount">UPDATE notification_tasks SET read_count = read_count + 1 WHERE id = #{id}</update>
 </mapper>

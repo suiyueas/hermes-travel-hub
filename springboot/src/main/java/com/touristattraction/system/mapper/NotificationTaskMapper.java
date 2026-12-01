@@ -17,6 +17,7 @@ public interface NotificationTaskMapper {
     List<NotificationTask> findPending(@Param("now") LocalDateTime now);
     int update(NotificationTask task);
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+    int updateTargetCount(@Param("id") Long id, @Param("count") int count);
     int incrementSentCount(@Param("id") Long id, @Param("count") int count);
     int incrementReadCount(@Param("id") Long id);
 }

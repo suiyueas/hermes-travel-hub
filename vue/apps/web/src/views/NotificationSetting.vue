@@ -49,6 +49,7 @@
       <!-- 通知类型 -->
       <div class="settings-section">
         <h3 class="section-title">📋 通知类型</h3>
+        <p class="section-hint">关闭某类通知后，消息仍会静默存入通知中心（不会漏掉），只是不再实时弹窗提醒。</p>
         <div class="settings-card">
           <div class="setting-item">
             <div class="setting-info">
@@ -388,6 +389,13 @@ onMounted(() => {
 
 .settings-section {
   margin-bottom: 32px;
+}
+
+.section-hint {
+  font-size: 13px;
+  color: var(--c-text3, #9A9590);
+  margin: -6px 0 14px;
+  line-height: 1.6;
 }
 
 .section-title {

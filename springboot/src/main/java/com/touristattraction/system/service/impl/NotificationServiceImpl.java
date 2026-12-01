@@ -33,10 +33,8 @@ public class NotificationServiceImpl implements NotificationService {
     public Long sendNotification(Long userId, String type, String title, String content,
                                  String jumpUrl, String jumpTarget, String sourceId, String sourceType) {
         UserNotificationSetting settings = userNotificationSettingMapper.findByUserId(userId);
-        if (settings != null && !isNotificationEnabled(settings, type)) {
-            log.debug("用户{}已关闭{}类型通知", userId, type);
-            return null;
-        }
+        // 用户关闭某类型通知 = 静默通知：仍然入库、计入未读，但不做实时推送打扰
+        boolean silent = settings != null && !isNotificationEnabled(settings, type);
 
         Notification notification = new Notification();
         notification.setUserId(userId);
@@ -54,8 +52,12 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setIsActive(1);
 
         notificationMapper.insert(notification);
-        webSocketHandler.push(userId, notification);
-        log.info("发送通知给用户{}: {}", userId, title);
+        if (!silent) {
+            webSocketHandler.push(userId, notification);
+        } else {
+            log.debug("用户{}已关闭{}类型通知，已静默入库", userId, type);
+        }
+        log.info("发送通知给用户{}: {}{}", userId, title, silent ? "（静默）" : "");
         return notification.getId();
     }
 
@@ -64,12 +66,10 @@ public class NotificationServiceImpl implements NotificationService {
     public void sendDesktopNotification(Long userId, String type, String title, String content,
                                         String jumpUrl, String sourceId, String sourceType) {
         UserNotificationSetting settings = userNotificationSettingMapper.findByUserId(userId);
-        if (settings != null && !isNotificationEnabled(settings, type)) {
-            log.debug("用户{}已关闭{}类型通知", userId, type);
-            return;
-        }
-
-        boolean showDesktop = settings != null && settings.getEnableDesktop() != null && settings.getEnableDesktop() == 1;
+        // 关闭该类型 = 静默：仍入库，但不弹桌面、不推 WebSocket
+        boolean silent = settings != null && !isNotificationEnabled(settings, type);
+        boolean showDesktop = !silent && settings != null
+                && settings.getEnableDesktop() != null && settings.getEnableDesktop() == 1;
 
         Notification notification = new Notification();
         notification.setUserId(userId);
@@ -87,8 +87,10 @@ public class NotificationServiceImpl implements NotificationService {
         notification.setIsActive(1);
 
         notificationMapper.insert(notification);
-        webSocketHandler.push(userId, notification);
-        log.info("发送桌面通知给用户{}: {}", userId, title);
+        if (!silent) {
+            webSocketHandler.push(userId, notification);
+        }
+        log.info("发送桌面通知给用户{}: {}{}", userId, title, silent ? "（静默）" : "");
     }
 
     @Override

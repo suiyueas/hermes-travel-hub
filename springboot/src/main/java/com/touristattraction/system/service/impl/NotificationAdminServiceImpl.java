@@ -56,8 +56,8 @@ public class NotificationAdminServiceImpl implements NotificationAdminService {
         taskMapper.updateStatus(id, 2);
         try {
             List<User> users = getTargetUsers(task);
+            taskMapper.updateTargetCount(id, users.size());
             if (users.isEmpty()) { taskMapper.updateStatus(id, 3); return; }
-            task.setTargetCount(users.size());
             List<NotificationSendLog> logs = new ArrayList<>();
             int sent = 0;
             for (User user : users) {
