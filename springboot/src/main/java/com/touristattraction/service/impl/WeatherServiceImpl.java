@@ -8,6 +8,7 @@ import com.touristattraction.system.config.WeatherConfig;
 import com.touristattraction.system.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
@@ -24,6 +25,12 @@ public class WeatherServiceImpl implements WeatherService {
     private final SpotMapper spotMapper;
     private final WeatherConfig weatherConfig;
     private final DeepSeekService deepSeekService;
+    private final RedisTemplate<String, Object> redisTemplate;
+
+    /** 天气数据变化较慢，按城市缓存 10 分钟，显著降低高德天气 API 调用量 */
+    private static final Duration WEATHER_TTL = Duration.ofMinutes(10);
+    /** 穿搭建议依赖 DeepSeek（付费），按城市+天气状况缓存 1 小时 */
+    private static final Duration OUTFIT_TTL = Duration.ofHours(1);
 
     @Override
     public Map<String, Object> getWeatherBySpotId(Long spotId) {
@@ -48,7 +55,7 @@ public class WeatherServiceImpl implements WeatherService {
             result.put("weather", weatherData);
 
             if (weatherData != null) {
-                String outfitAdvice = generateOutfitAdvice(weatherData);
+                String outfitAdvice = generateOutfitAdvice(spot.getCity(), weatherData);
                 result.put("outfitAdvice", outfitAdvice);
             }
         } catch (Exception e) {
@@ -61,6 +68,20 @@ public class WeatherServiceImpl implements WeatherService {
     }
 
     private Map<String, Object> fetchWeather(String city) {
+        String cacheKey = "weather:city:" + city;
+        try {
+            Object cached = redisTemplate.opsForValue().get(cacheKey);
+            if (cached instanceof Map<?, ?> map) {
+                Map<String, Object> hit = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> e : map.entrySet()) {
+                    hit.put(String.valueOf(e.getKey()), e.getValue());
+                }
+                return hit;
+            }
+        } catch (Exception e) {
+            log.debug("天气缓存读取失败，回源高德 API: {}", e.getMessage());
+        }
+
         try {
             String url = weatherConfig.getBaseUrl() + "/weather/weatherInfo";
             Map<String, Object> response = WebClient.create()
@@ -85,6 +106,11 @@ public class WeatherServiceImpl implements WeatherService {
                     weatherInfo.put("windDirection", liveData.get("winddirection"));
                     weatherInfo.put("windPower", liveData.get("windpower"));
                     weatherInfo.put("humidity", liveData.get("humidity"));
+                    try {
+                        redisTemplate.opsForValue().set(cacheKey, weatherInfo, WEATHER_TTL);
+                    } catch (Exception e) {
+                        log.debug("天气缓存写入失败: {}", e.getMessage());
+                    }
                     return weatherInfo;
                 }
             }
@@ -94,18 +120,32 @@ public class WeatherServiceImpl implements WeatherService {
         return null;
     }
 
-    private String generateOutfitAdvice(Map<String, Object> weatherData) {
-        try {
-            String weather = (String) weatherData.get("weather");
-            String temperature = (String) weatherData.get("temperature");
-            String windPower = (String) weatherData.get("windPower");
+    private String generateOutfitAdvice(String city, Map<String, Object> weatherData) {
+        String weather = String.valueOf(weatherData.get("weather"));
+        String temperature = String.valueOf(weatherData.get("temperature"));
+        String windPower = String.valueOf(weatherData.get("windPower"));
+        // 天气状况或温度变化时缓存键随之变化，避免拿到过期建议
+        String cacheKey = "weather:outfit:" + city + ":" + weather + ":" + temperature + ":" + windPower;
 
+        try {
+            Object cached = redisTemplate.opsForValue().get(cacheKey);
+            if (cached instanceof String advice) return advice;
+        } catch (Exception e) {
+            log.debug("穿搭建议缓存读取失败，回源 DeepSeek: {}", e.getMessage());
+        }
+
+        try {
             String prompt = String.format(
                     "根据以下天气信息，给出简洁的穿衣建议（50字以内）：天气：%s，气温：%s℃，风力：%s",
                     weather, temperature, windPower
             );
-
-            return deepSeekService.chat(prompt);
+            String advice = deepSeekService.chat(prompt);
+            try {
+                redisTemplate.opsForValue().set(cacheKey, advice, OUTFIT_TTL);
+            } catch (Exception e) {
+                log.debug("穿搭建议缓存写入失败: {}", e.getMessage());
+            }
+            return advice;
         } catch (Exception e) {
             log.error("生成穿搭建议失败: {}", e.getMessage());
             return "天气信息已获取，穿搭建议生成失败";

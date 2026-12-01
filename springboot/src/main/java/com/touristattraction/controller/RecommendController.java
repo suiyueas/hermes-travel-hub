@@ -125,6 +125,13 @@ public class RecommendController {
             params.add(category);
         }
 
+        // 规则过滤始终生效，与用户是否选择排序无关
+        if ("hidden".equals(rule)) {
+            sql.append("AND COALESCE(c.review_count,0) BETWEEN 1 AND 5 AND COALESCE(c.rating,0) >= 4.0 ");
+        } else if ("verified".equals(rule)) {
+            sql.append("AND COALESCE(c.review_count,0) >= 3 AND COALESCE(c.rating,0) >= 4.0 ");
+        }
+
         // 用户显式选择排序时优先采用；否则按榜单规则默认排序
         String userSort = sortBy == null ? "" : sortBy;
         if ("rating".equals(userSort)) {
@@ -134,10 +141,8 @@ public class RecommendController {
         } else if ("quiet".equals(userSort) || "crowd".equals(userSort)) {
             sql.append("ORDER BY COALESCE(c.review_count,0) ASC, COALESCE(c.rating,0) DESC, c.id DESC ");
         } else if ("hidden".equals(rule)) {
-            sql.append("AND COALESCE(c.review_count,0) BETWEEN 1 AND 5 AND COALESCE(c.rating,0) >= 4.0 ");
             sql.append("ORDER BY c.rating DESC, c.review_count ASC, c.id DESC ");
         } else if ("verified".equals(rule)) {
-            sql.append("AND COALESCE(c.review_count,0) >= 3 AND COALESCE(c.rating,0) >= 4.0 ");
             sql.append("ORDER BY c.rating DESC, c.review_count DESC, c.id DESC ");
         } else if ("hot".equals(rule)) {
             sql.append("ORDER BY c.rating DESC, c.review_count DESC, c.id DESC ");
