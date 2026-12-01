@@ -34,7 +34,7 @@ tourist-attraction/
 │   └── src/main/resources/
 │       ├── db/all.sql           # 数据库脚本汇总（唯一 SQL 入口）
 │       └── mapper/              # MyBatis XML
-├── vue/                         # 前端 monorepo（详见 vue/README.md）
+├── vue/                         # 前端 monorepo（详见下方「前端开发约定」）
 │   ├── apps/web/                # 用户端   dev: 5173
 │   ├── apps/admin/              # 管理端   dev: 5174/admin/
 │   └── packages/shared-api/     # 共享 API 封装
@@ -88,6 +88,17 @@ cd vue && npm install && npm run dev
 #    用户端 http://localhost:5173  管理端 http://localhost:5174/admin/
 #    需要 Swagger/Knife4j 时设置环境变量 API_DOCS_ENABLED=true（默认关闭）
 ```
+
+## 前端开发约定
+
+前端是 npm workspaces monorepo：`apps/web`（用户端）、`apps/admin`（管理端）、`packages/shared-api`（共享 API 层）。在 `vue/` 目录下常用命令：`npm install`（安装全部依赖）、`npm run dev` / `npm run dev:web`（用户端 5173）、`npm run dev:admin`（管理端 5174/admin/）、`npm run build`（构建两端）、`npm run type-check`（两端类型检查）。开发时两端都要启动，后端代理统一指向 `http://localhost:8080`。
+
+修改前端时务必注意以下约定，这些是踩过坑的：
+
+- **登录态隔离**：localStorage 键带命名空间 —— 用户端 `web.*`（`web.accessToken` …），管理端 `admin.*`（`admin.accessToken` …），同域名部署时互不覆盖。用户端首次加载会把旧的无前缀键迁移到 `web.*`。
+- **shared-api 不感知应用**：`packages/shared-api/src/request.js` 通过 `configureAuth({ getToken, refresh, logout, onSessionExpired })` 由各端在 `main.js` 注入自己的 store / router；API 模块统一用 `import xxx from '@tourist/api/xxx'` 引用，不要反向 import 某一端的 store。
+- **管理端路由**：`createWebHistory('/admin/')`，路由 `path` 不再带 `/admin` 前缀（如 `/dashboard`），页面 URL 仍是 `/admin/dashboard`；登录页为 `/admin/login`。跳转时用 `$router.push('/notifications')` 这类**不带 `/admin`** 的路径，写成 `/admin/notifications` 会被 base 拼成 `/admin/admin/...` 并被兜底路由重定向到仪表盘。
+- **管理端登录权限**：`stores/adminAuth.js` 直接用 `/api/auth/login` 的返回落地 `admin.accessToken`，`role !== 'ADMIN'` 时提示"非管理员账号"并阻止进入；权限由后端 `SecurityConfig` 的 `ROLE_ADMIN` 与 `/admin/login` 路由守卫保证（已移除旧的 viewMode 切换）。
 
 ## 数据库说明
 
