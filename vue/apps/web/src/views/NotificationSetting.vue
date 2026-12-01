@@ -93,6 +93,27 @@
             </div>
             <el-switch v-model="settings.enableOperate" />
           </div>
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">审核结果</span>
+              <span class="setting-desc">游记、评价、评论的审核通过与驳回结果</span>
+            </div>
+            <el-switch v-model="settings.enableAudit" />
+          </div>
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">安全提醒</span>
+              <span class="setting-desc">异地登录、密码变更等账号安全提醒</span>
+            </div>
+            <el-switch v-model="settings.enableSecurity" />
+          </div>
+          <div class="setting-item">
+            <div class="setting-info">
+              <span class="setting-label">内容动态</span>
+              <span class="setting-desc">关注的用户发布新游记、收藏内容有新互动</span>
+            </div>
+            <el-switch v-model="settings.enableContent" />
+          </div>
         </div>
       </div>
 
@@ -165,6 +186,9 @@ const settings = ref({
   enableInteract: true,
   enableOperate: false,
   enableAi: true,
+  enableAudit: true,
+  enableSecurity: true,
+  enableContent: true,
   enableDesktop: false,
   enableEmail: false,
   enableQuietHours: true,
@@ -245,6 +269,9 @@ async function loadSettings() {
         enableInteract: res.data.enableInteract === 1,
         enableOperate: res.data.enableOperate === 1,
         enableAi: res.data.enableAi === 1,
+        enableAudit: res.data.enableAudit !== 0,
+        enableSecurity: res.data.enableSecurity !== 0,
+        enableContent: res.data.enableContent !== 0,
         enableDesktop: res.data.enableDesktop === 1,
         enableEmail: res.data.enableEmail === 1,
         enableQuietHours: res.data.enableQuietHours === 1,
@@ -271,6 +298,9 @@ async function handleSave() {
       enableInteract: settings.value.enableInteract ? 1 : 0,
       enableOperate: settings.value.enableOperate ? 1 : 0,
       enableAi: settings.value.enableAi ? 1 : 0,
+      enableAudit: settings.value.enableAudit ? 1 : 0,
+      enableSecurity: settings.value.enableSecurity ? 1 : 0,
+      enableContent: settings.value.enableContent ? 1 : 0,
       enableDesktop: settings.value.enableDesktop ? 1 : 0,
       enableEmail: settings.value.enableEmail ? 1 : 0,
       enableQuietHours: settings.value.enableQuietHours ? 1 : 0,

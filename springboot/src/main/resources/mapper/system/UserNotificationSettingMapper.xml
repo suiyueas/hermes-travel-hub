@@ -12,6 +12,9 @@
         <result column="enable_interact" property="enableInteract"/>
         <result column="enable_operate" property="enableOperate"/>
         <result column="enable_ai" property="enableAi"/>
+        <result column="enable_audit" property="enableAudit"/>
+        <result column="enable_security" property="enableSecurity"/>
+        <result column="enable_content" property="enableContent"/>
         <result column="enable_desktop" property="enableDesktop"/>
         <result column="enable_email" property="enableEmail"/>
         <result column="quiet_hours_start" property="quietHoursStart"/>
@@ -24,7 +27,7 @@
     <!-- 基础列 -->
     <sql id="Base_Column_List">
         id, user_id, enable_order, enable_member, enable_system, enable_interact,
-        enable_operate, enable_ai, enable_desktop, enable_email,
+        enable_operate, enable_ai, enable_audit, enable_security, enable_content, enable_desktop, enable_email,
         quiet_hours_start, quiet_hours_end, enable_quiet_hours,
         created_at, updated_at
     </sql>
@@ -33,12 +36,12 @@
     <insert id="insert" parameterType="com.touristattraction.system.domain.UserNotificationSetting" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO user_notification_settings (
             user_id, enable_order, enable_member, enable_system, enable_interact,
-            enable_operate, enable_ai, enable_desktop, enable_email,
-            quiet_hours_start, quiet_hours_end, enable_quiet_hours
+            enable_operate, enable_ai, enable_audit, enable_security, enable_content,
+            enable_desktop, enable_email, quiet_hours_start, quiet_hours_end, enable_quiet_hours
         ) VALUES (
             #{userId}, #{enableOrder}, #{enableMember}, #{enableSystem}, #{enableInteract},
-            #{enableOperate}, #{enableAi}, #{enableDesktop}, #{enableEmail},
-            #{quietHoursStart}, #{quietHoursEnd}, #{enableQuietHours}
+            #{enableOperate}, #{enableAi}, #{enableAudit}, #{enableSecurity}, #{enableContent},
+            #{enableDesktop}, #{enableEmail}, #{quietHoursStart}, #{quietHoursEnd}, #{enableQuietHours}
         )
     </insert>
 
@@ -59,6 +62,9 @@
             <if test="enableInteract != null">enable_interact = #{enableInteract},</if>
             <if test="enableOperate != null">enable_operate = #{enableOperate},</if>
             <if test="enableAi != null">enable_ai = #{enableAi},</if>
+            <if test="enableAudit != null">enable_audit = #{enableAudit},</if>
+            <if test="enableSecurity != null">enable_security = #{enableSecurity},</if>
+            <if test="enableContent != null">enable_content = #{enableContent},</if>
             <if test="enableDesktop != null">enable_desktop = #{enableDesktop},</if>
             <if test="enableEmail != null">enable_email = #{enableEmail},</if>
             <if test="quietHoursStart != null">quiet_hours_start = #{quietHoursStart},</if>

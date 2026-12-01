@@ -119,7 +119,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Override
     public Map<String, Integer> getUnreadCountByType(Long userId) {
         Map<String, Integer> countMap = new HashMap<>();
-        String[] types = {"order", "member", "system", "interact", "operate", "ai"};
+        String[] types = {"order", "member", "system", "interact", "operate", "ai", "audit", "security", "content"};
         for (String type : types) {
             int count = notificationMapper.countUnreadByUserIdAndType(userId, type);
             if (count > 0) {
@@ -194,6 +194,9 @@ public class NotificationServiceImpl implements NotificationService {
             settings.setEnableInteract(1);
             settings.setEnableOperate(0);
             settings.setEnableAi(1);
+            settings.setEnableAudit(1);
+            settings.setEnableSecurity(1);
+            settings.setEnableContent(1);
             settings.setEnableDesktop(0);
             settings.setEnableEmail(0);
             settings.setEnableQuietHours(1);
@@ -210,6 +213,9 @@ public class NotificationServiceImpl implements NotificationService {
             case "interact" -> settings.getEnableInteract() != null && settings.getEnableInteract() == 1;
             case "operate" -> settings.getEnableOperate() != null && settings.getEnableOperate() == 1;
             case "ai" -> settings.getEnableAi() != null && settings.getEnableAi() == 1;
+            case "audit" -> settings.getEnableAudit() == null || settings.getEnableAudit() == 1;
+            case "security" -> settings.getEnableSecurity() == null || settings.getEnableSecurity() == 1;
+            case "content" -> settings.getEnableContent() == null || settings.getEnableContent() == 1;
             default -> true;
         };
     }

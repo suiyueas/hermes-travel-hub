@@ -36,6 +36,9 @@
           <el-option label="积分达到" value="points" />
           <el-option label="最近注册用户" value="new" />
           <el-option label="指定用户组" value="group" />
+          <el-option label="指定用户" value="specific" />
+          <el-option label="按角色" value="role" />
+          <el-option label="按常去城市" value="city" />
         </el-select>
       </el-form-item>
       <el-form-item v-if="form.targetType !== 'all'" label="目标条件">
@@ -79,7 +82,9 @@ const canExecute = computed(() => {
 const types = [
   { label: '订单', value: 'order' }, { label: '会员', value: 'member' },
   { label: '系统', value: 'system' }, { label: '互动', value: 'interact' },
-  { label: '运营', value: 'operate' }, { label: 'AI', value: 'ai' }
+  { label: '运营', value: 'operate' }, { label: 'AI', value: 'ai' },
+  { label: '审核结果', value: 'audit' }, { label: '安全提醒', value: 'security' },
+  { label: '内容动态', value: 'content' }
 ]
 
 const conditionPlaceholder = computed(() => {
@@ -87,13 +92,20 @@ const conditionPlaceholder = computed(() => {
     member: '如：3（会员等级ID）',
     points: '如：100（最低积分）',
     new: '如：7（最近7天注册）',
-    group: '如：vip_group（用户组编码）'
+    group: '如：vip_group（用户组编码）',
+    specific: '如：1,2,3（多个用户ID用逗号分隔）',
+    role: 'USER 或 ADMIN',
+    city: '如：杭州（按用户画像中的常去城市匹配）'
   }
   return map[form.value.targetType] || '选填'
 })
 
 const conditionTip = computed(() => {
-  if (form.value.targetType === 'group') return '也可填写 JSON：{"memberLevelId":3,"minPoints":100,"registeredDays":7}'
+  const t = form.value.targetType
+  if (t === 'group') return '也可填写 JSON：{"memberLevelId":3,"minPoints":100,"registeredDays":7}'
+  if (t === 'specific') return '仅给列出的用户发送；使用用户列表页的ID'
+  if (t === 'role') return 'USER=普通用户，ADMIN=管理员；留空默认 USER'
+  if (t === 'city') return '匹配用户旅行画像中"已访问城市"包含该城市的用户'
   return '支持单个数值，或 JSON 条件：{"role":"USER","memberLevelId":3}'
 })
 

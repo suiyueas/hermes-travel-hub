@@ -329,6 +329,9 @@ CREATE TABLE IF NOT EXISTS user_notification_settings (
     enable_interact TINYINT DEFAULT 1 COMMENT '互动通知',
     enable_operate TINYINT DEFAULT 0 COMMENT '运营通知（默认关闭）',
     enable_ai TINYINT DEFAULT 1 COMMENT 'AI通知',
+    enable_audit TINYINT DEFAULT 1 COMMENT '审核结果通知（游记/评价/评论审核）',
+    enable_security TINYINT DEFAULT 1 COMMENT '安全提醒通知',
+    enable_content TINYINT DEFAULT 1 COMMENT '内容动态通知（关注的人发布等）',
     enable_desktop TINYINT DEFAULT 0 COMMENT '桌面通知开关',
     enable_email TINYINT DEFAULT 0 COMMENT '邮件通知开关',
     quiet_hours_start TIME DEFAULT '22:00' COMMENT '免打扰开始时间',
@@ -1713,4 +1716,29 @@ ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
 
 DROP PROCEDURE IF EXISTS __idx_add;
 DROP PROCEDURE IF EXISTS __idx_drop;
+
+-- ===== 通知类型扩展：审核结果 / 安全提醒 / 内容动态（幂等补列）=====
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE user_notification_settings ADD COLUMN enable_audit TINYINT DEFAULT 1 COMMENT ''审核结果通知'' AFTER enable_ai')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_notification_settings' AND COLUMN_NAME = 'enable_audit'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE user_notification_settings ADD COLUMN enable_security TINYINT DEFAULT 1 COMMENT ''安全提醒通知'' AFTER enable_audit')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_notification_settings' AND COLUMN_NAME = 'enable_security'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE user_notification_settings ADD COLUMN enable_content TINYINT DEFAULT 1 COMMENT ''内容动态通知'' AFTER enable_security')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_notification_settings' AND COLUMN_NAME = 'enable_content'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
 

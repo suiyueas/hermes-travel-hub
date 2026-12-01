@@ -104,7 +104,10 @@ const tabs = computed(() => [
   { label: '系统', value: 'system', count: notificationStore.countByType.system || 0 },
   { label: '互动', value: 'interact', count: notificationStore.countByType.interact || 0 },
   { label: '运营', value: 'operate', count: notificationStore.countByType.operate || 0 },
-  { label: 'AI', value: 'ai', count: notificationStore.countByType.ai || 0 }
+  { label: 'AI', value: 'ai', count: notificationStore.countByType.ai || 0 },
+  { label: '审核', value: 'audit', count: notificationStore.countByType.audit || 0 },
+  { label: '安全', value: 'security', count: notificationStore.countByType.security || 0 },
+  { label: '内容', value: 'content', count: notificationStore.countByType.content || 0 }
 ])
 
 // 通知列表

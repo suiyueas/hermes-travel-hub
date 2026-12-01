@@ -94,6 +94,22 @@ public class NotificationAdminServiceImpl implements NotificationAdminService {
             return userMapper.findAll();
         }
 
+        // 指定用户：条件为逗号分隔的用户ID
+        if ("specific".equals(targetType)) {
+            if (condition == null || condition.isBlank()) return Collections.emptyList();
+            List<Long> ids = Arrays.stream(condition.split("[,，\\s]+"))
+                    .map(String::trim).filter(s -> !s.isEmpty())
+                    .map(s -> { try { return Long.valueOf(s); } catch (NumberFormatException e) { return null; } })
+                    .filter(java.util.Objects::nonNull).toList();
+            return ids.isEmpty() ? Collections.emptyList() : userMapper.findByIds(ids);
+        }
+
+        // 按常去城市：条件为城市名
+        if ("city".equals(targetType)) {
+            if (condition == null || condition.isBlank()) return Collections.emptyList();
+            return userMapper.findByCity(condition.trim());
+        }
+
         // 用户组：真正的筛选条件来自用户组配置的 condition_config
         if ("group".equals(targetType)) {
             String groupCode = condition;
@@ -113,15 +129,19 @@ public class NotificationAdminServiceImpl implements NotificationAdminService {
         Integer minPoints = asInt(cfg.get("minPoints"));
         Integer registeredDays = asInt(cfg.get("registeredDays"));
 
+        // 按角色：条件为 USER / ADMIN
+        if ("role".equals(targetType)) {
+            role = (condition == null || condition.isBlank()) ? "USER" : condition.trim().toUpperCase();
+        }
+
         // 简写：条件只有一个数字时，按目标类型解释（如 member -> 会员等级ID）
-        if (cfg.isEmpty() && condition != null && !condition.isBlank()) {
+        if (cfg.isEmpty() && condition != null && !condition.isBlank() && !"role".equals(targetType)) {
             Integer value = asInt(condition);
             if (value != null) {
                 switch (targetType) {
                     case "member" -> memberLevelId = value;
                     case "points" -> minPoints = value;
                     case "new" -> registeredDays = value;
-                    case "role" -> role = condition;
                     default -> log.warn("任务{}使用了未知的目标类型: {}", task.getId(), targetType);
                 }
             }

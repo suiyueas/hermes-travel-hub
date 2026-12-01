@@ -66,6 +66,26 @@
         ORDER BY created_at DESC
     </select>
 
+    <!-- 指定用户ID集合（定向通知） -->
+    <select id="findByIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM users
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY created_at DESC
+    </select>
+
+    <!-- 按常去城市筛选（定向通知），基于用户旅行画像的 visited_cities JSON 数组 -->
+    <select id="findByCity" resultMap="BaseResultMap">
+        SELECT u.id, u.username, u.email, u.phone, u.password_hash, u.role,
+               u.member_level, u.member_points, u.member_level_id, u.preferences,
+               u.personalization_enabled, u.ai_retention_days, u.avatar, u.created_at, u.updated_at
+        FROM users u
+        INNER JOIN user_travel_profiles p ON p.user_id = u.id
+        WHERE p.visited_cities IS NOT NULL
+          AND JSON_CONTAINS(p.visited_cities, JSON_QUOTE(#{city}))
+        ORDER BY u.created_at DESC
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO users (username, email, phone, password_hash, role, member_level, member_points, member_level_id, preferences)
         VALUES (#{username}, #{email}, #{phone}, #{passwordHash}, #{role}, #{memberLevel}, #{memberPoints}, #{memberLevelId}, #{preferences})

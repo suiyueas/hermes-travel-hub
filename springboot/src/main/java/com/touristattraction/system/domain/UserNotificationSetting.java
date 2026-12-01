@@ -21,7 +21,10 @@ public class UserNotificationSetting {
     private Integer enableInteract;   // 互动通知
     private Integer enableOperate;    // 运营通知（默认关闭）
     private Integer enableAi;         // AI通知
-    
+    private Integer enableAudit;      // 审核结果通知（游记/评价/评论审核）
+    private Integer enableSecurity;   // 安全提醒通知
+    private Integer enableContent;    // 内容动态通知（关注的人发布等）
+
     // 通知方式
     private Integer enableDesktop;    // 桌面通知开关
     private Integer enableEmail;      // 邮件通知开关
