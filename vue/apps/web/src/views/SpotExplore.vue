@@ -3,6 +3,10 @@
     <!-- ===== 页面头部（与文化/美食页统一） ===== -->
     <header class="page-hero">
       <div class="hero-content">
+        <button class="back-home-btn" @click="router.push('/')" title="返回首页">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          返回首页
+        </button>
         <div class="hero-label">
           <span class="label-line"></span>
           <span class="label-text">Scenic Exploration</span>
@@ -283,6 +287,13 @@ onMounted(loadData)
 }
 .page-hero { display: flex; justify-content: space-between; align-items: flex-end; padding: 40px 0 28px; border-bottom: 1px solid rgba(0,0,0,.07); margin-bottom: 24px; animation: revealUp .5s both; }
 .hero-content { flex: 1; }
+.back-home-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;
+  border: 1px solid rgba(0,0,0,.1); border-radius: 100px; background: #fff;
+  font-family: var(--font-body); font-size: 13px; color: #5A5550;
+  cursor: pointer; margin-bottom: 14px; transition: all .2s;
+}
+.back-home-btn:hover { border-color: var(--primary); color: var(--primary); }
 .hero-label { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .label-line { width: 32px; height: 2px; background: var(--primary); }
 .label-text { font-family: var(--font-body); font-size: 12px; letter-spacing: .15em; text-transform: uppercase; color: var(--primary); }

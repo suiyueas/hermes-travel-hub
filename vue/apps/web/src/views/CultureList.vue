@@ -3,6 +3,10 @@
     <!-- ===== 页面头部 ===== -->
     <header class="page-hero">
       <div class="hero-content">
+        <button class="back-home-btn" @click="router.push('/')" title="返回首页">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          返回首页
+        </button>
         <div class="hero-label">
           <span class="label-line"></span>
           <span class="label-text">Cultural Heritage</span>
@@ -422,6 +426,14 @@ onMounted(() => {
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
   margin-bottom: 28px;
 }
+
+.back-home-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px;
+  border: 1px solid rgba(0, 0, 0, 0.1); border-radius: 100px; background: #fff;
+  font-family: var(--font-body); font-size: 13px; color: #5A5550;
+  cursor: pointer; margin-bottom: 14px; transition: all 0.2s;
+}
+.back-home-btn:hover { border-color: var(--primary); color: var(--primary); }
 
 .hero-label {
   display: flex;
