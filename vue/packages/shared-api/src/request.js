@@ -34,7 +34,7 @@ const request = axios.create({
 })
 
 // 公开接口列表 — 不需要 token（仅匹配 /api/xxx 前缀的非 admin 请求）
-const PUBLIC_PREFIXES = ['/auth/', '/admin/auth/', '/spots', '/recommend/chat', '/travelogue/published', '/trips/published', '/foods', '/cultures', '/rag/search', '/rag/ask', '/rag/hot', '/ai-persona/list']
+const PUBLIC_PREFIXES = ['/auth/', '/admin/auth/', '/spots', '/recommend/chat', '/recommend/leaderboard', '/travelogue/published', '/trips/published', '/foods', '/cultures', '/rag/search', '/rag/ask', '/rag/hot', '/ai-persona/list']
 
 function isPublicUrl(url) {
   // admin 请求永远需要 token
@@ -87,6 +87,13 @@ request.interceptors.response.use(
 
     // 401 且未重试过 → 尝试刷新 Token
     if (error.response?.status === 401 && !originalRequest._retry) {
+      // 游客访问了受保护接口：没有 token 可以刷新，静默失败即可。
+      // 关键：退出登录后 refreshToken 已被清空，若在途请求此时返回 401，
+      // 不能再走刷新失败分支触发 onSessionExpired，否则会被误送登录页。
+      if (!authAdapter.getToken()) {
+        return Promise.reject(error)
+      }
+
       originalRequest._retry = true
 
       if (!isRefreshing) {

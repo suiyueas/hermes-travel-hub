@@ -85,6 +85,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/rag/ask").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/search/ai").permitAll()
                         .requestMatchers("/api/recommend/chat").permitAll()
+                        // 旅行榜单是公开的真实数据榜单，游客无需登录即可查看
+                        .requestMatchers(HttpMethod.GET, "/api/recommend/leaderboard").permitAll()
                         .requestMatchers("/files/**").permitAll()
                         .requestMatchers("/foods/**").permitAll()
                         .requestMatchers("/spots/**").permitAll()
