@@ -20,7 +20,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import request from '@tourist/api/request'
+import { uploadImage } from '@tourist/api/upload'
 import { ElMessage } from 'element-plus'
 
 const props = defineProps({
@@ -64,12 +64,8 @@ async function handleUpload(event) {
   const uploaded = []
   let failed = 0
   for (const file of candidates) {
-    const formData = new FormData()
-    formData.append('file', file)
     try {
-      const res = await request.post('/upload/image', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      })
+      const res = await uploadImage(file, 'review')
       if (res.code === 200 && res.data?.url) {
         uploaded.push(res.data.url)
       } else {

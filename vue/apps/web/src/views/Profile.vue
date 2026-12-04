@@ -109,7 +109,7 @@
             <li>✦ 优先客服响应</li>
           </ul>
           <router-link to="/member-center" class="vip-btn-link">
-            <button class="vip-btn" @click.prevent.stop>查看会员等级</button>
+            <span class="vip-btn">查看会员等级</span>
           </router-link>
         </div>
       </aside>
@@ -755,7 +755,7 @@ async function handleAvatarFile(event) {
     return
   }
   try {
-    const uploaded = await uploadImage(file)
+    const uploaded = await uploadImage(file, 'avatar')
     const url = uploaded.data?.url
     if (!url) throw new Error('上传失败')
     await updateProfile({ avatar: url })
@@ -1156,7 +1156,9 @@ async function handleChangePassword() {
 }
 
 .vip-btn {
+  display: block;
   width: 100%;
+  text-align: center;
   padding: 12px;
   border-radius: 100px;
   border: none;

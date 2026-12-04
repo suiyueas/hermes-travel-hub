@@ -319,7 +319,7 @@ async function handleImageUpload(e) {
   }
   // 统一走上传接口，数据库中只保存返回的文件 URL，不再写入 base64
   try {
-    const res = await uploadImage(file)
+    const res = await uploadImage(file, 'travelogue')
     if (res.data?.url) {
       form.images.push(res.data.url)
       ElMessage.success('图片上传成功')

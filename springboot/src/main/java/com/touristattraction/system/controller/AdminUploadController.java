@@ -1,6 +1,7 @@
 package com.touristattraction.system.controller;
 
 import com.touristattraction.system.domain.Result;
+import com.touristattraction.system.utils.UploadPathResolver;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,7 +15,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 
 /**
  * 管理端图片上传
@@ -22,7 +22,7 @@ import java.util.UUID;
  * 管理端使用独立的管理员 JWT（JWT_ADMIN_SECRET 签发），
  * 而 /api/upload/** 由用户 JWT 过滤器处理，导致管理端上传 401。
  * 本控制器走 /api/admin/** （AdminJwtAuthenticationFilter + ROLE_ADMIN），
- * 图片固定存入 uploads/admin/images，返回 /files/admin/images/xxx。
+ * 图片存入 uploads/admin/{scene}/{yyyyMM}/，返回 /files/admin/{scene}/{yyyyMM}/xxx。
  */
 @Slf4j
 @RestController
@@ -36,22 +36,26 @@ public class AdminUploadController {
     @Value("${storage.local.url-prefix:/files}")
     private String urlPrefix;
 
-    private Path uploadDir;
+    private Path basePath;
+
+    /** 老客户端不传 scene 时归入通用桶，保证向后兼容 */
+    private static final String DEFAULT_SCENE = "content";
 
     @PostConstruct
     public void init() {
-        Path basePath = Paths.get(localPath).toAbsolutePath().normalize();
-        uploadDir = basePath.resolve("admin").resolve("images");
+        basePath = Paths.get(localPath).toAbsolutePath().normalize();
         try {
-            Files.createDirectories(uploadDir);
-            log.info("Admin upload dir ready: {}", uploadDir.toAbsolutePath());
+            Files.createDirectories(basePath);
+            log.info("Admin upload root ready: {}", basePath.toAbsolutePath());
         } catch (IOException e) {
-            log.error("Failed to create admin upload dir: {}", uploadDir, e);
+            log.error("Failed to create admin upload root: {}", basePath, e);
         }
     }
 
     @PostMapping("/image")
-    public Result<Map<String, String>> uploadImage(@RequestParam("file") MultipartFile file) {
+    public Result<Map<String, String>> uploadImage(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam(value = "scene", required = false, defaultValue = DEFAULT_SCENE) String scene) {
         String contentType = file.getContentType();
         if (contentType == null || !contentType.startsWith("image/")) {
             return Result.error(400, "只能上传图片文件");
@@ -63,19 +67,25 @@ public class AdminUploadController {
         if (originalName == null || !originalName.contains(".")) {
             return Result.error(400, "无效的文件名");
         }
-        String ext = originalName.substring(originalName.lastIndexOf(".")).toLowerCase();
-        if (!".jpg".equals(ext) && !".jpeg".equals(ext) && !".png".equals(ext) && !".webp".equals(ext)) {
+        String ext = originalName.substring(originalName.lastIndexOf("."));
+        if (UploadPathResolver.normalizeExt(ext) == null) {
             return Result.error(400, "只支持 jpg/png/webp 格式");
         }
 
-        try {
-            Files.createDirectories(uploadDir);
-            String fileName = UUID.randomUUID().toString().replace("-", "") + ext;
-            Path destPath = uploadDir.resolve(fileName);
-            file.transferTo(destPath.toFile());
+        // 场景只接受白名单枚举，绝不把客户端原始字符串拼进路径
+        String safeScene = UploadPathResolver.normalizeScene(scene);
+        if (safeScene == null) {
+            return Result.error(400, "无效的图片分类");
+        }
 
-            String url = urlPrefix + "/admin/images/" + fileName;
-            log.info("Admin upload OK: {} -> {}", originalName, url);
+        try {
+            UploadPathResolver.UploadTarget target = UploadPathResolver.resolve(
+                    basePath, urlPrefix, UploadPathResolver.SCOPE_ADMIN, safeScene, ext);
+            Files.createDirectories(target.directory());
+            file.transferTo(target.file().toFile());
+
+            String url = target.url();
+            log.info("Admin upload OK [{}]: {} -> {}", safeScene, originalName, url);
 
             Map<String, String> result = new HashMap<>();
             result.put("url", url);
