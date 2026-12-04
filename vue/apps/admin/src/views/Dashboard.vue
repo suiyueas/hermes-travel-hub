@@ -22,14 +22,16 @@
       <div class="section-block chart-card">
         <h3 class="section-title">近 7 天趋势</h3>
         <div class="bar-chart">
-          <div v-for="point in trend" :key="point.day" class="bar-group">
-            <div class="bars">
-              <div class="bar user" :style="{ height: barHeight(point.users) }" :title="`新增用户 ${point.users}`" />
-              <div class="bar trip" :style="{ height: barHeight(point.trips) }" :title="`新建行程 ${point.trips}`" />
+          <template v-if="!trendEmpty">
+            <div v-for="point in trend" :key="point.day" class="bar-group">
+              <div class="bars">
+                <div class="bar user" :style="{ height: barHeight(point.users) }" :title="`新增用户 ${point.users}`" />
+                <div class="bar trip" :style="{ height: barHeight(point.trips) }" :title="`新建行程 ${point.trips}`" />
+              </div>
+              <span class="bar-label">{{ point.day }}</span>
             </div>
-            <span class="bar-label">{{ point.day }}</span>
-          </div>
-          <div v-if="!trend.length" class="empty-state">暂无趋势数据</div>
+          </template>
+          <div v-else class="empty-state">近 7 天暂无新增用户或行程</div>
         </div>
         <div class="chart-legend">
           <span><i class="legend-dot user" /> 新增用户</span>
@@ -40,12 +42,12 @@
       <div class="section-block chart-card">
         <h3 class="section-title">留存与转化</h3>
         <div class="metric-block">
-          <div class="metric-head"><span>新用户 7 日留存（估算）</span><strong>{{ retention.rate }}%</strong></div>
+          <div class="metric-head"><span :title="retention.note">新用户 7 日活跃率（估算）</span><strong>{{ retention.rate }}%</strong></div>
           <div class="metric-bar"><div :style="{ width: retention.rate + '%' }" /></div>
           <small>{{ retention.activeNewUsers }} / {{ retention.newUsers }} 人 · {{ retention.note }}</small>
         </div>
         <div class="metric-block">
-          <div class="metric-head"><span>收藏→行程转化（估算）</span><strong>{{ conversion.rate }}%</strong></div>
+          <div class="metric-head"><span title="有收藏记录的用户中，同时创建过行程的比例（估算）">收藏→行程转化（估算）</span><strong>{{ conversion.rate }}%</strong></div>
           <div class="metric-bar conversion"><div :style="{ width: conversion.rate + '%' }" /></div>
           <small>{{ conversion.convertedUsers }} / {{ conversion.favoriteUsers }} 位收藏用户创建过行程</small>
         </div>
@@ -63,7 +65,7 @@
             <div class="metric-bar"><div :style="{ width: aiBarWidth(d.count) }" /></div>
             <strong>{{ d.count }}</strong>
           </div>
-          <div v-if="!(aiStats.daily || []).length" class="empty-state">暂无调用记录</div>
+          <div v-if="!(aiStats.daily || []).length" class="empty-state">近 7 天无调用记录{{ aiStats.total ? `（累计 ${aiStats.total} 次）` : '' }}</div>
         </div>
       </div>
     </div>
@@ -138,7 +140,10 @@ const quickLinks = [
   { icon: '🎭', label: '文化管理', path: '/cultures' },
   { icon: '⭐', label: '评价管理', path: '/reviews' },
   { icon: '📝', label: '游记审核', path: '/travelogues' },
-  { icon: '👤', label: '用户管理', path: '/users' }
+  { icon: '👤', label: '用户管理', path: '/users' },
+  { icon: '🔔', label: '通知管理', path: '/notifications' },
+  { icon: '💬', label: '评论审核', path: '/comments' },
+  { icon: '📚', label: '知识库', path: '/rag' }
 ]
 
 const todoItems = ref([])
@@ -150,9 +155,24 @@ const aiStats = ref({ today: 0, total: 0, daily: [] })
 
 const maxTrend = computed(() => Math.max(1, ...trend.value.flatMap(p => [p.users || 0, p.trips || 0])))
 const maxAiDaily = computed(() => Math.max(1, ...(aiStats.value.daily || []).map(d => Number(d.count) || 0)))
+const trendEmpty = computed(() => !trend.value.length || trend.value.every(p => !p.users && !p.trips))
 
 const barHeight = (value) => `${Math.max(3, (Number(value) || 0) / maxTrend.value * 100)}%`
 const aiBarWidth = (value) => `${Math.max(3, (Number(value) || 0) / maxAiDaily.value * 100)}%`
+
+const ACTIVITY_PATHS = { review: '/reviews', travelogue: '/travelogues', user: '/users' }
+const ACTIVITY_COLORS = { review: '#F28F3B', travelogue: '#C8553D', user: '#B8860B' }
+
+function formatRelative(ts) {
+  const minutes = Math.floor((Date.now() - Number(ts)) / 60000)
+  if (minutes < 1) return '刚刚'
+  if (minutes < 60) return `${minutes} 分钟前`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} 小时前`
+  const days = Math.floor(hours / 24)
+  if (days < 30) return `${days} 天前`
+  return new Date(Number(ts)).toLocaleDateString('zh-CN')
+}
 
 onMounted(async () => {
   try {
@@ -167,16 +187,27 @@ onMounted(async () => {
     conversion.value = data.conversion || conversion.value
     aiStats.value = data.ai || aiStats.value
 
-    const pending = data.pendingReviewCount || 0
-    if (pending > 0) {
-      todoItems.value.push({ id: 1, text: `${pending} 条评价待审核`, time: '请及时处理', type: 'warning', path: '/reviews' })
-    }
-    activityLogs.value = [
-      { text: `景点总数: ${stats.value[0].value} 个`, time: '实时', color: '#2A9D8F', path: '/spots' },
-      { text: `美食总数: ${stats.value[1].value} 条`, time: '实时', color: '#C8553D', path: '/foods' },
-      { text: `评价总数: ${stats.value[3].value} 条`, time: '实时', color: '#F28F3B', path: '/reviews' },
-      { text: `用户总数: ${stats.value[5].value} 人`, time: '实时', color: '#B8860B', path: '/users' }
+    const todos = [
+      { key: 'pendingReviewCount', text: '条评价待审核', path: '/reviews', type: 'warning' },
+      { key: 'pendingTravelogueCount', text: '篇游记待审核', path: '/travelogues', type: 'warning' },
+      { key: 'pendingCommentCount', text: '条评论待审核', path: '/comments', type: 'warning' }
     ]
+    todoItems.value = todos
+      .filter(item => (data[item.key] || 0) > 0)
+      .map((item, idx) => ({
+        id: idx + 1,
+        text: `${data[item.key]} ${item.text}`,
+        time: '请及时处理',
+        type: item.type,
+        path: item.path
+      }))
+
+    activityLogs.value = (data.recentActivities || []).map(item => ({
+      text: `${item.label} · ${item.subject || '—'}`,
+      time: formatRelative(item.timestamp),
+      color: ACTIVITY_COLORS[item.type] || '#8A8580',
+      path: ACTIVITY_PATHS[item.type] || '/dashboard'
+    }))
   } catch (e) { console.error('加载统计数据失败', e) }
 })
 </script>
@@ -190,7 +221,7 @@ onMounted(async () => {
 .page-title::after { content: ''; position: absolute; bottom: -4px; left: 0; width: 48px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
 .page-subtitle { display: block; font-family: var(--font-body); font-size: 15px; color: #8A8580; margin-top: 10px; }
 
-.stat-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; margin-bottom: 28px; }
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 28px; }
 .stat-card { background: #fff; border-radius: 14px; padding: 20px; display: flex; align-items: center; gap: 14px; border: 1px solid rgba(0,0,0,0.04); position: relative; overflow: hidden; cursor: pointer; transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s; animation: revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .stat-accent { position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 0 4px 4px 0; opacity: 0.7; transition: opacity 0.3s; }
 .stat-card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.07); }
@@ -205,7 +236,7 @@ onMounted(async () => {
 .section-block { background: #fff; border-radius: 16px; padding: 24px; border: 1px solid rgba(0,0,0,0.04); margin-bottom: 24px; animation: revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both; }
 .section-title { font-family: var(--font-display); font-size: 18px; color: #1A1614; margin: 0 0 20px; display: flex; align-items: center; gap: 10px; }
 .section-title svg { color: var(--primary); }
-.quick-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+.quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 16px; }
 .quick-card { background: #F8F7F5; border: 1px solid rgba(0,0,0,0.04); border-radius: 14px; padding: 20px 12px; display: flex; flex-direction: column; align-items: center; gap: 10px; cursor: pointer; transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); animation: revealUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .quick-card:hover { background: #fff; border-color: rgba(200,85,61,0.15); transform: translateY(-4px); box-shadow: 0 12px 32px rgba(200,85,61,0.08); }
 .quick-icon { font-size: 28px; transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }

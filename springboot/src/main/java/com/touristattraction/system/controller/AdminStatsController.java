@@ -53,6 +53,9 @@ public class AdminStatsController {
         stats.put("userCount", count("SELECT COUNT(*) FROM users"));
         stats.put("reviewCount", count("SELECT COUNT(*) FROM reviews WHERE is_approved = 1 AND is_deleted = 0"));
         stats.put("pendingReviewCount", count("SELECT COUNT(*) FROM reviews WHERE is_approved = 0 AND is_deleted = 0"));
+        stats.put("pendingTravelogueCount",
+                travelogueMapper.countByStatus("PENDING") + travelogueMapper.countByStatus("DRAFT"));
+        stats.put("pendingCommentCount", count("SELECT COUNT(*) FROM comments WHERE status = 0 AND is_deleted = 0"));
 
         // 2. 趋势：近 7 天新增用户 / 新建行程（按天补齐，便于前端画图）
         // 注意：MySQL 8 默认 ONLY_FULL_GROUP_BY，SELECT 表达式必须与 GROUP BY 一致
@@ -102,7 +105,62 @@ public class AdminStatsController {
         ai.put("daily", aiLogMapper.countByDayLast7());
         stats.put("ai", ai);
 
+        // 6. 真实近期动态，前端不再用总数伪造"实时"记录
+        stats.put("recentActivities", recentActivities());
+
         return Result.success(stats);
+    }
+
+    /** 三类真实事件各取最近 2 条，合并后按时间倒序取前 5 条 */
+    private List<Map<String, Object>> recentActivities() {
+        List<Map<String, Object>> result = new ArrayList<>();
+        collectActivities(result, "review", "新评价",
+                "SELECT r.id, COALESCE(u.username, '匿名用户') AS subject, r.created_at AS ts "
+                        + "FROM reviews r LEFT JOIN users u ON u.id = r.user_id "
+                        + "WHERE r.is_deleted = 0 AND r.is_approved = 1 ORDER BY r.created_at DESC LIMIT 2");
+        collectActivities(result, "travelogue", "新游记",
+                "SELECT id, title AS subject, created_at AS ts FROM travelogues "
+                        + "WHERE status = 'PUBLISHED' ORDER BY created_at DESC LIMIT 2");
+        collectActivities(result, "user", "新用户",
+                "SELECT id, username AS subject, created_at AS ts FROM users ORDER BY created_at DESC LIMIT 2");
+        result.sort((a, b) -> Long.compare(toLong(b.get("timestamp")), toLong(a.get("timestamp"))));
+        return result.size() > 5 ? new ArrayList<>(result.subList(0, 5)) : result;
+    }
+
+    private void collectActivities(List<Map<String, Object>> target, String type, String label, String sql) {
+        for (Map<String, Object> row : jdbcTemplate.queryForList(sql)) {
+            long ts = toLong(row.get("ts"));
+            if (ts <= 0) continue; // 时间无法解析才跳过，正常日期一律保留
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("type", type);
+            item.put("label", label);
+            item.put("subject", row.get("subject") == null ? "—" : row.get("subject"));
+            item.put("id", row.get("id"));
+            item.put("timestamp", ts);
+            target.add(item);
+        }
+    }
+
+    /** 兼容 java.util.Date / java.sql.Timestamp / LocalDateTime / 数字时间戳 */
+    private static long toLong(Object value) {
+        if (value instanceof java.util.Date) {
+            return ((java.util.Date) value).getTime();
+        }
+        if (value instanceof java.time.LocalDateTime) {
+            return ((java.time.LocalDateTime) value)
+                    .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
+        }
+        if (value instanceof Number) {
+            return ((Number) value).longValue();
+        }
+        if (value instanceof String) {
+            try {
+                return Long.parseLong(((String) value).trim());
+            } catch (NumberFormatException ignored) {
+                return 0;
+            }
+        }
+        return 0;
     }
 
     private long count(String sql) {
