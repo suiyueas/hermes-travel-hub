@@ -138,7 +138,7 @@
               :src="getImage(food)"
               :alt="food.name"
               loading="lazy"
-              @error="e => e.target.src = '/foods/placeholder.png'"
+              @error="e => e.target.src = '/images/placeholder.png'"
             />
             <!-- 城市角标 -->
             <span class="city-badge" v-if="food.city">{{ food.city }}</span>
@@ -281,7 +281,7 @@ function getColumnFoods(colIdx) {
 
 function getImage(food) {
   const imgs = parseImages(food.images)
-  return imgs[0] || '/foods/placeholder.png'
+  return imgs[0] || '/images/placeholder.png'
 }
 
 function truncate(text, len) {
