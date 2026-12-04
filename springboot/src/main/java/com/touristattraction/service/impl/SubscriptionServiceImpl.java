@@ -77,8 +77,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     public boolean checkFeatureAccess(Long userId, String feature) {
         UserSubscription subscription = getUserSubscription(userId);
         if (subscription == null) {
-            // 免费用户：按当天真实调用记录计算剩余配额
-            return checkFreeFeatureAccess(userId, feature);
+            // 无付费订阅：按会员等级权益配额校验（等级由积分自动升级）
+            return checkMemberLevelFeatureAccess(userId, feature);
         }
 
         SubscriptionPlan plan = getPlan(subscription.getPlanCode());
@@ -215,31 +215,69 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     }
 
     /**
-     * 免费用户配额：以 ai_logs 中当天的真实调用记录为准。
-     * 这样无需为每个免费用户建立订阅记录，也能做到"超限真正拦截"。
+     * 无付费订阅用户的配额：优先取该用户会员等级配置的权益，
+     * 以 ai_logs 中当天的真实调用记录为准，做到"超限真正拦截"。
+     * 这样会员等级不再只是展示，升级后权益立即生效。
      */
-    private boolean checkFreeFeatureAccess(Long userId, String feature) {
+    private boolean checkMemberLevelFeatureAccess(Long userId, String feature) {
         if (userId == null) return false;
+        Map<String, Integer> benefits = getMemberLevelBenefits(userId);
         switch (feature) {
             case "ai_chat":
-                Long aiUsed = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM ai_logs WHERE user_id = ? AND function IN ('AI导游', '对话式推荐') "
-                                + "AND created_at >= CURDATE()", Long.class, userId);
-                return aiUsed != null && aiUsed < FREE_AI_QUOTA;
+                int aiQuota = quotaOf(benefits, FREE_AI_QUOTA,
+                        "AI_CHAT_PRO", "AI_CHAT_PLUS", "AI_CHAT_BASIC");
+                long used = countAiChatToday(userId);
+                return aiQuota == -1 || used < aiQuota;
             case "trip_generate":
-                Long tripUsed = countTodayByFunction(userId, "行程生成");
-                return tripUsed < FREE_TRIP_QUOTA;
+                int tripQuota = quotaOf(benefits, FREE_TRIP_QUOTA,
+                        "AI_TRIP_PRO", "AI_TRIP_PLUS", "AI_TRIP_BASIC");
+                return tripQuota == -1 || countTodayByFunction(userId, "行程生成") < tripQuota;
             case "travelogue_generate":
-                Long travelogueUsed = countTodayByFunction(userId, "游记生成");
-                return travelogueUsed < FREE_TRAVELOGUE_QUOTA;
+                return countTodayByFunction(userId, "游记生成") < FREE_TRAVELOGUE_QUOTA;
+            case "priority_support":
+                // PRIORITY_CS 仅配置在金卡及以上等级
+                return benefits.containsKey("PRIORITY_CS");
             case "pdf_export":
             case "no_watermark":
-            case "priority_support":
             case "expert_consult":
+                // 这些是付费订阅专属权益，会员等级不覆盖
                 return false;
             default:
                 return false;
         }
+    }
+
+    /** 读取当前会员等级在 level_benefits 中配置的权益上限（-1 表示不限） */
+    private Map<String, Integer> getMemberLevelBenefits(Long userId) {
+        try {
+            List<Map<String, Object>> rows = jdbcTemplate.queryForList(
+                    "SELECT mb.benefit_code AS code, lb.benefit_limit AS limit_value "
+                            + "FROM users u "
+                            + "JOIN level_benefits lb ON lb.level_id = u.member_level_id "
+                            + "JOIN member_benefits mb ON mb.id = lb.benefit_id "
+                            + "WHERE u.id = ?", userId);
+            Map<String, Integer> result = new HashMap<>();
+            for (Map<String, Object> row : rows) {
+                Object code = row.get("code");
+                Object limit = row.get("limit_value");
+                if (code != null && limit instanceof Number) {
+                    result.put(code.toString(), ((Number) limit).intValue());
+                }
+            }
+            return result;
+        } catch (Exception e) {
+            log.debug("查询会员等级权益失败，使用免费版默认配额", e);
+            return Collections.emptyMap();
+        }
+    }
+
+    /** 按优先级取第一个已配置的权益，没有则用默认值 */
+    private static int quotaOf(Map<String, Integer> benefits, int defaultQuota, String... codes) {
+        for (String code : codes) {
+            Integer value = benefits.get(code);
+            if (value != null) return value;
+        }
+        return defaultQuota;
     }
 
     private long countTodayByFunction(Long userId, String functionName) {
@@ -260,6 +298,59 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         } catch (Exception e) {
             log.error("记录功能调用日志失败: userId={}, function={}", userId, functionName, e);
         }
+    }
+
+    @Override
+    public Map<String, Object> getQuotaUsage(Long userId) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        UserSubscription subscription = getUserSubscription(userId);
+        if (subscription != null) {
+            SubscriptionPlan plan = getPlan(subscription.getPlanCode());
+            if (plan == null) {
+                plan = DEFAULT_PLANS.get(0);
+            }
+            // 付费订阅：以 user_subscriptions 累计用量为准
+            result.put("ai_chat", buildQuota("ai_chat", "AI智能对话",
+                    plan.getAiQuota(), subscription.getAiUsed()));
+            result.put("trip_generate", buildQuota("trip_generate", "AI行程规划",
+                    plan.getTripQuota(), subscription.getTripUsed()));
+            result.put("travelogue_generate", buildQuota("travelogue_generate", "AI游记创作",
+                    plan.getTravelogueQuota(), subscription.getTravelogueUsed()));
+        } else {
+            // 无付费订阅：按会员等级权益配额，已用量取 ai_logs 当日真实调用
+            Map<String, Integer> benefits = getMemberLevelBenefits(userId);
+            int aiQuota = quotaOf(benefits, FREE_AI_QUOTA,
+                    "AI_CHAT_PRO", "AI_CHAT_PLUS", "AI_CHAT_BASIC");
+            int tripQuota = quotaOf(benefits, FREE_TRIP_QUOTA,
+                    "AI_TRIP_PRO", "AI_TRIP_PLUS", "AI_TRIP_BASIC");
+            result.put("ai_chat", buildQuota("ai_chat", "AI智能对话",
+                    aiQuota, countAiChatToday(userId)));
+            result.put("trip_generate", buildQuota("trip_generate", "AI行程规划",
+                    tripQuota, countTodayByFunction(userId, "行程生成")));
+            result.put("travelogue_generate", buildQuota("travelogue_generate", "AI游记创作",
+                    FREE_TRAVELOGUE_QUOTA, countTodayByFunction(userId, "游记生成")));
+        }
+        return result;
+    }
+
+    /** 组装单个功能的额度快照：limit 为 -1 表示不限 */
+    private Map<String, Object> buildQuota(String code, String name, int limit, long used) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("code", code);
+        item.put("name", name);
+        item.put("limit", limit);
+        item.put("used", used);
+        item.put("unlimited", limit == -1);
+        item.put("remaining", limit == -1 ? -1 : Math.max(0, limit - used));
+        return item;
+    }
+
+    /** AI 对话当日用量：AI导游 + 对话式推荐合并统计，与配额拦截口径一致 */
+    private long countAiChatToday(Long userId) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM ai_logs WHERE user_id = ? AND function IN ('AI导游', '对话式推荐') "
+                        + "AND created_at >= CURDATE()", Long.class, userId);
+        return count == null ? 0 : count;
     }
 
     private static SubscriptionPlan createPlan(String code, String name, String description,

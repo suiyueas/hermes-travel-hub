@@ -1,5 +1,6 @@
 package com.touristattraction.system.controller;
 
+import com.touristattraction.service.SubscriptionService;
 import com.touristattraction.system.domain.MemberLevel;
 import com.touristattraction.system.domain.UserPointsLog;
 import com.touristattraction.system.domain.Result;
@@ -20,6 +21,7 @@ import java.util.Map;
 public class MemberController {
 
     private final MemberService memberService;
+    private final SubscriptionService subscriptionService;
 
     /**
      * 获取用户会员信息
@@ -65,5 +67,15 @@ public class MemberController {
             "pageSize", pageSize
         );
         return Result.success(result);
+    }
+
+    /**
+     * 获取今日额度使用情况（只读）：当前已用 / 剩余。
+     * 已用量以 ai_logs 当日真实调用为准，与功能入口的配额拦截口径一致。
+     */
+    @GetMapping("/quota")
+    public Result<Map<String, Object>> getQuotaUsage() {
+        Long userId = SecurityUtil.getCurrentUserId();
+        return Result.success(subscriptionService.getQuotaUsage(userId));
     }
 }

@@ -135,13 +135,16 @@
           </div>
           <div class="benefit-limit">
             <span v-if="benefit.benefitLimit === -1">不限</span>
-            <span v-else>{{ benefit.benefitLimit }}次/月</span>
+            <span v-else>{{ benefit.benefitLimit }}{{ benefitUnit(benefit) }}</span>
           </div>
         </div>
       </div>
       <div class="empty-benefits" v-if="benefits.length === 0 && !loading">
         <p>暂无权益信息</p>
       </div>
+      <p class="benefit-note">
+        等级权益随积分自动升级并即时生效；PDF 导出、去水印等为付费订阅专属权益，需单独开通。
+      </p>
     </div>
 
     <!-- ═══ 积分记录 ═══ -->
@@ -229,6 +232,12 @@ function formatDate(dateStr) {
   if (!dateStr) return ''
   const d = new Date(dateStr)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// AI 权益按每日额度统计，其余按每月；与后端配额校验保持一致
+function benefitUnit(benefit) {
+  const code = benefit.benefitCode || ''
+  return code.startsWith('AI_CHAT') || code.startsWith('AI_TRIP') ? '次/日' : '次/月'
 }
 
 async function loadMemberInfo() {
@@ -341,7 +350,7 @@ onMounted(async () => {
   --font-display: 'DM Serif Display', 'Noto Serif SC', Georgia, serif;
   --font-body: 'Crimson Pro', 'Noto Serif SC', Georgia, serif;
   
-  max-width: 1000px;
+  max-width: 1200px;
   margin: 0 auto;
   padding: 0 24px 80px;
 }
@@ -662,6 +671,14 @@ onMounted(async () => {
 .empty-benefits p,
 .empty-log p {
   font-family: var(--font-body);
+  color: var(--text-muted);
+}
+
+.benefit-note {
+  margin: 12px 2px 0;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.6;
   color: var(--text-muted);
 }
 
