@@ -11,3 +11,8 @@ dist
 *.log
 .DS_Store
 Thumbs.db
+
+# 本地环境变量文件可能含 API Key，不进构建上下文
+.env
+.env.*
+!.env.example

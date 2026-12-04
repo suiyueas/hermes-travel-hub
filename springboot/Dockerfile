@@ -9,7 +9,9 @@ RUN mvn -B -q dependency:go-offline
 
 # 再复制源码构建
 COPY src ./src
-RUN mvn -B -q -DskipTests package
+# 纵深防御：即使 .dockerignore 失效，也不让本地明文配置进入 jar
+RUN rm -f src/main/resources/application-local.yml \
+    && mvn -B -q -DskipTests package
 
 FROM eclipse-temurin:21-jre-alpine AS runtime
 

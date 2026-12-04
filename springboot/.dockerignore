@@ -1,0 +1,23 @@
+# 构建产物与运行时数据：容器内会重新构建，不进构建上下文
+target/
+**/target/
+uploads/
+
+# 本地开发配置含明文数据库密码 / JWT 密钥 / API Key，绝不能进镜像
+src/main/resources/application-local.yml
+**/application-local.yml
+
+# 本地环境变量文件（示例文件无敏感值，可保留）
+.env
+.env.*
+!.env.example
+
+# 测试源码不参与镜像构建，避免测试夹具进入上下文
+src/test/
+
+# 版本控制与日志
+.git/
+.gitignore
+*.log
+.DS_Store
+Thumbs.db

@@ -115,7 +115,9 @@ weather:
 storage:
   type: local
   local:
-    path: ./uploads
+    # 相对路径会随 JVM 工作目录漂移（IDEA 用模块目录启动就会在 springboot/uploads 另起一个目录）。
+    # 本地开发保持 ./uploads（以启动时的工作目录为准）；Docker/生产用 STORAGE_LOCAL_PATH 显式锚定绝对路径。
+    path: ${STORAGE_LOCAL_PATH:./uploads}
     url-prefix: /files
   # 每日凌晨清理未被引用的上传图片（保留宽限期，避免误删尚未提交的图片）
   cleanup:
@@ -175,17 +177,21 @@ management:
   endpoint:
     health:
       show-details: when_authorized
+  health:
+    elasticsearch:
+      enabled: false  # 关闭ES健康检查，本地未启动ES时不阻断启动
     info:
       enabled: true
   metrics:
-    export:
-      prometheus:
-        enabled: true
     tags:
       application: ${spring.application.name}
   info:
     env:
       enabled: true
+  prometheus:
+    metrics:
+      export:
+        enabled: true
 
 # 网络搜索配置（Tavily免费额度：每月1000次）
 search:
