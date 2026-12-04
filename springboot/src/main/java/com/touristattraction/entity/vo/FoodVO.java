@@ -14,6 +14,8 @@ public class FoodVO {
 
     private Long id;
     private String name;
+    private String category;           // 分类
+    private List<String> tags;         // 标签
     private String city;
     private String summary;
     /** 结构化详细介绍 JSON：[{title, body}] */
@@ -23,6 +25,7 @@ public class FoodVO {
     private List<String> images;           // 已解析为 List
     private List<Long> relatedSpots;       // 已解析为 List
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     /**
      * 高亮片段（搜索结果中匹配关键词前后的内容，含 <em> 标签）

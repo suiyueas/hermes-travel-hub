@@ -124,6 +124,17 @@ public class CultureServiceImpl implements CultureService {
         vo.setRating(culture.getRating());
         vo.setReviewCount(culture.getReviewCount());
         vo.setCreatedAt(culture.getCreatedAt());
+        vo.setUpdatedAt(culture.getUpdatedAt());
+        // 解析 tags JSON
+        if (culture.getTags() != null && !culture.getTags().isEmpty()) {
+            try {
+                vo.setTags(objectMapper.readValue(culture.getTags(), new TypeReference<List<String>>() {}));
+            } catch (Exception e) {
+                vo.setTags(Collections.emptyList());
+            }
+        } else {
+            vo.setTags(Collections.emptyList());
+        }
         // 解析 inheritors JSON
         if (culture.getInheritors() != null && !culture.getInheritors().isEmpty()) {
             try {

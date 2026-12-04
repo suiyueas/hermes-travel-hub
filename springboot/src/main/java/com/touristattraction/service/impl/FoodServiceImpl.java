@@ -105,12 +105,24 @@ public class FoodServiceImpl implements FoodService {
         FoodVO vo = new FoodVO();
         vo.setId(food.getId());
         vo.setName(food.getName());
+        vo.setCategory(food.getCategory());
         vo.setCity(food.getCity());
         vo.setSummary(food.getSummary());
         vo.setDetail(food.getDetail());
         vo.setRating(food.getRating());
         vo.setReviewCount(food.getReviewCount());
         vo.setCreatedAt(food.getCreatedAt());
+        vo.setUpdatedAt(food.getUpdatedAt());
+        // 解析 tags JSON
+        if (food.getTags() != null && !food.getTags().isEmpty()) {
+            try {
+                vo.setTags(objectMapper.readValue(food.getTags(), new TypeReference<List<String>>() {}));
+            } catch (Exception e) {
+                vo.setTags(Collections.emptyList());
+            }
+        } else {
+            vo.setTags(Collections.emptyList());
+        }
         // 解析 images JSON
         if (food.getImages() != null && !food.getImages().isEmpty()) {
             try {

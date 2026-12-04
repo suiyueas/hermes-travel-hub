@@ -15,6 +15,7 @@ public class CultureVO {
     private Long id;
     private String title;
     private String category;
+    private List<String> tags;             // 标签
     private String region;                 // 地区/城市
     private String era;                    // 年代
     private String status;                 // 状态
@@ -31,6 +32,7 @@ public class CultureVO {
     private List<Long> relatedSpots;       // 已解析为 List
     private List<Object> timeline;         // 时间线
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 
     /**
      * 高亮片段（搜索结果中匹配关键词前后的内容，含 <em> 标签）
