@@ -125,7 +125,7 @@
                 <label>图片上传</label>
                 <div class="image-upload-area">
                   <div v-for="(img, idx) in uploadedImages" :key="idx" class="image-preview">
-                    <img :src="img" />
+                    <img :src="assetUrl(img)" />
                     <button class="remove-img-btn" @click="removeImage(idx)">×</button>
                   </div>
                   <label v-if="uploadedImages.length < 5" class="upload-btn">
@@ -257,7 +257,7 @@ async function handleFileSelect(e) {
   if (file.size > 5 * 1024 * 1024) return alert('图片不超过5MB')
   uploading.value = true
   try {
-    const res = await adminUploadImage(file)
+    const res = await adminUploadImage(file, 'spot')
     if (res.data?.url) uploadedImages.value.push(res.data.url)
   } catch { alert('上传失败') }
   finally { uploading.value = false }

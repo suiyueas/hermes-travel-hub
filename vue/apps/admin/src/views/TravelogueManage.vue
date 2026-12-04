@@ -131,7 +131,7 @@
         <!-- 游记预览 -->
         <div class="panel-preview">
           <div class="panel-cover" v-if="panelData.images?.length">
-            <img :src="panelData.images[0]" :alt="panelData.title" />
+            <img :src="assetUrl(panelData.images[0])" :alt="panelData.title" />
           </div>
           <h3 class="panel-title">{{ panelData.title }}</h3>
           <div class="panel-meta">
@@ -206,7 +206,7 @@
         <div class="panel-section" v-if="panelData.images?.length > 1">
           <h4 class="section-title">图片 ({{ panelData.images.length }})</h4>
           <div class="panel-images">
-            <img v-for="(img, idx) in panelData.images" :key="idx" :src="img" class="panel-image" />
+            <img v-for="(img, idx) in panelData.images" :key="idx" :src="assetUrl(img)" class="panel-image" />
           </div>
         </div>
 
@@ -252,6 +252,14 @@ import { ref, reactive, onMounted, computed } from 'vue'
 import request from '@tourist/api/request'
 import { sanitizeHtml } from '@tourist/api/sanitize'
 import { ElMessage, ElMessageBox } from 'element-plus'
+
+// 管理端 base 为 /admin/，数据里的 /images、/cultures 等静态路径需要补前缀
+const assetUrl = (url) => {
+  if (!url || typeof url !== 'string' || !url.startsWith('/')) return url
+  if (!/^\/(images|cultures|foods|icons)\//.test(url)) return url
+  if (url.startsWith(import.meta.env.BASE_URL)) return url
+  return import.meta.env.BASE_URL.replace(/\/$/, '') + url
+}
 
 // ========== 状态 ==========
 const travelogues = ref([])
