@@ -96,14 +96,16 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO foods (name, city, summary, detail, images, related_spots, created_at, updated_at)
-        VALUES (#{name}, #{city}, #{summary}, #{detail}, #{images}, #{relatedSpots}, NOW(), NOW())
+        INSERT INTO foods (name, category, tags, city, summary, detail, images, related_spots, created_at, updated_at)
+        VALUES (#{name}, #{category}, #{tags}, #{city}, #{summary}, #{detail}, #{images}, #{relatedSpots}, NOW(), NOW())
     </insert>
 
     <update id="update">
         UPDATE foods
         <set>
             <if test="name != null">name = #{name},</if>
+            <if test="category != null">category = #{category},</if>
+            <if test="tags != null">tags = #{tags},</if>
             <if test="city != null">city = #{city},</if>
             <if test="summary != null">summary = #{summary},</if>
             <if test="detail != null">detail = #{detail},</if>

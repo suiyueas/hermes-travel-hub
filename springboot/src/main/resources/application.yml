@@ -79,7 +79,7 @@ server:
 
 # MyBatis 配置
 mybatis:
-  mapper-locations: classpath:mapper/**/*.xml
+  mapper-locations: classpath:com/touristattraction/**/*.xml
   type-aliases-package: com.touristattraction.entity
   configuration:
     map-underscore-to-camel-case: true

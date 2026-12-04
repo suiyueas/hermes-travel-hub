@@ -16,13 +16,14 @@
         <result property="personalizationEnabled" column="personalization_enabled"/>
         <result property="aiRetentionDays" column="ai_retention_days"/>
         <result property="avatar" column="avatar"/>
+        <result property="status" column="status"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
     </resultMap>
 
     <sql id="Base_Column_List">
         id, username, email, phone, password_hash, role, member_level, member_points, member_level_id,
-        preferences, personalization_enabled, ai_retention_days, avatar, created_at, updated_at
+        preferences, personalization_enabled, ai_retention_days, avatar, status, created_at, updated_at
     </sql>
 
     <select id="findById" resultMap="BaseResultMap">
@@ -86,6 +87,31 @@
         ORDER BY u.created_at DESC
     </select>
 
+    <select id="findPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM users
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%', #{keyword}, '%')
+                    OR email LIKE CONCAT('%', #{keyword}, '%')
+                    OR phone LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY created_at DESC
+        LIMIT #{pageSize} OFFSET #{offset}
+    </select>
+
+    <select id="countWithKeyword" resultType="long">
+        SELECT COUNT(*) FROM users
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%', #{keyword}, '%')
+                    OR email LIKE CONCAT('%', #{keyword}, '%')
+                    OR phone LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO users (username, email, phone, password_hash, role, member_level, member_points, member_level_id, preferences)
         VALUES (#{username}, #{email}, #{phone}, #{passwordHash}, #{role}, #{memberLevel}, #{memberPoints}, #{memberLevelId}, #{preferences})
@@ -105,6 +131,7 @@
             <if test="memberLevel != null">member_level = #{memberLevel},</if>
             <if test="memberPoints != null">member_points = #{memberPoints},</if>
             <if test="memberLevelId != null">member_level_id = #{memberLevelId},</if>
+            <if test="status != null">status = #{status},</if>
             updated_at = NOW()
         </set>
         WHERE id = #{id}

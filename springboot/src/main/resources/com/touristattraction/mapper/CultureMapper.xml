@@ -26,9 +26,9 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        id, title, category, tags, region, era, status, inheritors, views, 
-        favorites_count, experience_count, content, detail, images, related_spots, 
-        timeline, created_at, updated_at
+        id, title, category, tags, region, era, status, inheritors, views,
+        favorites_count, experience_count, content, detail, rating, review_count,
+        images, related_spots, timeline, created_at, updated_at
     </sql>
 
     <select id="findById" resultMap="BaseResultMap">
@@ -120,9 +120,9 @@
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO cultures (title, category, region, era, status, inheritors, 
+        INSERT INTO cultures (title, category, tags, region, era, status, inheritors, 
             content, detail, images, related_spots, timeline)
-        VALUES (#{title}, #{category}, #{region}, #{era}, #{status}, #{inheritors}, 
+        VALUES (#{title}, #{category}, #{tags}, #{region}, #{era}, #{status}, #{inheritors}, 
             #{content}, #{detail}, #{images}, #{relatedSpots}, #{timeline})
     </insert>
 
@@ -131,6 +131,7 @@
         <set>
             <if test="title != null">title = #{title},</if>
             <if test="category != null">category = #{category},</if>
+            <if test="tags != null">tags = #{tags},</if>
             <if test="region != null">region = #{region},</if>
             <if test="era != null">era = #{era},</if>
             <if test="status != null">status = #{status},</if>
