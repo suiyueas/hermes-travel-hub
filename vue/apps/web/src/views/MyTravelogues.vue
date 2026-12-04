@@ -275,9 +275,11 @@ onMounted(() => {
   --font-display: 'Fraunces', 'Noto Serif SC', Georgia, serif;
   --font-body: 'DM Sans', 'Noto Serif SC', -apple-system, sans-serif;
 
-  max-width: 860px;
+  /* 与全站主流列表页（Profile / FavoriteList / SearchResult）保持一致，
+     不再比顶部导航（1400px）窄一大截，避免两侧留白过多 */
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 0 32px 80px;
+  padding: 0 24px 80px;
 }
 
 /* ═══════════════════════════════════════════════════ */

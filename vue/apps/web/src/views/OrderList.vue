@@ -114,7 +114,7 @@ async function handleCreate() {
 
 <style scoped>
 .order-list-page { --c-bg: #FAF6F1; --c-text: #0D0B09; --c-sub: #8A817B; --c-accent: #C8553D; --c-border: rgba(13,11,9,.08); min-height: 70vh; padding: 40px 24px 64px; background: var(--c-bg); color: var(--c-text); }
-.page-head { max-width: 1000px; margin: 0 auto 24px; }
+.page-head { max-width: 1200px; margin: 0 auto 24px; }
 .head-label { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .label-line { width: 26px; height: 2px; background: var(--c-accent); }
 .label-text { font-size: 11px; letter-spacing: 2px; color: var(--c-sub); font-weight: 600; }
@@ -122,7 +122,7 @@ async function handleCreate() {
 .page-title { font-size: 32px; margin: 0 0 6px; }
 .page-desc { margin: 0; color: var(--c-sub); font-size: 14px; }
 .create-btn { padding: 10px 20px; border: none; border-radius: 100px; background: var(--c-accent); color: #fff; font-size: 14px; cursor: pointer; }
-.order-grid { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.order-grid { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .order-card { padding: 18px 20px; border: 1px solid var(--c-border); border-radius: 14px; background: #fff; }
 .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
 .order-no { font-size: 11px; color: var(--c-sub); word-break: break-all; }
@@ -133,7 +133,7 @@ async function handleCreate() {
 .card-bottom { display: flex; align-items: center; justify-content: space-between; padding-top: 12px; border-top: 1px solid var(--c-border); }
 .amount { color: var(--c-accent); font-size: 18px; }
 .detail-link { font-size: 13px; color: var(--c-accent); text-decoration: none; }
-.empty-state { max-width: 1000px; margin: 0 auto; padding: 70px 20px; text-align: center; color: var(--c-sub); }
+.empty-state { max-width: 1200px; margin: 0 auto; padding: 70px 20px; text-align: center; color: var(--c-sub); }
 .empty-state h2 { color: var(--c-text); }
 @media (max-width: 640px) { .page-title { font-size: 26px; } .head-row { flex-direction: column; align-items: flex-start; } }
 </style>

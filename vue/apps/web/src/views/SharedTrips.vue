@@ -154,7 +154,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.shared-page { --primary: #C8553D; max-width: 1100px; margin: 0 auto; padding: 0 24px 80px; font-family: -apple-system, 'Noto Serif SC', Georgia, serif; }
+.shared-page { --primary: #C8553D; max-width: 1200px; margin: 0 auto; padding: 0 24px 80px; font-family: -apple-system, 'Noto Serif SC', Georgia, serif; }
 .page-head { padding: 28px 0; }
 .back-btn { display: inline-block; margin-bottom: 14px; padding: 6px 14px; border: 1px solid rgba(0,0,0,.1); border-radius: 100px; background: #fff; color: #5A5550; font-size: 13px; cursor: pointer; }
 .head-label { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }

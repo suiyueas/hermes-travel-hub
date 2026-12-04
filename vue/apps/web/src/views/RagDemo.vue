@@ -120,7 +120,7 @@ async function ask() {
 </script>
 
 <style scoped>
-.rag-page { --primary: #7B68EE; max-width: 900px; margin: 0 auto; padding: 0 24px 80px; font-family: -apple-system, 'Noto Serif SC', Georgia, serif; }
+.rag-page { --primary: #7B68EE; max-width: 1200px; margin: 0 auto; padding: 0 24px 80px; font-family: -apple-system, 'Noto Serif SC', Georgia, serif; }
 .page-head { padding: 32px 0 24px; }
 .head-label { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .label-line { width: 28px; height: 2px; background: var(--primary); }

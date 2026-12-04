@@ -105,7 +105,7 @@ onMounted(async () => {
 
 <style scoped>
 .shared-page { min-height: 100vh; background: #F7F5F2; padding: 40px 20px 80px; }
-.shared-inner { max-width: 1000px; margin: 0 auto; }
+.shared-inner { max-width: 1200px; margin: 0 auto; }
 .shared-head { margin-bottom: 28px; }
 .brand { display: inline-block; margin-bottom: 24px; color: #C8553D; font-size: 13px; letter-spacing: .08em; text-decoration: none; }
 .shared-head h1 { margin: 0 0 8px; font-size: 32px; color: #1A1614; }
