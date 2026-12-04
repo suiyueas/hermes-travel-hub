@@ -23,6 +23,7 @@ public class User {
     private Boolean personalizationEnabled; // 个性化推荐开关
     private Integer aiRetentionDays;        // AI 会话保留天数
     private String avatar;                  // 头像URL
+    private Integer status;         // 账号状态：1=正常 0=禁用
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

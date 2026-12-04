@@ -4,6 +4,7 @@ import com.touristattraction.system.domain.User;
 import com.touristattraction.system.domain.dto.RegisterDTO;
 import com.touristattraction.system.domain.dto.UpdateProfileDTO;
 import com.touristattraction.system.domain.vo.UserVO;
+import com.touristattraction.system.domain.PageResult;
 
 import java.util.List;
 
@@ -33,9 +34,9 @@ public interface UserService {
     UserVO updateProfile(Long userId, UpdateProfileDTO dto);
 
     /**
-     * 获取用户列表（管理端）
+     * 获取用户列表（管理端，分页 + 关键字搜索）
      */
-    List<UserVO> listUsers();
+    PageResult<UserVO> listUsers(int pageNum, int pageSize, String keyword);
 
     /**
      * 禁用/启用用户

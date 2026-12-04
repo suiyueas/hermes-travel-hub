@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -35,6 +36,13 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     public Result<Void> handleBadCredentialsException(BadCredentialsException e) {
         return Result.error(401, "用户名或密码错误");
+    }
+
+    /** 账号被管理员禁用时登录被拦截，返回明确的业务提示 */
+    @ExceptionHandler(DisabledException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public Result<Void> handleDisabledException(DisabledException e) {
+        return Result.error(403, e.getMessage());
     }
 
     @ExceptionHandler(AccessDeniedException.class)

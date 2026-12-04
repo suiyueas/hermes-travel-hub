@@ -1,12 +1,12 @@
 package com.touristattraction.system.controller;
 
+import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.Result;
 import com.touristattraction.system.domain.vo.UserVO;
 import com.touristattraction.system.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -20,8 +20,16 @@ public class AdminUserController {
     private final UserService userService;
 
     @GetMapping
-    public Result<List<UserVO>> listUsers() {
-        return Result.success(userService.listUsers());
+    public Result<PageResult<UserVO>> listUsers(@RequestParam(defaultValue = "1") Integer pageNum,
+                                                @RequestParam(defaultValue = "20") Integer pageSize,
+                                                @RequestParam(required = false) String keyword) {
+        return Result.success(userService.listUsers(pageNum, pageSize, keyword));
+    }
+
+    @PutMapping("/{id}/member")
+    public Result<Void> upgradeMember(@PathVariable Long id) {
+        userService.upgradeMemberLevel(id);
+        return Result.success();
     }
 
     @PutMapping("/{id}/status")

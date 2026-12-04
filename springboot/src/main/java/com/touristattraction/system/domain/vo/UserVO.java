@@ -16,9 +16,13 @@ public class UserVO {
     private String phone;
     private String role;
     private Integer memberLevel;
+    private Integer memberPoints;
+    private Integer memberLevelId;
     private String preferences;
     private Boolean personalizationEnabled;
     private Integer aiRetentionDays;
     private String avatar;
+    private Integer status;                // 账号状态：1=正常 0=禁用
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 }

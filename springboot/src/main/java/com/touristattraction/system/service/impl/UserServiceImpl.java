@@ -3,6 +3,7 @@ package com.touristattraction.system.service.impl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.touristattraction.system.domain.User;
+import com.touristattraction.system.domain.PageResult;
 import com.touristattraction.system.domain.dto.RegisterDTO;
 import com.touristattraction.system.domain.dto.UpdateProfileDTO;
 import com.touristattraction.system.domain.vo.UserVO;
@@ -124,18 +125,32 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public List<UserVO> listUsers() {
-        return userMapper.findAll().stream().map(this::toVO).collect(Collectors.toList());
+    public PageResult<UserVO> listUsers(int pageNum, int pageSize, String keyword) {
+        if (pageNum < 1) pageNum = 1;
+        if (pageSize < 1) pageSize = 20;
+        String kw = (keyword == null || keyword.trim().isEmpty()) ? null : keyword.trim();
+        int offset = (pageNum - 1) * pageSize;
+        long total = userMapper.countWithKeyword(kw);
+        List<UserVO> rows = userMapper.findPage(kw, offset, pageSize)
+                .stream().map(this::toVO).collect(Collectors.toList());
+        return new PageResult<>(total, rows, pageNum, pageSize);
     }
 
     @Override
     @Transactional
     public void updateUserStatus(Long userId, Integer status) {
-        if (userMapper.findById(userId) == null) {
+        if (status == null || (status != 0 && status != 1)) {
+            throw new BusinessException(400, "状态值非法，仅支持 0(禁用)/1(正常)");
+        }
+        User user = userMapper.findById(userId);
+        if (user == null) {
             throw new BusinessException(404, "用户不存在");
         }
-        // users 表无 status 字段，可通过 role 或 member_level 控制
-        // 此处保留接口，实际逻辑可扩展
+        if ("ADMIN".equals(user.getRole()) && status == 0) {
+            throw new BusinessException(400, "不能禁用管理员账号");
+        }
+        user.setStatus(status);
+        userMapper.update(user);
     }
 
     @Override

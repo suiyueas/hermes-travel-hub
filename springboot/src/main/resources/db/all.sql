@@ -1714,6 +1714,25 @@ WHERE TABLE_SCHEMA = DATABASE()
     OR INDEX_NAME LIKE 'idx_messages_conversation_created')
 ORDER BY TABLE_NAME, INDEX_NAME, SEQ_IN_INDEX;
 
+
+-- ============================================================================
+-- 增量迁移：用户账号状态（管理端禁用/启用用户）
+-- 用途：users 表新增 status 字段，1=正常 0=禁用；被禁用的账号无法登录。
+-- 执行：bash scripts/migrate.sh（幂等，可重复执行）
+-- ============================================================================
+
+SET @ddl = (
+    SELECT IF(COUNT(*) > 0, 'SELECT 1',
+        'ALTER TABLE users ADD COLUMN status TINYINT(1) NOT NULL DEFAULT 1 COMMENT ''账号状态：1正常 0禁用'' AFTER member_level_id')
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'status'
+);
+PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SELECT COLUMN_NAME, COLUMN_TYPE
+FROM information_schema.COLUMNS
+WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'status';
+
 DROP PROCEDURE IF EXISTS __idx_add;
 DROP PROCEDURE IF EXISTS __idx_drop;
 
@@ -1741,4 +1760,3 @@ SET @ddl = (
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'user_notification_settings' AND COLUMN_NAME = 'enable_content'
 );
 PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
-
