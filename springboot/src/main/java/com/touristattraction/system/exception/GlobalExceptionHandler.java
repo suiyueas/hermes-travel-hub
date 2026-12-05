@@ -13,6 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
  * 全局异常处理器
@@ -72,6 +73,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConstraintViolationException.class)
     public Result<Void> handleConstraintViolationException(ConstraintViolationException e) {
         return Result.error(400, e.getMessage());
+    }
+
+    /**
+     * 静态资源（/files/** 等）与未知路径不存在时返回 404，
+     * 否则会被下面的兜底处理器当成 500，掩盖真实故障并误导排查。
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public Result<Void> handleNoResourceFound(NoResourceFoundException e) {
+        log.debug("资源不存在: {}", e.getResourcePath());
+        return Result.error(404, "资源不存在");
     }
 
     @ExceptionHandler(Exception.class)
