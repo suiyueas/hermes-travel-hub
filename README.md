@@ -1,3 +1,5 @@
+<div align="center">
+
 # 🏞️ 旅游景点智能推荐平台
 
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-green) ![Java](https://img.shields.io/badge/Java-21-orange) ![Vue](https://img.shields.io/badge/Vue-3.5-42b983) ![Vite](https://img.shields.io/badge/Vite-6-646cff) ![MySQL](https://img.shields.io/badge/MySQL-8-blue) ![Redis](https://img.shields.io/badge/Redis-7-red) ![License-Apache](https://img.shields.io/badge/license-Apache%202.0-yellow)
@@ -11,7 +13,9 @@
 - 🎯 **个性化推荐**：协同过滤推荐 + 行为数据推荐 + RAG 知识库问答
 - 🛡️ **双端管理后台**：独立 `admin_users` 账号体系，数据看板 + 全量内容管理
 
-> 完整功能需求见 [旅游景点智能推荐平台3.1.md](./旅游景点智能推荐平台3.1.md)；生产运维见 [docs/运维手册.md](./docs/运维手册.md)。
+> 完整功能需求见 [旅游景点智能推荐平台3.1.md](./旅游景点智能推荐平台3.1.md)；生产运维见 [docs/运维手册.md](./docs/运维手册.md).
+
+</div>
 
 ---
 
