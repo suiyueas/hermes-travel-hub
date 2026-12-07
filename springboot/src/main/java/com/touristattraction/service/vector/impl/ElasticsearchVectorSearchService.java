@@ -3,6 +3,9 @@ package com.touristattraction.service.vector.impl;
 import com.touristattraction.service.vector.VectorSearchService;
 import com.touristattraction.service.vector.VectorDocument;
 import com.touristattraction.service.vector.ScoredDocument;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -27,11 +30,15 @@ import java.util.*;
 public class ElasticsearchVectorSearchService implements VectorSearchService {
 
     private final ElasticsearchClient esClient;
+    /** 熔断器注册中心（esVector 实例配置见 application.yml） */
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     private static final String INDEX_NAME = "rag_documents";
 
-    public ElasticsearchVectorSearchService(ElasticsearchClient esClient) {
+    public ElasticsearchVectorSearchService(ElasticsearchClient esClient,
+                                            CircuitBreakerRegistry circuitBreakerRegistry) {
         this.esClient = esClient;
+        this.circuitBreakerRegistry = circuitBreakerRegistry;
     }
 
     @Override
@@ -41,75 +48,86 @@ public class ElasticsearchVectorSearchService implements VectorSearchService {
 
     @Override
     public List<ScoredDocument> similaritySearch(String query, int topK, String filterField, String filterValue) {
+        // 用熔断器包裹真实检索：ES 不可用时快速失败并降级为空结果，避免拖慢主流程
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker("esVector");
         try {
-            // 1. 检查索引是否存在
-            if (!indexExists()) {
-                log.warn("ES索引不存在，回退到空结果");
-                return Collections.emptyList();
-            }
+            return cb.executeCallable(() -> doSimilaritySearch(query, topK, filterField, filterValue));
+        } catch (CallNotPermittedException e) {
+            log.warn("ES 向量检索熔断已打开，返回空结果: query={}", query);
+            return Collections.emptyList();
+        } catch (Exception e) {
+            log.error("ES向量检索失败: query={}", query, e);
+            return Collections.emptyList();
+        }
+    }
 
-            // 2. 检索模式说明（C-4）：
-            // 当前 app.vector.embedding-enabled=false，明确降级为文本检索（multi_match），
-            // 并非真实向量检索。接入 Embedding 模型后应将 query 向量化并改用 ES knn。
-            log.debug("当前使用文本检索降级模式（embedding-enabled=false），未调用真实 Embedding 模型");
-            SearchRequest.Builder searchBuilder = new SearchRequest.Builder()
-                    .index(INDEX_NAME)
-                    .size(topK)
-                    .query(q -> q
-                        .bool(b -> {
-                            // 文本匹配查询
-                            b.must(m -> m
+    /**
+     * 执行 ES 检索（异常直接抛出，交由熔断器记录失败）
+     */
+    private List<ScoredDocument> doSimilaritySearch(String query, int topK, String filterField, String filterValue) throws IOException {
+        // 1. 检查索引是否存在（使用严格版本：ES 故障时抛异常，让熔断器能感知到）
+        if (!indexExistsStrict()) {
+            log.warn("ES索引不存在，回退到空结果");
+            return Collections.emptyList();
+        }
+
+        // 2. 检索模式说明（C-4）：
+        // 当前 app.vector.embedding-enabled=false，明确降级为文本检索（multi_match），
+        // 并非真实向量检索。接入 Embedding 模型后应将 query 向量化并改用 ES knn。
+        log.debug("当前使用文本检索降级模式（embedding-enabled=false），未调用真实 Embedding 模型");
+        SearchRequest.Builder searchBuilder = new SearchRequest.Builder()
+                .index(INDEX_NAME)
+                .size(topK)
+                .query(q -> q
+                    .bool(b -> {
+                        // 文本匹配查询
+                        b.must(m -> m
                                 .multiMatch(mm -> mm
                                     .query(query)
                                     .fields("title^2", "content", "summary")
                                 )
-                            );
+                        );
 
-                            // 过滤条件
-                            if (filterField != null && filterValue != null) {
-                                b.filter(f -> f
+                        // 过滤条件
+                        if (filterField != null && filterValue != null) {
+                            b.filter(f -> f
                                     .term(t -> t
                                         .field(filterField)
                                         .value(filterValue)
                                     )
-                                );
-                            }
+                            );
+                        }
 
-                            return b;
-                        })
+                        return b;
+                    })
+                )
+                .highlight(h -> h
+                    .fields("content", hf -> hf
+                        .fragmentSize(200)
+                        .numberOfFragments(3)
                     )
-                    .highlight(h -> h
-                        .fields("content", hf -> hf
-                            .fragmentSize(200)
-                            .numberOfFragments(3)
-                        )
-                        .fields("title", hf -> hf
-                            .fragmentSize(100)
-                            .numberOfFragments(1)
-                        )
-                    );
+                    .fields("title", hf -> hf
+                        .fragmentSize(100)
+                        .numberOfFragments(1)
+                    )
+                );
 
-            // 3. 执行搜索
-            @SuppressWarnings("unchecked")
-            Class<Map<String, Object>> mapClass = (Class<Map<String, Object>>)(Class<?>) Map.class;
-            SearchResponse<Map<String, Object>> response = esClient.search(searchBuilder.build(), mapClass);
+        // 3. 执行搜索
+        @SuppressWarnings("unchecked")
+        Class<Map<String, Object>> mapClass = (Class<Map<String, Object>>)(Class<?>) Map.class;
+        SearchResponse<Map<String, Object>> response = esClient.search(searchBuilder.build(), mapClass);
 
-            // 4. 解析结果
-            List<ScoredDocument> results = new ArrayList<>();
-            for (Hit<Map<String, Object>> hit : response.hits().hits()) {
-                ScoredDocument doc = parseHit(hit);
-                if (doc != null) {
-                    results.add(doc);
-                }
+        // 4. 解析结果
+        List<ScoredDocument> results = new ArrayList<>();
+        for (Hit<Map<String, Object>> hit : response.hits().hits()) {
+            ScoredDocument doc = parseHit(hit);
+            if (doc != null) {
+                results.add(doc);
             }
-
-            log.debug("ES向量检索完成: query={}, results={}", query, results.size());
-            return results;
-
-        } catch (IOException e) {
-            log.error("ES向量检索失败: query={}", query, e);
-            return Collections.emptyList();
         }
+
+        log.debug("ES向量检索完成: query={}, results={}", query, results.size());
+        return results;
     }
 
     @Override
@@ -118,43 +136,66 @@ public class ElasticsearchVectorSearchService implements VectorSearchService {
             return;
         }
 
+        // 用熔断器包裹批量写入：ES 异常时快速失败，避免写入端持续阻塞
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker("esVector");
         try {
-            // 确保索引存在
-            if (!indexExists()) {
-                createIndex();
-            }
-
-            // 批量索引
-            BulkRequest.Builder bulkBuilder = new BulkRequest.Builder();
-            for (VectorDocument doc : documents) {
-                Map<String, Object> docMap = convertToMap(doc);
-                bulkBuilder.operations(op -> op
-                    .index(idx -> idx
-                        .index(INDEX_NAME)
-                        .id(String.valueOf(doc.getId()))
-                        .document(docMap)
-                    )
-                );
-            }
-
-            BulkResponse response = esClient.bulk(bulkBuilder.build());
-
-            if (response.errors()) {
-                log.error("ES批量索引部分失败: errors={}", response.errors());
-            } else {
-                log.info("ES批量索引成功: 文档数量={}", documents.size());
-            }
-
-        } catch (IOException e) {
+            cb.executeRunnable(() -> {
+                try {
+                    doIndexDocuments(documents);
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
+        } catch (CallNotPermittedException e) {
+            log.warn("ES 批量索引熔断已打开，跳过写入: 文档数量={}", documents.size());
+        } catch (Exception e) {
             log.error("ES批量索引失败: 文档数量={}", documents.size(), e);
         }
+    }
+
+    /**
+     * 执行批量索引（异常直接抛出，交由熔断器记录失败）
+     */
+    private void doIndexDocuments(List<VectorDocument> documents) throws IOException {
+        // 确保索引存在
+        if (!indexExistsStrict()) {
+            createIndex();
+        }
+
+        // 批量索引
+        BulkRequest.Builder bulkBuilder = new BulkRequest.Builder();
+        for (VectorDocument doc : documents) {
+            Map<String, Object> docMap = convertToMap(doc);
+            bulkBuilder.operations(op -> op
+                .index(idx -> idx
+                    .index(INDEX_NAME)
+                    .id(String.valueOf(doc.getId()))
+                    .document(docMap)
+                )
+            );
+        }
+
+        BulkResponse response = esClient.bulk(bulkBuilder.build());
+
+        if (response.errors()) {
+            log.error("ES批量索引部分失败: errors={}", response.errors());
+        } else {
+            log.info("ES批量索引成功: 文档数量={}", documents.size());
+        }
+    }
+
+    /**
+     * 检查索引是否存在，异常直接抛出（供熔断器感知 ES 故障）
+     */
+    private boolean indexExistsStrict() throws IOException {
+        ExistsRequest existsRequest = ExistsRequest.of(e -> e.index(INDEX_NAME));
+        return esClient.indices().exists(existsRequest).value();
     }
 
     @Override
     public boolean indexExists() {
         try {
-            ExistsRequest existsRequest = ExistsRequest.of(e -> e.index(INDEX_NAME));
-            return esClient.indices().exists(existsRequest).value();
+            return indexExistsStrict();
         } catch (IOException e) {
             log.error("检查ES索引是否存在失败", e);
             return false;

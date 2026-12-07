@@ -228,3 +228,60 @@ ai:
           model: ${AI_DEFAULT_MODEL:deepseek-chat}
           temperature: ${AI_TEMPERATURE:0.7}
           max-tokens: ${AI_MAX_TOKENS:8192}
+
+# Resilience4j 熔断降级配置（CLOSED→OPEN→HALF_OPEN 状态机）
+# - deepseek:  DeepSeek AI 调用（含 SSE 流式），等待 30s 后自动半开探测
+# - weather:   高德天气 API，等待 60s（天气变化慢，可容忍更长恢复窗口）
+# - webSearch: Tavily/博查/Bing 付费搜索，等待 60s
+# - esVector:  Elasticsearch 向量检索，等待 30s
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        # 连续失败达到阈值前的最小调用量（避免样本太少误判）
+        minimum-number-of-calls: 5
+        # 滑动窗口：最近 10 次调用统计失败率
+        sliding-window-size: 10
+        sliding-window-type: COUNT_BASED
+        # 失败率超过 50% 打开熔断器
+        failure-rate-threshold: 50
+        # 慢调用率（slow-call-duration-threshold 判定为慢调用）
+        slow-call-rate-threshold: 50
+        # 熔断打开后等待时长（快失败期间的快速恢复探测周期）
+        wait-duration-in-open-state: 30s
+        # 半开状态下允许放行的探测请求数
+        permitted-number-of-calls-in-half-open-state: 3
+        # 半开探测全部成功即自动关闭熔断器（无需等待下一次完整窗口）
+        automatic-transition-from-open-to-half-open-enabled: true
+        # 将熔断状态暴露到 /actuator/health
+        register-health-indicator: true
+    instances:
+      deepseek:
+        base-config: default
+        # 熔断耗时统计按“整次调用”计算：流式回答本身就是长耗时（SseEmitter 超时 120s/300s），
+        # 若按 30s 判定慢调用，正常但耗时长的成功回答会被计入慢调用率，慢调用率超阈值同样会打开熔断器，
+        # 导致本可成功的请求被降级。这里把阈值抬到不可能命中的值，本实例只按失败率熔断。
+        slow-call-duration-threshold: 9999s
+        wait-duration-in-open-state: 30s
+      weather:
+        base-config: default
+        # 高德天气超时 10s
+        slow-call-duration-threshold: 10s
+        wait-duration-in-open-state: 60s
+      webSearch:
+        base-config: default
+        # Tavily 超时 15s
+        slow-call-duration-threshold: 15s
+        wait-duration-in-open-state: 60s
+      esVector:
+        base-config: default
+        # ES 为内部中间件，恢复最快，探测更积极
+        slow-call-duration-threshold: 5s
+        wait-duration-in-open-state: 30s
+  # 舱壁：限制同时进行的 AI 调用数。同步调用与 SSE 流式共用同一个实例（流式按整条流占用）
+  bulkhead:
+    instances:
+      deepseek:
+        # 最大并发 AI 调用数，超出立即拒绝并降级（不排队，排队只会把请求拖到超时）
+        max-concurrent-calls: 8
+        max-wait-duration: 0ms

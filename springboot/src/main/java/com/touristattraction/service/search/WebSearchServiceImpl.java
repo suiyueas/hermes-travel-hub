@@ -1,5 +1,9 @@
 package com.touristattraction.service.search;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -21,6 +25,9 @@ import java.util.Map;
 @Service
 public class WebSearchServiceImpl implements WebSearchService {
 
+    /** 熔断器注册中心（webSearch 实例配置见 application.yml） */
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
+
     @Value("${search.provider:none}")
     private String searchProvider;
 
@@ -35,7 +42,8 @@ public class WebSearchServiceImpl implements WebSearchService {
 
     private final WebClient webClient;
 
-    public WebSearchServiceImpl() {
+    public WebSearchServiceImpl(CircuitBreakerRegistry circuitBreakerRegistry) {
+        this.circuitBreakerRegistry = circuitBreakerRegistry;
         this.webClient = WebClient.builder()
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
                 .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(2 * 1024 * 1024))
@@ -55,23 +63,10 @@ public class WebSearchServiceImpl implements WebSearchService {
 
         long startTime = System.currentTimeMillis();
 
+        // 用熔断器包裹真实搜索调用：付费搜索接口异常时快速失败，避免拖慢主流程
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker("webSearch");
         try {
-            // 根据提供商选择不同的实现
-            List<WebSearchResult.SearchItem> items;
-            switch (searchProvider.toLowerCase()) {
-                case "tavily":
-                    items = searchWithTavily(query, limit);
-                    break;
-                case "bocha":
-                    items = searchWithBocha(query, limit);
-                    break;
-                case "bing":
-                    items = searchWithBing(query, limit);
-                    break;
-                default:
-                    log.warn("不支持的搜索提供商: {}", searchProvider);
-                    items = Collections.emptyList();
-            }
+            List<WebSearchResult.SearchItem> items = cb.executeSupplier(() -> dispatchSearch(query, limit));
 
             long searchTime = System.currentTimeMillis() - startTime;
 
@@ -83,6 +78,15 @@ public class WebSearchServiceImpl implements WebSearchService {
                     .success(true)
                     .build();
 
+        } catch (CallNotPermittedException e) {
+            log.warn("网络搜索服务熔断已打开，跳过搜索: query={}", query);
+            return WebSearchResult.builder()
+                    .success(false)
+                    .errorMessage("搜索服务暂时不可用，请稍后重试")
+                    .query(query)
+                    .items(Collections.emptyList())
+                    .searchTimeMs(System.currentTimeMillis() - startTime)
+                    .build();
         } catch (Exception e) {
             log.error("网络搜索失败: query={}", query, e);
             return WebSearchResult.builder()
@@ -92,6 +96,23 @@ public class WebSearchServiceImpl implements WebSearchService {
                     .items(Collections.emptyList())
                     .searchTimeMs(System.currentTimeMillis() - startTime)
                     .build();
+        }
+    }
+
+    /**
+     * 根据提供商分发搜索请求（异常直接抛出，交由熔断器记录失败）
+     */
+    private List<WebSearchResult.SearchItem> dispatchSearch(String query, int limit) {
+        switch (searchProvider.toLowerCase()) {
+            case "tavily":
+                return searchWithTavily(query, limit);
+            case "bocha":
+                return searchWithBocha(query, limit);
+            case "bing":
+                return searchWithBing(query, limit);
+            default:
+                log.warn("不支持的搜索提供商: {}", searchProvider);
+                return Collections.emptyList();
         }
     }
 
@@ -132,54 +153,48 @@ public class WebSearchServiceImpl implements WebSearchService {
      * 免费额度: 每月1000次搜索
      */
     private List<WebSearchResult.SearchItem> searchWithTavily(String query, int limit) {
-        try {
-            String url = "https://api.tavily.com/search";
+        String url = "https://api.tavily.com/search";
 
-            Map<String, Object> requestBody = Map.of(
-                    "query", query,
-                    "max_results", limit,
-                    "search_depth", "basic",
-                    "include_answer", true,
-                    "include_raw_content", false
-            );
+        Map<String, Object> requestBody = Map.of(
+                "query", query,
+                "max_results", limit,
+                "search_depth", "basic",
+                "include_answer", true,
+                "include_raw_content", false
+        );
 
-            @SuppressWarnings("unchecked")
-            Map<String, Object> response = webClient.post()
-                    .uri(url)
-                    .header("Authorization", "Bearer " + apiKey)
-                    .bodyValue(requestBody)
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .timeout(Duration.ofSeconds(15))
-                    .block();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> response = webClient.post()
+                .uri(url)
+                .header("Authorization", "Bearer " + apiKey)
+                .bodyValue(requestBody)
+                .retrieve()
+                .bodyToMono(Map.class)
+                .timeout(Duration.ofSeconds(15))
+                .block();
 
-            if (response == null || !response.containsKey("results")) {
-                log.warn("Tavily搜索无结果: query={}", query);
-                return Collections.emptyList();
-            }
-
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> results = (List<Map<String, Object>>) response.get("results");
-
-            if (results == null) {
-                return Collections.emptyList();
-            }
-
-            return results.stream()
-                    .limit(limit)
-                    .map(item -> WebSearchResult.SearchItem.builder()
-                            .title((String) item.get("title"))
-                            .url((String) item.get("url"))
-                            .snippet((String) item.get("content"))
-                            .source(extractSource((String) item.get("url")))
-                            .score(item.get("score") != null ? (double) item.get("score") : 0.8)
-                            .build())
-                    .toList();
-
-        } catch (Exception e) {
-            log.error("Tavily搜索失败: query={}", query, e);
+        if (response == null || !response.containsKey("results")) {
+            log.warn("Tavily搜索无结果: query={}", query);
             return Collections.emptyList();
         }
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> results = (List<Map<String, Object>>) response.get("results");
+
+        if (results == null) {
+            return Collections.emptyList();
+        }
+
+        return results.stream()
+                .limit(limit)
+                .map(item -> WebSearchResult.SearchItem.builder()
+                        .title((String) item.get("title"))
+                        .url((String) item.get("url"))
+                        .snippet((String) item.get("content"))
+                        .source(extractSource((String) item.get("url")))
+                        .score(item.get("score") != null ? (double) item.get("score") : 0.8)
+                        .build())
+                .toList();
     }
 
     /**
@@ -187,106 +202,94 @@ public class WebSearchServiceImpl implements WebSearchService {
      * 文档: https://open.bochaai.com/
      */
     private List<WebSearchResult.SearchItem> searchWithBocha(String query, int limit) {
-        try {
-            String url = UriComponentsBuilder.fromUriString(baseUrl + "/web-search")
-                    .queryParam("count", limit)
-                    .toUriString();
+        String url = UriComponentsBuilder.fromUriString(baseUrl + "/web-search")
+                .queryParam("count", limit)
+                .toUriString();
 
-            Map<String, Object> requestBody = Map.of(
-                    "query", query,
-                    "freshness", "noLimit",
-                    "summary", true
-            );
+        Map<String, Object> requestBody = Map.of(
+                "query", query,
+                "freshness", "noLimit",
+                "summary", true
+        );
 
-            @SuppressWarnings("unchecked")
-            Map<String, Object> response = webClient.post()
-                    .uri(url)
-                    .header("Authorization", "Bearer " + apiKey)
-                    .bodyValue(requestBody)
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .timeout(Duration.ofSeconds(10))
-                    .block();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> response = webClient.post()
+                .uri(url)
+                .header("Authorization", "Bearer " + apiKey)
+                .bodyValue(requestBody)
+                .retrieve()
+                .bodyToMono(Map.class)
+                .timeout(Duration.ofSeconds(10))
+                .block();
 
-            if (response == null || !response.containsKey("data")) {
-                return Collections.emptyList();
-            }
-
-            @SuppressWarnings("unchecked")
-            Map<String, Object> data = (Map<String, Object>) response.get("data");
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> webPages = (List<Map<String, Object>>) data.get("webPages");
-
-            if (webPages == null) {
-                return Collections.emptyList();
-            }
-
-            return webPages.stream()
-                    .limit(limit)
-                    .map(page -> WebSearchResult.SearchItem.builder()
-                            .title((String) page.get("name"))
-                            .url((String) page.get("url"))
-                            .snippet((String) page.get("snippet"))
-                            .source(extractSource((String) page.get("url")))
-                            .publishTime((String) page.get("dateLastCrawled"))
-                            .score(0.8)
-                            .build())
-                    .toList();
-
-        } catch (Exception e) {
-            log.error("博查搜索失败", e);
+        if (response == null || !response.containsKey("data")) {
             return Collections.emptyList();
         }
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = (Map<String, Object>) response.get("data");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> webPages = (List<Map<String, Object>>) data.get("webPages");
+
+        if (webPages == null) {
+            return Collections.emptyList();
+        }
+
+        return webPages.stream()
+                .limit(limit)
+                .map(page -> WebSearchResult.SearchItem.builder()
+                        .title((String) page.get("name"))
+                        .url((String) page.get("url"))
+                        .snippet((String) page.get("snippet"))
+                        .source(extractSource((String) page.get("url")))
+                        .publishTime((String) page.get("dateLastCrawled"))
+                        .score(0.8)
+                        .build())
+                .toList();
     }
 
     /**
      * Bing搜索API实现
      */
     private List<WebSearchResult.SearchItem> searchWithBing(String query, int limit) {
-        try {
-            String url = UriComponentsBuilder.fromUriString(baseUrl + "/bing/v7.0/search")
-                    .queryParam("q", query)
-                    .queryParam("count", limit)
-                    .queryParam("mkt", "zh-CN")
-                    .toUriString();
+        String url = UriComponentsBuilder.fromUriString(baseUrl + "/bing/v7.0/search")
+                .queryParam("q", query)
+                .queryParam("count", limit)
+                .queryParam("mkt", "zh-CN")
+                .toUriString();
 
-            @SuppressWarnings("unchecked")
-            Map<String, Object> response = webClient.get()
-                    .uri(url)
-                    .header("Ocp-Apim-Subscription-Key", apiKey)
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .timeout(Duration.ofSeconds(10))
-                    .block();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> response = webClient.get()
+                .uri(url)
+                .header("Ocp-Apim-Subscription-Key", apiKey)
+                .retrieve()
+                .bodyToMono(Map.class)
+                .timeout(Duration.ofSeconds(10))
+                .block();
 
-            if (response == null || !response.containsKey("webPages")) {
-                return Collections.emptyList();
-            }
-
-            @SuppressWarnings("unchecked")
-            Map<String, Object> webPages = (Map<String, Object>) response.get("webPages");
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> value = (List<Map<String, Object>>) webPages.get("value");
-
-            if (value == null) {
-                return Collections.emptyList();
-            }
-
-            return value.stream()
-                    .limit(limit)
-                    .map(page -> WebSearchResult.SearchItem.builder()
-                            .title((String) page.get("name"))
-                            .url((String) page.get("url"))
-                            .snippet((String) page.get("snippet"))
-                            .source(extractSource((String) page.get("url")))
-                            .score(0.8)
-                            .build())
-                    .toList();
-
-        } catch (Exception e) {
-            log.error("Bing搜索失败", e);
+        if (response == null || !response.containsKey("webPages")) {
             return Collections.emptyList();
         }
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> webPages = (Map<String, Object>) response.get("webPages");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> value = (List<Map<String, Object>>) webPages.get("value");
+
+        if (value == null) {
+            return Collections.emptyList();
+        }
+
+        return value.stream()
+                .limit(limit)
+                .map(page -> WebSearchResult.SearchItem.builder()
+                        .title((String) page.get("name"))
+                        .url((String) page.get("url"))
+                        .snippet((String) page.get("snippet"))
+                        .source(extractSource((String) page.get("url")))
+                        .score(0.8)
+                        .build())
+                .toList();
     }
 
     /**

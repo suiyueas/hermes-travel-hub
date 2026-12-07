@@ -5,6 +5,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.system.config.DeepSeekConfig;
 import com.touristattraction.system.exception.BusinessException;
+import io.github.resilience4j.bulkhead.Bulkhead;
+import io.github.resilience4j.bulkhead.BulkheadFullException;
+import io.github.resilience4j.bulkhead.BulkheadRegistry;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.reactor.bulkhead.operator.BulkheadOperator;
+import io.github.resilience4j.reactor.circuitbreaker.operator.CircuitBreakerOperator;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.DigestUtils;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 
 import java.nio.charset.StandardCharsets;
@@ -36,6 +46,10 @@ public class DeepSeekServiceImpl implements DeepSeekService {
 
     private final DeepSeekConfig deepSeekConfig;
     private final RedisTemplate<String, Object> redisTemplate;
+    /** 熔断器注册中心（deepseek 实例配置见 application.yml） */
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
+    /** 舱壁注册中心：限制同时进行的 AI 调用数（deepseek 实例配置见 application.yml） */
+    private final BulkheadRegistry bulkheadRegistry;
 
     @Value("${ai.cache.enabled:true}")
     private boolean cacheEnabled;
@@ -49,6 +63,30 @@ public class DeepSeekServiceImpl implements DeepSeekService {
     // Token使用统计
     private final AtomicInteger totalPromptTokens = new AtomicInteger(0);
     private final AtomicInteger totalCompletionTokens = new AtomicInteger(0);
+
+    /**
+     * 流式调用整体超时上限。
+     * <p>取值须 ≥ 调用方 SseEmitter 超时上限（本项目最大为 TripServiceImpl 的 300s），
+     * 否则会截断前端仍在等待的正常长回答；同时保证挂死的连接必然产生超时异常，
+     * 能被熔断器计入失败率，而不是永远静默。
+     */
+    private static final Duration STREAM_TIMEOUT = Duration.ofSeconds(300);
+
+    /**
+     * 打印熔断器开闭与拒绝调用日志：熔断一旦发生必须能在日志里直接看到，
+     * 否则只能靠 actuator health 被动发现，线上难以定位“为什么突然一直提示服务不可用”
+     */
+    @PostConstruct
+    public void logCircuitBreakerEvents() {
+        deepSeekCircuitBreaker().getEventPublisher()
+                .onStateTransition(event -> {
+                    var transition = event.getStateTransition();
+                    log.warn("DeepSeek 熔断器状态迁移: {} -> {}", transition.getFromState(), transition.getToState());
+                })
+                .onFailureRateExceeded(event -> log.warn("DeepSeek 熔断器失败率超阈值: {}%", event.getFailureRate()))
+                .onSlowCallRateExceeded(event -> log.warn("DeepSeek 熔断器慢调用率超阈值: {}%", event.getSlowCallRate()))
+                .onCallNotPermitted(event -> log.warn("DeepSeek 熔断器处于打开状态，调用被拒绝"));
+    }
 
     private WebClient getWebClient() {
         return WebClient.builder()
@@ -64,10 +102,24 @@ public class DeepSeekServiceImpl implements DeepSeekService {
         String model = deepSeekConfig.getDefaultModel();
         String key = cacheKey(model, prompt);
         String cached = getCached(key);
+        // 缓存命中不进熔断器：缓存并没有真实调用上游，计入成功率会稀释真实失败率（与流式路径口径保持一致）
         if (cached != null) return cached;
-        String answer = callModel(model, prompt, false);
-        putCached(key, answer, prompt);
-        return answer;
+        try {
+            // 舱壁在外层：并发已满时先拒绝，不会占用熔断器的调用名额
+            String answer = deepSeekBulkhead().executeSupplier(
+                    () -> deepSeekCircuitBreaker().executeSupplier(() -> callModel(model, prompt, false)));
+            putCached(key, answer, prompt);
+            return answer;
+        } catch (BulkheadFullException e) {
+            log.warn("DeepSeek chat 并发已满，直接降级");
+            return degrade(key);
+        } catch (CallNotPermittedException e) {
+            log.warn("DeepSeek chat 熔断打开，直接降级");
+            return degrade(key);
+        } catch (Exception e) {
+            log.warn("DeepSeek chat 调用失败（{}）", e.getMessage());
+            return degrade(key);
+        }
     }
 
     @Override
@@ -75,10 +127,31 @@ public class DeepSeekServiceImpl implements DeepSeekService {
         String model = deepSeekConfig.getReasoningModel();
         String key = cacheKey(model, prompt);
         String cached = getCached(key);
+        // 缓存命中不进熔断器（同 chat）
         if (cached != null) return cached;
-        String answer = callModel(model, prompt, true);
-        putCached(key, answer, prompt);
-        return answer;
+        try {
+            String answer = deepSeekBulkhead().executeSupplier(
+                    () -> deepSeekCircuitBreaker().executeSupplier(() -> callModel(model, prompt, true)));
+            putCached(key, answer, prompt);
+            return answer;
+        } catch (BulkheadFullException e) {
+            log.warn("DeepSeek reasoning 并发已满，直接降级");
+            return degrade(key);
+        } catch (CallNotPermittedException e) {
+            log.warn("DeepSeek reasoning 熔断打开，直接降级");
+            return degrade(key);
+        } catch (Exception e) {
+            log.warn("DeepSeek reasoning 调用失败（{}）", e.getMessage());
+            return degrade(key);
+        }
+    }
+
+    /**
+     * 降级返回：优先复用缓存答案，无缓存则返回友好提示，避免把异常抛给上层
+     */
+    private String degrade(String key) {
+        String cached = getCached(key);
+        return cached != null ? cached : "AI 服务暂时不可用，请稍后重试";
     }
 
     @Override
@@ -268,19 +341,34 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                     .uri("/chat/completions")
                     .bodyValue(body)
                     .retrieve()
-                    .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() {});
+                    .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() {})
+                    // 流中途的 {"error":...} 事件没有 choices，会被 extractContent 静默丢弃：
+                    // 在这里转成异常，前端才能收到错误提示，熔断器也才会记为失败
+                    .map(this::failOnStreamError)
+                    // 流式整体超时：挂死的连接也会走 error 回调，前端能收到错误提示，熔断器也能计入失败率
+                    .timeout(STREAM_TIMEOUT)
+                    // 熔断器必须包在 timeout 外层，超时异常才会被计入失败率
+                    .transform(CircuitBreakerOperator.of(deepSeekCircuitBreaker()))
+                    // 舱壁放在熔断器外层：并发已满时先拒绝，不会占用熔断器的调用名额
+                    .transform(BulkheadOperator.of(deepSeekBulkhead()));
 
-            flux.subscribe(
+            Disposable subscription = flux.subscribe(
                     event -> {
                         try {
                             String data = event.data();
                             if (data == null) return;
                             if ("[DONE]".equals(data.trim())) {
-                                // 流结束，触发完成回调
-                                if (onComplete != null) {
-                                    onComplete.accept(fullContent.toString());
-                                } else {
-                                    emitter.complete();
+                                // 流结束，触发完成回调；回调失败必须显式告知前端，否则会被当成正常结束
+                                try {
+                                    if (onComplete != null) {
+                                        onComplete.accept(fullContent.toString());
+                                    } else {
+                                        emitter.complete();
+                                    }
+                                } catch (Exception e) {
+                                    log.error("AI 流完成回调失败", e);
+                                    sendStreamError(emitter, "AI 服务暂时不可用，请稍后重试");
+                                    try { emitter.complete(); } catch (Exception ignored) {}
                                 }
                                 return;
                             }
@@ -300,6 +388,12 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                     },
                     error -> {
                         log.error("SSE 流异常", error);
+                        // 统一向前端推送错误提示：熔断打开或并发已满给繁忙提示，其余错误（429/500/网络中断/超时）
+                        // 也不能只 complete，否则前端会把截断当成正常结束
+                        sendStreamError(emitter, error instanceof CallNotPermittedException
+                                || error instanceof BulkheadFullException
+                                ? "AI 服务繁忙，请稍后重试"
+                                : "AI 服务暂时不可用，请稍后重试");
                         try { emitter.complete(); } catch (Exception ignored) {}
                     },
                     () -> {
@@ -307,6 +401,8 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                         try { emitter.complete(); } catch (Exception ignored) {}
                     }
             );
+            // 客户端 SseEmitter 超时后立即取消上游订阅，避免继续向已断开的连接拉取付费 token
+            emitter.onTimeout(subscription::dispose);
         } catch (Exception e) {
             log.error("SSE 流式调用失败", e);
             try { emitter.complete(); } catch (Exception ignored) {}
@@ -324,9 +420,18 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                     .uri("/chat/completions")
                     .bodyValue(body)
                     .retrieve()
-                    .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() {});
+                    .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() {})
+                    // 流中途的 {"error":...} 事件没有 choices，会被 extractContent 静默丢弃：
+                    // 在这里转成异常，前端才能收到错误提示，熔断器也才会记为失败
+                    .map(this::failOnStreamError)
+                    // 流式整体超时：挂死的连接也会走 error 回调，前端能收到错误提示，熔断器也能计入失败率
+                    .timeout(STREAM_TIMEOUT)
+                    // 熔断器必须包在 timeout 外层，超时异常才会被计入失败率
+                    .transform(CircuitBreakerOperator.of(deepSeekCircuitBreaker()))
+                    // 舱壁放在熔断器外层：并发已满时先拒绝，不会占用熔断器的调用名额
+                    .transform(BulkheadOperator.of(deepSeekBulkhead()));
 
-            flux.subscribe(
+            Disposable subscription = flux.subscribe(
                     event -> {
                         try {
                             String data = event.data();
@@ -347,13 +452,22 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                     },
                     error -> {
                         log.error("SSE 流异常", error);
+                        // 统一向前端推送错误提示：熔断打开或并发已满给繁忙提示，其余错误（429/500/网络中断/超时）
+                        // 也不能只 complete，否则前端会把截断当成正常结束
+                        sendStreamError(emitter, error instanceof CallNotPermittedException
+                                || error instanceof BulkheadFullException
+                                ? "AI 服务繁忙，请稍后重试"
+                                : "AI 服务暂时不可用，请稍后重试");
                         try { emitter.complete(); } catch (Exception ignored) {}
                     },
                     () -> {
-                        putCached(cacheKey, fullContent.toString(), requestText);
+                        // 只有 [DONE] 分支才写缓存：这里的兜底完成不能写，
+                        // 否则服务端没发 [DONE] 就断开时，会把半截答案缓存 5 分钟
                         try { emitter.complete(); } catch (Exception ignored) {}
                     }
             );
+            // 客户端 SseEmitter 超时后立即取消上游订阅，避免继续向已断开的连接拉取付费 token
+            emitter.onTimeout(subscription::dispose);
         } catch (Exception e) {
             log.error("SSE 流式调用失败", e);
             try { emitter.complete(); } catch (Exception ignored) {}
@@ -376,16 +490,31 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                     .uri("/chat/completions")
                     .bodyValue(body)
                     .retrieve()
-                    .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() {});
+                    .bodyToFlux(new ParameterizedTypeReference<ServerSentEvent<String>>() {})
+                    // 流中途的 {"error":...} 事件没有 choices，会被 extractContent 静默丢弃：
+                    // 在这里转成异常，前端才能收到错误提示，熔断器也才会记为失败
+                    .map(this::failOnStreamError)
+                    // 流式整体超时：挂死的连接也会走 error 回调，前端能收到错误提示，熔断器也能计入失败率
+                    .timeout(STREAM_TIMEOUT)
+                    // 熔断器必须包在 timeout 外层，超时异常才会被计入失败率
+                    .transform(CircuitBreakerOperator.of(deepSeekCircuitBreaker()))
+                    // 舱壁放在熔断器外层：并发已满时先拒绝，不会占用熔断器的调用名额
+                    .transform(BulkheadOperator.of(deepSeekBulkhead()));
 
-            flux.subscribe(
+            Disposable subscription = flux.subscribe(
                     event -> {
                         try {
                             String data = event.data();
                             if (data == null) return;
                             if ("[DONE]".equals(data.trim())) {
-                                // 流结束，触发完成回调
-                                onComplete.accept(fullContent.toString());
+                                // 流结束，触发完成回调；回调失败必须显式告知前端，否则会被当成正常结束
+                                try {
+                                    onComplete.accept(fullContent.toString());
+                                } catch (Exception e) {
+                                    log.error("AI 流完成回调失败", e);
+                                    sendStreamError(emitter, "AI 服务暂时不可用，请稍后重试");
+                                    try { emitter.complete(); } catch (Exception ignored) {}
+                                }
                                 return;
                             }
                             String content = extractContent(data);
@@ -402,10 +531,12 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                     },
                     error -> {
                         log.error("SSE 流异常", error);
-                        try {
-                            String errJson = "{\"type\":\"error\",\"message\":\"" + error.getMessage() + "\"}";
-                            emitter.send(SseEmitter.event().data(errJson));
-                        } catch (Exception ignored) {}
+                        // 统一向前端推送错误提示：熔断打开或并发已满给繁忙提示，其余错误（429/500/网络中断/超时）
+                        // 也不能只 complete，否则前端会把截断当成正常结束
+                        sendStreamError(emitter, error instanceof CallNotPermittedException
+                                || error instanceof BulkheadFullException
+                                ? "AI 服务繁忙，请稍后重试"
+                                : "AI 服务暂时不可用，请稍后重试");
                         try { emitter.complete(); } catch (Exception ignored) {}
                     },
                     () -> {
@@ -413,6 +544,8 @@ public class DeepSeekServiceImpl implements DeepSeekService {
                         try { emitter.complete(); } catch (Exception ignored) {}
                     }
             );
+            // 客户端 SseEmitter 超时后立即取消上游订阅，避免继续向已断开的连接拉取付费 token
+            emitter.onTimeout(subscription::dispose);
         } catch (Exception e) {
             log.error("SSE 流式调用失败", e);
             try { emitter.complete(); } catch (Exception ignored) {}
@@ -445,6 +578,33 @@ public class DeepSeekServiceImpl implements DeepSeekService {
         return body;
     }
 
+    /**
+     * 获取 deepseek 熔断器实例（SSE 流式调用与同步调用共用同一个熔断器）
+     */
+    private CircuitBreaker deepSeekCircuitBreaker() {
+        return circuitBreakerRegistry.circuitBreaker("deepseek");
+    }
+
+    /**
+     * 获取 deepseek 舱壁实例（同步调用与 SSE 流式共用同一个舱壁，限制同时进行的 AI 调用数）
+     */
+    private Bulkhead deepSeekBulkhead() {
+        return bulkheadRegistry.bulkhead("deepseek");
+    }
+
+    /**
+     * 向 SSE 客户端推送错误提示（熔断打开或流异常时使用，避免前端流静默中断）
+     * <p>用 ObjectMapper 序列化，避免手工拼接 JSON 在消息含引号、换行、反斜杠时产生非法 JSON
+     */
+    private void sendStreamError(SseEmitter emitter, String message) {
+        try {
+            String errJson = jsonMapper.writeValueAsString(Map.of("type", "error", "message", message));
+            emitter.send(SseEmitter.event().data(errJson));
+        } catch (Exception e) {
+            log.debug("SSE 错误提示发送失败: {}", e.getMessage());
+        }
+    }
+
     private final ObjectMapper jsonMapper = new ObjectMapper();
 
     /**
@@ -465,6 +625,31 @@ public class DeepSeekServiceImpl implements DeepSeekService {
         } catch (Exception e) {
             log.debug("解析 SSE 内容失败: {}", e.getMessage());
             return null;
+        }
+    }
+
+    /**
+     * 把流中途的 {"error":{...}} 事件转成异常。
+     * <p>DeepSeek 在限流、欠费等场景下会直接在 SSE 里推 error 对象，此时没有 choices，
+     * {@link #extractContent} 会返回 null 把它静默丢弃——前端只看到“空回答”，熔断器还会记成成功。
+     * 放在 .map() 里且位于熔断器之前：异常会走 error 回调，前端收到错误提示，熔断器记为失败。
+     */
+    private ServerSentEvent<String> failOnStreamError(ServerSentEvent<String> event) {
+        String data = event.data();
+        if (data == null) return event;
+        try {
+            JsonNode root = jsonMapper.readTree(data);
+            JsonNode error = root == null ? null : root.get("error");
+            if (error == null || error.isNull()) return event;
+            JsonNode message = error.get("message");
+            String detail = message != null && !message.isNull() && !message.asText().isBlank()
+                    ? message.asText() : error.toString();
+            throw new BusinessException("AI 返回错误：" + detail);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            // 不是 JSON（如 [DONE]、注释行）或没有 error 字段：原样交给 extractContent 处理
+            return event;
         }
     }
 }

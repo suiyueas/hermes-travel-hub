@@ -6,6 +6,9 @@ import com.touristattraction.service.DeepSeekService;
 import com.touristattraction.service.WeatherService;
 import com.touristattraction.system.config.WeatherConfig;
 import com.touristattraction.system.exception.BusinessException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -29,6 +32,8 @@ public class WeatherServiceImpl implements WeatherService {
     private final WeatherConfig weatherConfig;
     private final DeepSeekService deepSeekService;
     private final RedisTemplate<String, Object> redisTemplate;
+    /** 熔断器注册中心（weather 实例配置见 application.yml） */
+    private final CircuitBreakerRegistry circuitBreakerRegistry;
 
     /** 天气数据变化较慢，按城市缓存 10 分钟，显著降低高德天气 API 调用量 */
     private static final Duration WEATHER_TTL = Duration.ofMinutes(10);
@@ -113,43 +118,61 @@ public class WeatherServiceImpl implements WeatherService {
             return local != null ? local.data : null;
         }
 
+        // 用熔断器包裹真实调用：高德持续异常时快速失败，避免每次请求都等待超时
+        CircuitBreaker cb = circuitBreakerRegistry.circuitBreaker("weather");
         try {
-            String url = weatherConfig.getBaseUrl() + "/weather/weatherInfo";
-            Map<String, Object> response = WebClient.create()
-                    .get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path(url)
-                            .queryParam("key", weatherConfig.getApiKey())
-                            .queryParam("city", city)
-                            .queryParam("extensions", "base")
-                            .build())
-                    .retrieve()
-                    .bodyToMono(Map.class)
-                    .block(Duration.ofSeconds(10));
-
-            if (response != null && "1".equals(response.get("status"))) {
-                Object livesObj = response.get("lives");
-                if (livesObj instanceof List<?> livesList && !livesList.isEmpty()) {
-                    Map<String, Object> liveData = (Map<String, Object>) livesList.get(0);
-                    Map<String, Object> weatherInfo = new LinkedHashMap<>();
-                    weatherInfo.put("temperature", liveData.get("temperature"));
-                    weatherInfo.put("weather", liveData.get("weather"));
-                    weatherInfo.put("windDirection", liveData.get("winddirection"));
-                    weatherInfo.put("windPower", liveData.get("windpower"));
-                    weatherInfo.put("humidity", liveData.get("humidity"));
-                    localCache.put(cacheKey, new LocalEntry(weatherInfo, localTtl));
-                    try {
-                        redisTemplate.opsForValue().set(cacheKey, weatherInfo, WEATHER_TTL);
-                    } catch (Exception e) {
-                        log.debug("天气缓存写入失败: {}", e.getMessage());
-                    }
-                    return weatherInfo;
+            Map<String, Object> weatherInfo = cb.executeSupplier(() -> requestAmapWeather(city));
+            if (weatherInfo != null) {
+                localCache.put(cacheKey, new LocalEntry(weatherInfo, localTtl));
+                try {
+                    redisTemplate.opsForValue().set(cacheKey, weatherInfo, WEATHER_TTL);
+                } catch (Exception e) {
+                    log.debug("天气缓存写入失败: {}", e.getMessage());
                 }
             }
+            return weatherInfo;
+        } catch (CallNotPermittedException e) {
+            // 熔断打开：降级返回过期的本地缓存，不阻塞用户请求
+            log.warn("高德天气服务熔断已打开，返回本地缓存数据");
+            return local != null ? local.data : null;
         } catch (Exception e) {
             log.error("调用高德天气 API 失败: {}", e.getMessage());
+            return null;
         }
-        return null;
+    }
+
+    /**
+     * 调用高德天气 API 并解析结果（异常直接抛出，交由熔断器记录失败）
+     */
+    private Map<String, Object> requestAmapWeather(String city) {
+        String url = weatherConfig.getBaseUrl() + "/weather/weatherInfo";
+        Map<String, Object> response = WebClient.create()
+                .get()
+                .uri(uriBuilder -> uriBuilder
+                        .path(url)
+                        .queryParam("key", weatherConfig.getApiKey())
+                        .queryParam("city", city)
+                        .queryParam("extensions", "base")
+                        .build())
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block(Duration.ofSeconds(10));
+
+        if (response != null && "1".equals(response.get("status"))) {
+            Object livesObj = response.get("lives");
+            if (livesObj instanceof List<?> livesList && !livesList.isEmpty()) {
+                Map<String, Object> liveData = (Map<String, Object>) livesList.get(0);
+                Map<String, Object> weatherInfo = new LinkedHashMap<>();
+                weatherInfo.put("temperature", liveData.get("temperature"));
+                weatherInfo.put("weather", liveData.get("weather"));
+                weatherInfo.put("windDirection", liveData.get("winddirection"));
+                weatherInfo.put("windPower", liveData.get("windpower"));
+                weatherInfo.put("humidity", liveData.get("humidity"));
+                return weatherInfo;
+            }
+        }
+        // 业务状态异常（status != 1）视为调用失败，让熔断器感知依赖不健康
+        throw new IllegalStateException("高德天气 API 返回异常状态: " + (response != null ? response.get("status") : "null"));
     }
 
     /** 每次真实调用高德前先占一个配额；Redis 计数为主，本地计数兜底 */
